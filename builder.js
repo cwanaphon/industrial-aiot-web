@@ -60,8 +60,9 @@
     announce._t = setTimeout(() => { el.textContent = ""; }, 1200);
   };
 
-  const SAVE_KEY = "plc.builder.v3";
-  const LEGACY_KEY = "plc.builder.v2";
+  const keyOf = (k) => window.Project?.key?.(k) || k;              // the drawing on the page belongs to the project
+  const SAVE_KEY = keyOf("plc.builder.v3");
+  const LEGACY_KEY = keyOf("plc.builder.v2");
 
   const st = {
     mode: "board",                  // "board" | "plc"
@@ -1864,7 +1865,7 @@
 
   // ---------------- start ----------------
   function start(draft) {
-    if (!restoreDraft(draft)) blinkDesign();
+    if (!restoreDraft(draft) && !window.Project?.boot) blinkDesign();      // a new project starts with the board alone
     st.ready = true;
     $("bd-read").value = st.readMs; $("bd-blinkms").value = st.blinkMs; $("bd-send").value = st.sendMs;
     syncModeUI();

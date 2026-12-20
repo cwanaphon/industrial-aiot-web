@@ -102,6 +102,11 @@
     ctx.chartTimer = setInterval(() => { if (activeTab() === "plc") loadTagCharts(); }, 30000);
   });
 
+  window.addEventListener("plc:empty", (e) => {                  // a project without a machine: its first one is added here
+    Object.assign(ctx, { sb: e.detail.sb, machine: null, machines: [], tags: [], latest: null, values: {}, gw: null });
+    window.Role.load(ctx.sb).then(() => window.Role.apply($("tab-devices")));
+  });
+
   window.addEventListener("plc:row", (e) => {
     ctx.latest = e.detail;
     ctx.values = valuesOf(e.detail);

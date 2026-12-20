@@ -7,7 +7,7 @@
   "use strict";
   const B = window.Builder, box = document.getElementById("cg"), tab = document.getElementById("tab-builder");
   if (!B || !box) return;
-  const { st, PARTS, PLC } = B, { esc } = DS, HW = window.HW_CATALOG, KEY = "plc.code";
+  const { st, PARTS, PLC } = B, { esc } = DS, HW = window.HW_CATALOG, KEY = window.Project?.key?.("plc.code") || "plc.code";
   const $ = (id) => document.getElementById(id);
   let kept = {}, busy = false, drawnFor = "";
   try { kept = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch { /* unreadable: start again */ }

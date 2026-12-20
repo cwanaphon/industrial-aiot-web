@@ -167,7 +167,7 @@
   window.TrendChart = { drawBlock, fetchSeries, drawOne };
 
   // ---------------- page ----------------
-  window.addEventListener("plc:context", (e) => {
+  const onContext = (e) => {
     const first = !TR.sb;
     Object.assign(TR, { sb: e.detail.sb, machines: e.detail.machines || [] });
     if (first || !TR.machine) TR.machine = e.detail.machine?.machine_id;
@@ -175,12 +175,15 @@
     $("tr-machine").value = TR.machine || "";
     tagCache.clear();
     if (window.__plcPage === "trend") loadTags();
-  });
+  };
+  window.addEventListener("plc:context", onContext);
+  window.addEventListener("plc:empty", onContext);
   window.addEventListener("plc:tab", (e) => { if (e.detail === "trend" && TR.sb && !TR.loaded) loadTags(); });
   window.addEventListener("plc:logout", () => { TR.sb = null; TR.loaded = false; destroy(); });
 
   async function loadTags() {
     TR.loaded = true;
+    if (!TR.machine) { destroy(); $("tr-tag-list").innerHTML = ""; $("tr-charts").innerHTML = $t`<div class="ds-empty">โปรเจกต์นี้ยังไม่มีเครื่อง</div>`; return; }
     TR.tags = (await tagsOf(TR.sb, TR.machine)).filter((t) => t.enabled);
     const keep = TR.sel.filter((k) => TR.tags.some((t) => t.tag_key === k));
     TR.sel = keep.length ? keep : TR.tags.filter((t) => ["motor_current_a", "motor_temp_c"].includes(t.role)).map((t) => t.tag_key).slice(0, 2);

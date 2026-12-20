@@ -201,7 +201,8 @@
 
   // ---------------- opening ----------------
   function show(on) { $("hub-view").hidden = !on; $("app-view").inert = on; }
-  function enter(id) {
+  async function enter(id) {
+    if (!H.done && id !== window.Project.boot) { await window.Project.reopen(id); return; }      // another project was open: the page loads again
     window.Project.use(id);
     sessionStorage.setItem(OPEN, "1");
     H.gone = false;

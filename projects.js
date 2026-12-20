@@ -17,7 +17,8 @@
   const ID_RE = /^[a-z0-9][a-z0-9_-]{2,31}$/;
   const MACHINE_RE = /^[a-z0-9_-]{1,50}$/;
   const TAG_RE = /^[a-z][a-z0-9_]{0,39}$/;
-  const P = { sb: null, list: null, current: null, machines: [], devices: [], candidates: [], channel: null };
+  const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const P = { sb: null, list: null, current: null, machines: [], devices: [], candidates: [], channel: null, boot: read(KEY) || "" };
 
   const can = (min) => !!P.current && (RANK[P.current.role] || 0) >= RANK[min];
   const when = (iso) => (iso ? new Date(iso).toLocaleString(I18n.locale, { hour12: false, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-");
@@ -28,7 +29,7 @@
     const { data, error } = await sb.rpc("my_projects");
     if (error) { P.list = null; P.current = null; $("project-pick").hidden = true; $("nav-project").hidden = true; return null; }
     P.list = data || [];
-    const saved = localStorage.getItem(KEY);
+    const saved = read(KEY);
     P.current = P.list.find((p) => p.project_id === saved) || P.list[0] || null;
     const sel = $("f-project");
     sel.innerHTML = P.list.map((p) => `<option value="${esc(p.project_id)}">${esc(p.org_name)} › ${esc(p.name)}</option>`).join("");
@@ -37,18 +38,51 @@
     $("nav-project").hidden = false;
     return P.current?.project_id || null;
   }
-  $("f-project").addEventListener("change", () => {
-    P.current = (P.list || []).find((p) => p.project_id === $("f-project").value) || null;
-    if (P.current) localStorage.setItem(KEY, P.current.project_id);
-    window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: {} }));   // app.js reloads machines of this project
-    if (window.__plcPage === "project") show();
-  });
+  $("f-project").addEventListener("change", async () => { if (!(await reopen($("f-project").value))) $("f-project").value = P.current?.project_id || ""; });
+
+  // ---------------- one project at a time ----------------
+  // Nothing of one project may show in another. The page loads again when the project changes, so no module keeps old rows,
+  // and what the browser keeps for a project (drawing, written code, simulated values) has the project in its key.
+  const OWN = ["plc.builder.v3", "plc.builder.v2", "plc.code", "plc.sim"];
+  const again = () => location.reload();
+  /** Opens another project. false = the user stays because of unsaved changes */
+  async function reopen(id) {
+    if (window.DashEdit?.editing && !(await DS.confirm({ title: $t("ทิ้งการแก้ไข?"), body: $t("ยังไม่ได้บันทึกการแก้ไขบนหน้านี้"), okText: $t("เปลี่ยนโปรเจกต์"), danger: true }))) return false;
+    localStorage.setItem(KEY, id);
+    sessionStorage.setItem("plc.open", "1");
+    if (/^#(dash|machine)\//.test(location.hash)) history.replaceState(null, "", "#plant");       // a machine or dashboard of the project that is left
+    window.Project.again();
+    return true;
+  }
+  /** Called once the project is chosen. Drawings from before projects had their own go to the oldest project.
+   *  true = this page started for another project and loads again */
+  async function settle() {
+    const id = P.current?.project_id;
+    if (!id) return false;
+    let moved = false;
+    const old = OWN.filter((k) => read(k) !== null);
+    if (old.length) {
+      const { data, error } = P.list.length > 1 ? await P.sb.from("projects").select("id").order("created_at").limit(1) : { data: [{ id }] };
+      const owner = data?.[0]?.id;
+      if (!error && owner) for (const k of old) {
+        if (read(`${k}:${owner}`) !== null) continue;
+        try { localStorage.setItem(`${k}:${owner}`, read(k)); localStorage.removeItem(k); moved ||= owner === id; } catch { /* storage full: stays where it is */ }
+      }
+    }
+    if (read(KEY) !== id || (P.boot === id && !moved)) return false;
+    window.Project.again();
+    return true;
+  }
 
   window.Project = {
     load,
     get list() { return P.list; },
-    /** another project (start page); whoever calls it loads the machines again */
+    /** the project chosen on the start page, before anything of a project was loaded */
     use(id) { P.current = (P.list || []).find((p) => p.project_id === id) || P.current; if (P.current) { localStorage.setItem(KEY, P.current.project_id); $("f-project").value = P.current.project_id; } },
+    reopen, settle, again,
+    /** the name under which this browser keeps something that belongs to the project */
+    key: (base) => (P.boot ? `${base}:${P.boot}` : base),
+    get boot() { return P.boot; },
     get id() { return P.current?.project_id || null; },
     get role() { return P.current?.role || null; },
     get enabled() { return P.list !== null; },

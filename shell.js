@@ -60,11 +60,13 @@
     document.querySelectorAll(".ds-nav-item[data-page]").forEach((a) => {
       if (a.dataset.page === p.nav) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
+    S.none = false;
     $("machine-tabs").hidden = p.machine !== true;
     document.querySelectorAll("#machine-tabs .ds-tab").forEach((t) => t.setAttribute("aria-selected", key === "machine/" + t.dataset.sub ? "true" : "false"));
     const tools = $("page-tools");
     tools.hidden = !p.tools;
     tools.querySelectorAll("label:nth-of-type(2), #btn-csv").forEach((el) => { el.hidden = p.tools === "source"; });
+    noMachine();
     renderTitle();
     $("app-view").classList.remove("nav-open");
     window.__plcPage = p.legacy;
@@ -72,6 +74,16 @@
     window.dispatchEvent(new CustomEvent("plc:tab", { detail: p.legacy }));
     if (key === "plant") loadPlant();
     $("main").scrollTop = 0;
+  }
+  /** The pages of a machine in a project that has none: one line instead of empty panels and buttons */
+  function noMachine() {
+    const p = PAGES[S.page], none = !!S.sb && !S.machine && p.machine === true;
+    $("no-machine").hidden = !none;
+    if (none === !!S.none) return;
+    S.none = none;
+    $(p.el).hidden = none;
+    $("machine-tabs").hidden = none || p.machine !== true;
+    $("page-tools").hidden = none || !p.tools;
   }
   function renderTitle() {
     const p = PAGES[S.page];
@@ -105,6 +117,7 @@
   window.addEventListener("plc:context", async (e) => {
     const first = !S.sb;
     Object.assign(S, { sb: e.detail.sb, machine: e.detail.machine, machines: e.detail.machines || [] });
+    noMachine();
     renderTitle();
     if (first) {
       const { data } = await S.sb.auth.getUser();
@@ -117,6 +130,7 @@
   window.addEventListener("plc:empty", async (e) => {         // no machine in the chosen project (or no project at all)
     const first = !S.sb;
     Object.assign(S, { sb: e.detail.sb, machine: null, machines: [], row: null });
+    noMachine();
     $("f-machine").innerHTML = $t`<option value="">ยังไม่มีเครื่อง</option>`;
     renderTitle();
     if (first) {
@@ -151,8 +165,8 @@
     // only the machines of the chosen project (v3); v2 databases list every machine anyway
     const ids = S.machines.map((m) => m.machine_id);
     let q = S.sb.from("anomalies").select("*").eq("resolved", false);
-    if (window.Project?.enabled && ids.length) q = q.in("machine_id", ids);
-    const { data, error } = await q.order("detected_at", { ascending: false }).limit(200);
+    if (window.Project?.enabled) q = q.in("machine_id", ids);
+    const { data, error } = window.Project?.enabled && !ids.length ? { data: [] } : await q.order("detected_at", { ascending: false }).limit(200);
     if (error) return;
     const list = data || [];
     const counts = [1, 2, 3, 4].map((p) => list.filter((a) => prioOf(a) === p).length);
@@ -191,7 +205,7 @@
       Promise.all(ids.map((id) => S.sb.from("telemetry").select("*").eq("machine_id", id).order("recorded_at", { ascending: false }).limit(1)
         .then(({ data }) => [id, data?.[0] || null]))),
       S.sb.from("anomalies").select("*").eq("resolved", false).in("machine_id", ids).limit(500),
-      S.sb.from("gateway_status").select("machine_id, updated_at, plc_ok"),
+      S.sb.from("gateway_status").select("machine_id, updated_at, plc_ok").in("machine_id", ids),
     ]);
     const latest = Object.fromEntries(rows);
     const alarms = {};

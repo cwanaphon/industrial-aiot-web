@@ -162,6 +162,7 @@
     await window.Role.load(sb);
     if (window.Project) await window.Project.load(sb);   // v3 projects; null on a v2 database
     if (window.Hub) await window.Hub.gate(sb);           // start page: which project
+    if (await window.Project?.settle?.()) return;        // the page loads again for the chosen project
     if (!(await loadMachines())) return;
     initCharts();
     await selectMachine();
@@ -182,6 +183,7 @@
     state.source = $("f-source").value;
     state.minutes = Number($("f-window").value);
     if (!state.machine) {                                      // no machine yet (new account / new project)
+      if (state.channel) { window.Project.again(); return; }   // the last machine was deleted: no page may keep its values
       window.dispatchEvent(new CustomEvent("plc:empty", { detail: { sb } }));
       return;
     }

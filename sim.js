@@ -39,7 +39,7 @@
   if (!B) { window.Sim = { compute }; return; }
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const { st } = B, STORE = "plc.sim", TICK = 100, BLINK_MS = 1000, POLL_MS = 3000, LIVE_MS = 60000, ONLINE_S = 30, STALE_S = 60;
+  const { st } = B, STORE = window.Project?.key?.("plc.sim") || "plc.sim", TICK = 100, BLINK_MS = 1000, POLL_MS = 3000, LIVE_MS = 60000, ONLINE_S = 30, STALE_S = 60;
   const S = { on: false, mode: "sim", unit: "", map: new Map(), tagsOf: null, rows: [], src: {}, web: {}, real: {}, at: 0, dev: null, seen: 0, want: {}, live: {}, values: {}, parts: [], tags: new Map(), dead: new Set(), blink: false, count: 0, timer: 0, poll: 0, kept: 0, held: null, key: "", machine: null };
   try { const x = JSON.parse(localStorage.getItem(STORE) || "{}"); Object.assign(S, { src: x.src || {}, web: x.web || {} }); } catch { /* first use */ }
   const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ src: S.src, web: S.web })); } catch { /* not kept */ } };

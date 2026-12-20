@@ -507,6 +507,7 @@
     D.sel = id; renderGrid(); refreshData(); focusSelected();
   }
   window.DashEdit = {
+    get editing() { return D.editing; },
     canEdit: (what) => ({ undo: D.undo.length, redo: D.redo.length, remove: selected(), copy: selected(), paste: D.clip })[what],
     undo: () => stepTo(D.undo, D.redo), redo: () => stepTo(D.redo, D.undo),
     copy() { const w = selected(); if (w) D.clip = JSON.parse(JSON.stringify(w)); },

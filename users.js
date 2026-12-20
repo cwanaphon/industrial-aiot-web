@@ -26,11 +26,13 @@
     [$t("ตั้งค่าระบบ: AI, สำรองข้อมูลไป Google Drive"), "owner"],
   ];
 
-  window.addEventListener("plc:context", (e) => {
+  const onContext = (e) => {
     Object.assign(U, { sb: e.detail.sb, machines: e.detail.machines || [] });
     $("gk-machine").innerHTML = U.machines.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} — ${esc(m.machine_name)}</option>`).join("");
     if (window.__plcPage === "users") show();
-  });
+  };
+  window.addEventListener("plc:context", onContext);
+  window.addEventListener("plc:empty", onContext);
   const shown = () => (window.Role.owner ? "owner" : window.Role.role);
   window.addEventListener("plc:role", () => { waiting(window.Role.account?.waiting); $("user-role").textContent = window.Role.SHORT[shown()]; if (window.__plcPage === "users") show(); });
   window.addEventListener("plc:tab", (e) => { if (e.detail === "users") show(); else hideKey(); });
@@ -105,7 +107,7 @@
   const when = (iso) => (iso ? new Date(iso).toLocaleString(I18n.locale, { hour12: false, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-");
   async function loadGateways() {
     const [g, s] = await Promise.all([
-      U.sb.from("gateways").select("gateway_id, machine_id, label, enabled, created_at, key_set_at, last_seen_at").order("gateway_id"),
+      (window.Project?.id ? (q) => q.eq("project_id", window.Project.id) : (q) => q)(U.sb.from("gateways").select("gateway_id, machine_id, label, enabled, created_at, key_set_at, last_seen_at")).order("gateway_id"),
       U.sb.from("app_settings").select("*").eq("id", 1).maybeSingle(),
     ]);
     const body = $("gk-table").tBodies[0];

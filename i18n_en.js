@@ -639,6 +639,7 @@ I18n.add({
 "โปรไฟล์และการแจ้งเตือนของฉัน": "My profile and notifications",
 "ปิดการใช้งาน": "Disable",
 "เปิดการใช้งาน": "Enable",
+"เปลี่ยนโปรเจกต์": "Switch project",
 // code.js
 "เริ่มการทำงานของชิป": "Starts the chip",
 "แบ่งพื้นที่หน่วยความจำ": "Divides the memory",

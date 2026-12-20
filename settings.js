@@ -68,11 +68,13 @@
   window.addEventListener("plc:role", () => window.Role.apply($("tab-system")));
   window.addEventListener("plc:tab", (e) => { if (e.detail === "system") window.Role.apply($("tab-system")); });
 
-  window.addEventListener("plc:context", async (e) => {
+  const onContext = async (e) => {
     const first = S.sb !== e.detail.sb || !S.loaded;
     await UserPrefs.load(e.detail.sb);
     if (first || !S.channel) { loadAppSettings(); loadBackups(); subscribeBackups(); }
-  });
+  };
+  window.addEventListener("plc:context", onContext);
+  window.addEventListener("plc:empty", onContext);
 
   // ---------------- AI ----------------
   async function loadAppSettings() {

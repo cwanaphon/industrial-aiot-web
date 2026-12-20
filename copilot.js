@@ -13,6 +13,7 @@
   window.addEventListener("plc:context", (e) => {
     Object.assign(AI, { sb: e.detail.sb, machine: e.detail.machine, source: e.detail.source || null, minutes: e.detail.minutes || 60 });
   });
+  window.addEventListener("plc:empty", (e) => { Object.assign(AI, { sb: e.detail.sb, machine: null }); });
   window.addEventListener("plc:logout", () => { AI.sb = null; });
 
   // ---------------- choice of the AI model: one choice for every place that asks (data-ai-model), kept in this browser ----------------

@@ -16,9 +16,9 @@
   const who = (e) => (e || "-").split("@")[0];
   const isVisible = () => window.__plcPage === "alarms";
 
-  window.addEventListener("plc:context", async (e) => {
+  const onContext = async (e) => {
     const first = !A.sb;
-    Object.assign(A, { sb: e.detail.sb, machine: e.detail.machine, machines: e.detail.machines || [] });
+    Object.assign(A, { sb: e.detail.sb, machine: e.detail.machine || null, machines: e.detail.machines || [] });
     $("al-machine").innerHTML = $t`<option value="">ทุกเครื่อง</option>` +
       A.machines.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} — ${esc(m.machine_name)}</option>`).join("");
     if (first) {
@@ -27,7 +27,9 @@
       subscribe();
     }
     if (isVisible()) { presetMachine(); load(); }
-  });
+  };
+  window.addEventListener("plc:context", onContext);
+  window.addEventListener("plc:empty", onContext);
   window.addEventListener("plc:tab", (e) => { if (e.detail === "alarms" && A.sb) { presetMachine(); load(); } });
   window.addEventListener("plc:logout", () => { if (A.channel && A.sb) A.sb.removeChannel(A.channel); A.sb = null; A.channel = null; });
 
@@ -53,8 +55,9 @@
       q = A.sb.from("anomalies").select("*").gte("detected_at", new Date(Date.now() - days * 86400000).toISOString())
         .order("detected_at", { ascending: false }).limit(A.view === "stats" ? 5000 : 1000);
     }
-    if (mid) q = q.eq("machine_id", mid);
-    const { data, error } = await q;
+    const ids = A.machines.map((m) => m.machine_id);             // alarms of this project only
+    if (mid) q = q.eq("machine_id", mid); else if (window.Project?.enabled) q = q.in("machine_id", ids);
+    const { data, error } = window.Project?.enabled && !ids.length ? { data: [] } : await q;
     if (error) { $("al-summary").textContent = $t("อ่าน Alarm ไม่ได้: ") + error.message; return; }
     let rows = data || [];
     if (prio) rows = rows.filter((a) => prioOf(a) === Number(prio));
