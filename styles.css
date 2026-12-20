@@ -269,7 +269,6 @@ main { padding-bottom: 24px; }
 /* ---------------- settings ---------------- */
 .settings-top { grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-#add-machine-form { display: flex; flex-direction: column; gap: 10px; }
 label.check { flex-direction: row; align-items: center; gap: 6px; }
 details.adv { margin-top: 12px; }
 details.adv summary { cursor: pointer; color: var(--text-secondary); font-size: .85rem; margin-bottom: 8px; }
@@ -607,3 +606,5 @@ body.kiosk-mode .dash-grid-12 { grid-auto-rows: 92px; gap: 14px; }
 .ds-tag.is-warn { background: var(--warning-bg, #fef7e0); color: var(--warning-ink, #b06000); }
 .ds-tag.is-err { background: var(--critical-bg, #fce8e6); color: var(--critical-ink, #c5221f); }
 .ds-tag.is-info { background: var(--ds-surface-2, #e8f0fe); color: var(--ds-accent, #1a73e8); }
+/* tags of an ESP32: no PLC address, no write permission of their own */
+#tag-list.is-direct :is(th, td):is(:nth-child(1), :nth-child(8), :nth-child(9)):not([colspan]) { display: none; }

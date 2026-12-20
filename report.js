@@ -20,7 +20,7 @@
     const machines = S.machines.slice();
     const body = $("rp-body");
     $("rp-note").hidden = true;
-    if (!S.sb || !machines.length) { body.innerHTML = $t`<tr><td colspan="13"><div class="ds-empty">โปรเจกต์นี้ยังไม่มีเครื่อง</div></td></tr>`; renderTotals(null); return; }
+    if (!S.sb || !machines.length) { body.innerHTML = $t`<tr><td colspan="13"><div class="ds-empty">โปรเจกต์นี้ยังไม่มีบอร์ด</div></td></tr>`; renderTotals(null); return; }
     body.innerHTML = $t`<tr><td colspan="13"><div class="ds-empty">กำลังคำนวณ…</div></td></tr>`;
     $("rp-build").disabled = true;
     const to = new Date(), from = new Date(to.getTime() - minutes * 60000);
@@ -81,7 +81,7 @@
     const withOee = r ? r.rows.filter((x) => x.oee != null) : [];
     const oee = withOee.length ? withOee.reduce((a, x) => a + +x.oee, 0) / withOee.length : null;
     $("rp-k-oee").textContent = fmt(oee);
-    $("rp-k-oee-sub").textContent = r ? $t`เฉลี่ย ${withOee.length} เครื่องที่มีข้อมูลการผลิต` : "–";
+    $("rp-k-oee-sub").textContent = r ? $t`เฉลี่ย ${withOee.length} บอร์ดที่มีข้อมูลการผลิต` : "–";
     $("rp-k-good").textContent = fmt(sum("good"), 0);
     $("rp-k-ng").textContent = r ? $t`เสีย ${fmt(sum("ng"), 0)}` : "–";
     $("rp-k-kwh").textContent = fmt(sum("kwh"), 1);

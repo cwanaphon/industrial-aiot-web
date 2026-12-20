@@ -19,23 +19,21 @@
   const onContext = async (e) => {
     const first = !A.sb;
     Object.assign(A, { sb: e.detail.sb, machine: e.detail.machine || null, machines: e.detail.machines || [] });
-    $("al-machine").innerHTML = $t`<option value="">ทุกเครื่อง</option>` +
+    $("al-machine").closest("label, .ds-field").hidden = A.machines.length < 2;
+    $("al-machine").innerHTML = $t`<option value="">ทุกบอร์ด</option>` +
       A.machines.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} — ${esc(m.machine_name)}</option>`).join("");
     if (first) {
       await window.Role.load(A.sb);
       A.operator = window.Role.can("ack");
       subscribe();
     }
-    if (isVisible()) { presetMachine(); load(); }
+    if (isVisible()) load();
   };
   window.addEventListener("plc:context", onContext);
   window.addEventListener("plc:empty", onContext);
-  window.addEventListener("plc:tab", (e) => { if (e.detail === "alarms" && A.sb) { presetMachine(); load(); } });
+  window.addEventListener("plc:tab", (e) => { if (e.detail === "alarms" && A.sb) load(); });
   window.addEventListener("plc:logout", () => { if (A.channel && A.sb) A.sb.removeChannel(A.channel); A.sb = null; A.channel = null; });
 
-  function presetMachine() {
-    if (location.hash.startsWith("#machine/events") && A.machine) $("al-machine").value = A.machine.machine_id;
-  }
   function subscribe() {
     if (A.channel) A.sb.removeChannel(A.channel);
     A.channel = A.sb.channel("alarm-page")
@@ -115,6 +113,8 @@
     $("al-del-sel").hidden = A.view !== "history" || !admin();
     $("al-del-sel").disabled = !A.sel.size || open.length > 0;
     $("al-del-sel").title = open.length ? $t("ปิด Alarm ก่อนจึงลบได้") : "";
+    $("al-kill-sel").hidden = A.view !== "active" || !admin();
+    $("al-kill-sel").disabled = !open.length;
     const why = window.Role.why("ack");
     $("al-ack-sel").disabled = !open.length || !!why;
     $("al-close-sel").disabled = !open.length || !!why;
@@ -153,7 +153,7 @@
             <td class="num">${rows.length ? Math.round(((perPrio[p] || 0) / rows.length) * 100) : 0}%</td></tr>`).join("")}
           </tbody></table></div>
         <div><h3 class="ds-sub">10 อันดับที่เกิดบ่อย (bad actors)</h3>
-          <table class="ds-table"><thead><tr><th>เครื่อง</th><th>ประเภท</th><th>ที่มา</th><th class="num">ครั้ง</th></tr></thead><tbody>
+          <table class="ds-table"><thead><tr><th>บอร์ด</th><th>ประเภท</th><th>ที่มา</th><th class="num">ครั้ง</th></tr></thead><tbody>
           ${top.length ? top.map(([k, n]) => { const [m, t, s] = k.split("|"); return `<tr><td class="mono">${esc(m)}</td><td>${esc(t)}</td><td>${esc(s)}</td><td class="num">${n}</td></tr>`; }).join("")
             : $t`<tr><td colspan="4"><div class="ds-empty">ไม่มีข้อมูล</div></td></tr>`}
           </tbody></table></div>
@@ -185,6 +185,16 @@
     window.dispatchEvent(new Event("plc:alarms-changed"));
   }
 
+  /** open alarms away in one step: closed first, as the database wants it, then deleted */
+  async function kill(ids) {
+    if (!ids.length || !(await DS.confirm({ title: $t`ปิดและลบ Alarm ${ids.length} รายการ?`, body: $t("กู้คืนไม่ได้ · จดไว้ในบันทึกการใช้งาน"), okText: $t("ปิดและลบ"), danger: true }))) return;
+    let { error } = await A.sb.from("anomalies").update({ resolved: true }).in("id", ids);
+    if (!error) ({ error } = await A.sb.rpc("delete_alarms", { p_ids: ids }));
+    if (error) DS.toast($t("ลบไม่สำเร็จ: ") + error.message, "error", 6000); else DS.toast($t`ลบแล้ว ${ids.length} รายการ`, "ok");
+    A.sel.clear();
+    load();
+    window.dispatchEvent(new Event("plc:alarms-changed"));
+  }
   async function remove(ids) {
     if (!ids.length || !(await DS.confirm({ title: $t`ลบ Alarm ${ids.length} รายการ?`, body: $t("กู้คืนไม่ได้ · จดไว้ในบันทึกการใช้งาน"), okText: $t("ลบ"), danger: true }))) return;
     const { error } = await A.sb.rpc("delete_alarms", { p_ids: ids });
@@ -210,6 +220,7 @@
   $("al-ack-sel").addEventListener("click", () => ack(openSel()));
   $("al-close-sel").addEventListener("click", () => close(openSel()));
   $("al-del-sel").addEventListener("click", () => remove([...A.sel]));
+  $("al-kill-sel").addEventListener("click", () => kill(openSel()));
   ["al-machine", "al-prio", "al-range"].forEach((id) => $(id).addEventListener("change", load));
   let qTimer;
   $("al-q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(load, 250); });
@@ -220,7 +231,7 @@
     document.querySelectorAll("#al-tabs .ds-tab").forEach((x) => x.setAttribute("aria-selected", x === b ? "true" : "false"));
     $("al-range-wrap").hidden = A.view !== "history";
     $("al-ack-sel").hidden = $("al-close-sel").hidden = A.view === "stats";
-    $("al-del-sel").hidden = true;
+    $("al-del-sel").hidden = $("al-kill-sel").hidden = true;
     A.sel.clear();
     load();
   });
@@ -241,7 +252,7 @@
       <table class="ds-table"><tbody>
         <tr><td class="ds-muted">ระดับ</td><td>${DS.prio(prioOf(a))} ${DS.PRIO_TH[prioOf(a)]}</td></tr>
         <tr><td class="ds-muted">เกิดเมื่อ</td><td class="mono">${time(a.detected_at, true)}</td></tr>
-        <tr><td class="ds-muted">เครื่อง / แหล่ง</td><td class="mono">${esc(a.machine_id)} · ${esc(String(a.source).toUpperCase())}</td></tr>
+        <tr><td class="ds-muted">บอร์ด / แหล่ง</td><td class="mono">${esc(a.machine_id)} · ${esc(String(a.source).toUpperCase())}</td></tr>
         ${a.tag_key ? $t`<tr><td class="ds-muted">ขา PLC</td><td class="mono">${esc(a.tag_key)}</td></tr>` : ""}
         <tr><td class="ds-muted">รับทราบ</td><td>${a.acknowledged_at ? `${esc(who(a.acknowledged_by))} · ${time(a.acknowledged_at, true)}` : $t("ยังไม่รับทราบ")}</td></tr>
         <tr><td class="ds-muted">ปิดเมื่อ</td><td>${a.resolved_at ? `${esc(who(a.resolved_by))} · ${time(a.resolved_at, true)}` : a.resolved ? $t("ปิดแล้ว") : $t("ยังเปิดอยู่")}</td></tr>

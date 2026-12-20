@@ -1,4 +1,5 @@
-/* Control page for ESP32 direct devices (AiotNode): switch outputs in mode "remote" and update firmware over the cloud.
+/* The board beside the values of the overview (ESP32, AiotNode): switch outputs in mode "remote", update firmware over the cloud.
+ * Once control is allowed for the board a button works at once, nothing is asked again (user decision 20 Dec).
  * Safety (AGENTS.md rule 1b): only parts set to "สั่งจากเว็บ" in the saved design, machine control enabled, operators,
  * every command audited (RPC set_node_output). The board turns a remote output off after 30 s without the cloud.
  * While this page is open it calls node_live every minute: the boards send every 3 s instead of 10 s, so a command
@@ -18,7 +19,7 @@
   const POLL_MS = 3000, LIVE_MS = 60000, ONLINE_S = 30;
 
   const S = { devices: [], machines: new Map(), latest: new Map(), releases: [], chips: true, timer: 0, liveAt: 0, busy: false, missingCols: false };
-  const isOpen = () => window.__plcPage === "nodectl" && !document.hidden;
+  const isOpen = () => window.__plcPage === "overview" && window.Board?.kind === "direct" && !document.hidden;
 
   const remoteParts = (d) => (d.node_config?.parts || [])
     .filter((p) => p.mode === "remote" && OUT_TYPES.includes(p.type))
@@ -73,7 +74,7 @@
     const outs = remoteParts(d);
     const want = d.node_out || {};
     const canCmd = atLeast("operator") && m?.cmd_enabled && online;
-    const why = !atLeast("operator") ? $t("ต้องเป็น operator ขึ้นไป") : !m?.cmd_enabled ? $t("เครื่องนี้ยังไม่เปิดการควบคุมจากเว็บ") : !online ? $t("บอร์ดออฟไลน์") : "";
+    const why = !atLeast("operator") ? $t("ต้องเป็น operator ขึ้นไป") : !m?.cmd_enabled ? $t("บอร์ดนี้ยังไม่เปิดการควบคุมจากเว็บ") : !online ? $t("บอร์ดออฟไลน์") : "";
     const rows = outs.map((p) => {
       const w = want[p.key] === true;
       const cur = vals[p.key];
@@ -106,12 +107,11 @@
         <span class="ds-mode ${m?.cmd_enabled ? "remote" : "local"}">${m?.cmd_enabled ? $t("สั่งจากเว็บได้") : $t("ดูอย่างเดียว")}</span>
       </div>
       <div class="ds-faceplate-sec">
-        <div class="ds-hint"><code>${esc(d.gateway_id)}</code> → เครื่อง <b>${esc(m?.machine_name || d.machine_id || "-")}</b> · ส่งค่าล่าสุด ${esc(ago(d.last_seen_at) || $t("ยังไม่เคย"))} ${ctl}</div>
+        <div class="ds-hint">ส่งค่าล่าสุด ${esc(ago(d.last_seen_at) || $t("ยังไม่เคย"))} ${ctl}</div>
       </div>
       <div class="ds-faceplate-sec">
-        <h4 class="nc-h">เอาต์พุตที่สั่งจากเว็บ</h4>
-        ${rows || $t`<p class="ds-hint">ไม่มีเอาต์พุตแบบสั่งจากเว็บ</p>`}
-        
+        <h4 class="nc-h">เอาต์พุต</h4>
+        ${rows || $t`<p class="ds-hint">ยังไม่มีเอาต์พุตที่สั่งจากเว็บ · <a href="#dash">เลือกขาในแดชบอร์ด</a></p>`}
       </div>
       <div class="ds-faceplate-sec">${fw}</div>
     </section>`;
@@ -120,11 +120,10 @@
   function render() {
     const host = $("nc-list");
     if (!host) return;
-    $("nc-proj").textContent = window.Project?.name || "-";
     if (!sb() || !window.Project?.id) { host.innerHTML = $t`<div class="ds-empty">ล็อกอินและเลือกโปรเจกต์ก่อน</div>`; return; }
     if (S.missingCols) { host.innerHTML = $t`<div class="ds-empty">ฐานข้อมูลยังไม่มีส่วนควบคุม ESP32 (migration 20261218120000_node_control)</div>`; return; }
-    if (!S.devices.length) { host.innerHTML = $t`<div class="ds-empty">ยังไม่มีอุปกรณ์ในโปรเจกต์นี้</div>`; return; }
-    if (document.activeElement?.closest?.("#nc-list") && document.querySelector("dialog[open]")) return;   // a confirm is open
+    if (!S.devices.length) { host.innerHTML = $t`<div class="ds-empty">ยังไม่ได้ติดตั้งบอร์ด · <a href="#setup">ตั้งค่าบอร์ด</a></div>`; return; }
+    if (document.activeElement?.closest?.("#nc-list") && document.querySelector("dialog[open]")) return;
     host.innerHTML = S.devices.map(card).join("");
   }
 
@@ -139,18 +138,8 @@
   }
 
   async function command(dev, key, on) {
-    const d = S.devices.find((x) => x.gateway_id === dev);
-    const cur = S.latest.get(d?.machine_id)?.tag_values?.[key];
-    const ok = await DS.confirm({
-      title: $t`ยืนยันสั่ง ${dev}: ${key} → ${on ? $t("เปิด") : $t("ปิด")}`,
-      body: $t("เอาต์พุตปิดเองเมื่อขาดคลาวด์ 30 วินาที"),
-      changes: [{ label: key, from: cur === undefined ? "-" : cur ? $t("เปิด (ON)") : $t("ปิด (OFF)"), to: on ? $t("เปิด (ON)") : $t("ปิด (OFF)") }],
-      okText: $t("ส่งคำสั่ง"),
-    });
-    if (!ok) return;
     const { error } = await sb().rpc("set_node_output", { p_device_id: dev, p_key: key, p_on: on });
     if (error) { toast($t("สั่งไม่สำเร็จ: ") + error.message, "error", 7000); return; }
-    toast($t`ส่งคำสั่ง ${key} → ${on ? $t("เปิด") : $t("ปิด")} แล้ว รอบอร์ดยืนยัน`, "ok");
     S.liveAt = Date.now();   // set_node_output also keeps the device fast for 2 minutes
     load();
   }
@@ -172,7 +161,7 @@
   async function control(machine, want, el) {
     el.checked = !want;
     const ok = await DS.confirm({
-      title: $t`${want ? $t("เปิด") : $t("ปิด")}การควบคุมเครื่อง ${machine} จากเว็บ?`,
+      title: $t`${want ? $t("เปิด") : $t("ปิด")}การควบคุมบอร์ด ${machine} จากเว็บ?`,
       body: want ? $t("Operator จะสั่งเอาต์พุตของบอร์ดนี้จากเว็บได้")
         : $t("ค่าที่สั่งไว้ล่าสุดยังคงอยู่"),
       changes: [{ label: $t("ควบคุมจากเว็บ"), from: want ? $t("ปิด") : $t("เปิด"), to: want ? $t("เปิด") : $t("ปิด") }],
@@ -186,17 +175,17 @@
   }
 
   document.addEventListener("click", (e) => {
-    const b = e.target.closest?.("#tab-nodectl [data-on]");
+    const b = e.target.closest?.("#nc-list [data-on]");
     if (b && !b.disabled) { const row = b.closest(".nc-out"); command(row.dataset.dev, row.dataset.key, b.dataset.on === "1"); return; }
-    const f = e.target.closest?.("#tab-nodectl [data-fw]");
+    const f = e.target.closest?.("#nc-list [data-fw]");
     if (f) firmware(f.dataset.dev, f.dataset.fw);
   });
   document.addEventListener("change", (e) => {
-    const c = e.target.closest?.("#tab-nodectl [data-ctl]");
+    const c = e.target.closest?.("#nc-list [data-ctl]");
     if (c) control(c.dataset.ctl, c.checked, c);
   });
   const start = () => { if (isOpen()) { S.liveAt = 0; tick(); } };
-  window.addEventListener("plc:tab", (e) => { if (e.detail === "nodectl") start(); });
+  window.addEventListener("plc:tab", (e) => { if (e.detail === "overview") start(); });
   window.addEventListener("plc:context", start);
   window.addEventListener("plc:empty", start);
   document.addEventListener("visibilitychange", start);

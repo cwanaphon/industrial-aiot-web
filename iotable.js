@@ -151,7 +151,7 @@
     $("io-undo").disabled = !st.undo.length;
     paintLive();
   }
-  /** "ค่าสดจาก": the same choice as "อุปกรณ์" (board) or "ผูกกับเครื่อง" (PLC) in the panel on the right */
+  /** "ค่าสดจาก": the same choice as "อุปกรณ์" (board) or "ผูกกับบอร์ด" (PLC) in the panel on the right */
   const srcOf = () => $(board() ? "bd-device" : "bd-design-machine");
   function sources() {
     const from = srcOf(), list = [...from.options].filter((o) => o.value && o.value !== B.NEW);

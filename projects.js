@@ -15,7 +15,6 @@
   const RANK = { viewer: 1, operator: 2, engineer: 3, admin: 4 };
   const ROLE_TH = { viewer: $t("ผู้ชม"), operator: "Operator", engineer: "Engineer", admin: "Admin" };
   const ID_RE = /^[a-z0-9][a-z0-9_-]{2,31}$/;
-  const MACHINE_RE = /^[a-z0-9_-]{1,50}$/;
   const TAG_RE = /^[a-z][a-z0-9_]{0,39}$/;
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const P = { sb: null, list: null, current: null, machines: [], devices: [], candidates: [], channel: null, boot: read(KEY) || "" };
@@ -27,7 +26,7 @@
   async function load(sb) {
     P.sb = sb;
     const { data, error } = await sb.rpc("my_projects");
-    if (error) { P.list = null; P.current = null; $("project-pick").hidden = true; $("nav-project").hidden = true; return null; }
+    if (error) { P.list = null; P.current = null; $("project-pick").hidden = true; return null; }
     P.list = data || [];
     const saved = read(KEY);
     P.current = P.list.find((p) => p.project_id === saved) || P.list[0] || null;
@@ -35,7 +34,6 @@
     sel.innerHTML = P.list.map((p) => `<option value="${esc(p.project_id)}">${esc(p.org_name)} › ${esc(p.name)}</option>`).join("");
     if (P.current) sel.value = P.current.project_id;
     $("project-pick").hidden = P.list.length === 0;
-    $("nav-project").hidden = false;
     return P.current?.project_id || null;
   }
   $("f-project").addEventListener("change", async () => { if (!(await reopen($("f-project").value))) $("f-project").value = P.current?.project_id || ""; });
@@ -48,11 +46,11 @@
   /** a drawing without any part (the designer saves one as soon as it starts) or nothing at all: may be replaced */
   const empty = (text) => { if (text === null) return true; try { const d = JSON.parse(text); return "boardId" in d && !d.parts?.length && !d.plcDesign?.devices?.length; } catch { return false; } };
   /** Opens another project. false = the user stays because of unsaved changes */
-  async function reopen(id) {
+  async function reopen(id, page = "") {
     if (window.DashEdit?.editing && !(await DS.confirm({ title: $t("ทิ้งการแก้ไข?"), body: $t("ยังไม่ได้บันทึกการแก้ไขบนหน้านี้"), okText: $t("เปลี่ยนโปรเจกต์"), danger: true }))) return false;
     localStorage.setItem(KEY, id);
     sessionStorage.setItem("plc.open", "1");
-    if (/^#(dash|machine)\//.test(location.hash)) history.replaceState(null, "", "#plant");       // a machine or dashboard of the project that is left
+    if (page || /^#(dash|machine)\//.test(location.hash)) history.replaceState(null, "", page || "#machine/overview");       // a dashboard of the project that is left
     window.Project.again();
     return true;
   }
@@ -138,7 +136,7 @@
         <div class="ds-readout"><div class="ds-label">โปรเจกต์</div><div class="ds-v ds-v-text">${esc(p.name)} <code>${esc(p.slug)}</code></div></div>
         <div class="ds-readout"><div class="ds-label">สิทธิ์ของคุณในโปรเจกต์นี้</div><div class="ds-v ds-v-text">${esc(ROLE_TH[p.role] || p.role)}</div></div>
       </div>
-      <p class="ds-hint">เครื่อง ${P.machines.length} เครื่อง · เขตเวลา ${esc(p.timezone)}</p>`;
+      <p class="ds-hint">${P.machines.length ? P.machines.map((m) => esc(m.plc_model)).join(" · ") : $t("ยังไม่ได้เลือกบอร์ด")} · เขตเวลา ${esc(p.timezone)}</p>`;
   }
 
   function subscribe() {
@@ -156,6 +154,7 @@
     const body = $("pj-dev-table").tBodies[0];
     if (error) { body.innerHTML = $t`<tr><td colspan="7"><div class="ds-empty">อ่านรายการอุปกรณ์ไม่ได้: ${esc(error.message)}</div></td></tr>`; return; }
     P.devices = data || [];
+    $("pj-dev-new").hidden = !mayAdd();
     body.innerHTML = P.devices.length ? P.devices.map((d) => {
       const online = d.last_seen_at && Date.now() - new Date(d.last_seen_at).getTime() < 60000;
       return $t`<tr class="${d.enabled ? "" : "is-off"}">
@@ -171,42 +170,20 @@
     }).join("") : $t`<tr><td colspan="7"><div class="ds-empty">ยังไม่มีอุปกรณ์ในโปรเจกต์นี้</div></td></tr>`;
   }
 
-  function fillMachineSelect() {
-    $("pj-dev-machine").innerHTML = P.machines.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} — ${esc(m.machine_name)}</option>`).join("")
-      + $t`<option value="__new">+ เครื่องใหม่แบบต่อตรง…</option>`;
-    $("pj-dev-machine").value = P.machines.find((m) => m.protocol === "direct")?.machine_id || "__new";
-    toggleNewMachine();
-  }
-  function toggleNewMachine() { $("pj-dev-newm").hidden = $("pj-dev-machine").value !== "__new"; }
-  $("pj-dev-machine").addEventListener("change", toggleNewMachine);
-  $("pj-dev-new").addEventListener("click", () => { $("pj-dev-form").hidden = false; fillMachineSelect(); $("pj-dev-id").focus(); });
+  /** one project = one board: a device can be made while there is none, and only for a board that talks to the cloud itself */
+  const mayAdd = () => !P.devices.length && (!P.machines.length || P.machines[0].protocol === "direct");
+  $("pj-dev-new").addEventListener("click", () => { $("pj-dev-form").hidden = false; $("pj-dev-id").focus(); });
   $("pj-dev-cancel").addEventListener("click", () => { $("pj-dev-form").hidden = true; $("pj-dev-form").reset(); });
 
   $("pj-dev-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const id = $("pj-dev-id").value.trim().toLowerCase();
     if (!ID_RE.test(id)) { DS.toast($t("รหัสอุปกรณ์: a-z 0-9 - _ ยาว 3–32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข"), "error", 6000); $("pj-dev-id").focus(); return; }
-    if (P.devices.some((d) => d.gateway_id === id)) { DS.toast($t`มี ${id} แล้ว · ใช้รหัสอื่น หรือกด ออกโทเคนใหม่ ในตาราง`, "error", 6000); return; }
-    let machine = $("pj-dev-machine").value;
-    const label = $("pj-dev-label").value.trim();
-    if (machine === "__new") {
-      machine = $("pj-dev-mid").value.trim().toLowerCase();
-      const name = $("pj-dev-mname").value.trim() || machine;
-      if (!MACHINE_RE.test(machine)) { DS.toast($t("รหัสเครื่อง: a-z 0-9 - _ ไม่เกิน 50 ตัว"), "error"); $("pj-dev-mid").focus(); return; }
-      const ok = await DS.confirm({ title: $t`สร้างเครื่อง ${machine} และอุปกรณ์ ${id}`, body: $t("โทเคนแสดงครั้งเดียว"),
-        changes: [{ label: $t("โปรเจกต์"), from: "-", to: P.current.name }, { label: $t("เครื่องใหม่"), from: "-", to: `${machine} (${name})` }], okText: $t("สร้าง") });
-      if (!ok) return;
-      const { error } = await P.sb.from("machines").insert({
-        machine_id: machine, machine_name: name, protocol: "direct", plc_model: $t("ESP32 (ต่อตรง)"), project_id: P.current.project_id,
-      });
-      if (error) { DS.toast($t("สร้างเครื่องไม่สำเร็จ: ") + error.message, "error", 8000); return; }
-      window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: { select: machine } }));
-    } else {
-      const ok = await DS.confirm({ title: $t`สร้างอุปกรณ์ต่อตรง ${id}`, body: $t("โทเคนแสดงครั้งเดียว"),
-        changes: [{ label: $t("เครื่อง"), from: "-", to: machine }], okText: $t("สร้างโทเคน") });
-      if (!ok) return;
-    }
-    await issueToken(id, machine, label);
+    if (!mayAdd()) return;
+    if (!(await DS.confirm({ title: $t`สร้างอุปกรณ์ต่อตรง ${id}`, body: $t("โทเคนแสดงครั้งเดียว"), okText: $t("สร้างโทเคน") }))) return;
+    let machine = P.machines[0]?.machine_id;
+    if (!machine) try { machine = await window.Board.keep(window.Builder.st.mode === "board" ? window.Builder.st.boardId : window.Board.DEFAULT); } catch (err) { DS.toast($t("สร้างบอร์ดไม่สำเร็จ: ") + err.message, "error", 8000); return; }
+    if (machine) await issueToken(id, machine, $("pj-dev-label").value.trim());
   });
 
   async function issueToken(id, machine, label) {
@@ -234,7 +211,7 @@
     const x = e.target.closest("[data-del-dev]");
     if (x) {
       const id = x.dataset.delDev;
-      if (!(await DS.confirm({ title: $t`ลบอุปกรณ์ ${id}?`, body: $t("โทเคนใช้ไม่ได้ทันที · ข้อมูลของเครื่องยังอยู่"), okText: $t("ลบ"), danger: true }))) return;
+      if (!(await DS.confirm({ title: $t`ลบอุปกรณ์ ${id}?`, body: $t("โทเคนใช้ไม่ได้ทันที · ข้อมูลของบอร์ดยังอยู่"), okText: $t("ลบ"), danger: true }))) return;
       const { error } = await P.sb.rpc("delete_device", { p_gateway_id: id });
       if (error) { DS.toast($t("ลบไม่สำเร็จ: ") + error.message, "error", 7000); return; }
       DS.toast($t`ลบ ${id} แล้ว`, "ok");
@@ -284,7 +261,7 @@
   async function loadCandidates() {
     const ids = P.machines.map((m) => m.machine_id);
     const body = $("pj-cand-table").tBodies[0];
-    if (!ids.length) { body.innerHTML = $t`<tr><td colspan="6"><div class="ds-empty">ยังไม่มีเครื่องในโปรเจกต์นี้</div></td></tr>`; return; }
+    if (!ids.length) { body.innerHTML = $t`<tr><td colspan="6"><div class="ds-empty">ยังไม่มีบอร์ดในโปรเจกต์นี้</div></td></tr>`; return; }
     const { data, error } = await P.sb.from("tag_candidates").select("*").in("machine_id", ids).order("machine_id").order("tag_key");
     if (error) { body.innerHTML = $t`<tr><td colspan="6"><div class="ds-empty">อ่านไม่ได้: ${esc(error.message)}</div></td></tr>`; return; }
     P.candidates = data || [];

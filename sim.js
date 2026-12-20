@@ -54,7 +54,7 @@
   /** where the value comes from now; "none" = set to the board, but the board does not send it */
   const sourceOf = (key) => { if (live()) return has(key) ? "board" : "none"; const s = S.src[key] || "auto"; return s === "web" ? "web" : has(key) ? "board" : s === "board" ? "none" : "web"; };
   const can = (mode = "sim") => (!B.items().some((p) => p.tags?.length) ? $t("ยังไม่มีชิ้นส่วนบนผัง") : mode !== "live" ? "" : !window.Project?.sb ? $t("เข้าสู่ระบบก่อน")
-    : machineFor("live") ? "" : plc() ? $t("เลือกเครื่องก่อน") : $t("เลือกอุปกรณ์ที่ช่อง บันทึกผังลงอุปกรณ์ ก่อน"));
+    : machineFor("live") ? "" : plc() ? $t("เลือกบอร์ดก่อน") : $t("เลือกอุปกรณ์ที่ช่อง บันทึกผังลงอุปกรณ์ ก่อน"));
   /** pressed only while held · what a contact gives when nobody touches it (NC = on) */
   const holds = (p) => (plc() ? p.key === "pb" || p.key === "foot" : HOLD.has(p.type));
   const ncOf = (p) => { const d = B.PLC.devices[p.key]; return !!(d?.variants?.[p.variant]?.nc ?? d?.nc); };
@@ -205,7 +205,7 @@
       for (const o of tr.querySelectorAll("[data-sim-out]")) o.setAttribute("aria-pressed", String(bit(S.values[k]) === (o.dataset.v === "1")));
     }
     const dev = plc() ? S.machine : device(), state = $("sim-state");
-    state.textContent = !dev ? (plc() ? $t("ไม่มีเครื่อง") : $t("ไม่มีบอร์ด")) : `${dev} · ${online() ? $t("ออนไลน์") : $t("ออฟไลน์")}`;
+    state.textContent = !dev ? (plc() ? $t("ไม่มีบอร์ด") : $t("ไม่มีบอร์ด")) : `${dev} · ${online() ? $t("ออนไลน์") : $t("ออฟไลน์")}`;
     state.className = "ds-state " + (dev && online() ? "run" : "idle");
   }
   let told = "";
@@ -220,10 +220,9 @@
   function put(key, v) { S.web[key] = v; step(); }
   async function output(key, on) {
     if (sourceOf(key) === "web") { put(key, on); return; }
-    if (plc()) { DS.toast($t("สั่ง PLC ได้ที่แผงควบคุมของหน้าเครื่องจักร"), "info"); return; }
+    if (plc()) { DS.toast($t("สั่ง PLC ได้ที่แผงควบคุมของหน้าบอร์ด"), "info"); return; }
     const no = why(), dev = S.dev;
     if (no) { DS.toast(no, "info"); return; }
-    if (!(await DS.confirm({ title: $t`ยืนยันสั่ง ${dev}: ${key} → ${on ? $t("เปิด") : $t("ปิด")}`, body: $t("สั่งอุปกรณ์จริงบนบอร์ด"), okText: $t("ส่งคำสั่ง") }))) return;
     const { error } = await window.Project.sb.rpc("set_node_output", { p_device_id: dev, p_key: key, p_on: on });
     if (error) DS.toast($t("สั่งงานไม่สำเร็จ: ") + error.message, "error", 7000); else { DS.toast($t("ส่งคำสั่งแล้ว รอบอร์ดยืนยัน"), "ok"); poll(); }
   }

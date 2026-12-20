@@ -9,10 +9,10 @@ window.PlcW = (() => {
   const fmt = (v, d = 0) => (v === null || v === undefined || Number.isNaN(Number(v)) ? "-"
     : Number(v).toLocaleString(I18n.locale, { minimumFractionDigits: d, maximumFractionDigits: d }));
 
-  const STATUS_TH = { 0: $t("หยุด"), 1: $t("กำลังผลิต"), 2: $t("ว่าง"), 3: "Alarm" };
+  const STATUS_TH = { 0: $t("หยุด"), 1: $t("กำลังทำงาน"), 2: $t("ว่าง"), 3: "Alarm" };
   const STATUS = {
     0: { text: $t("หยุด (Stop)"), cls: "st-stop", ico: "■" },
-    1: { text: $t("กำลังผลิต (Run)"), cls: "st-run", ico: "▶" },
+    1: { text: $t("กำลังทำงาน (Run)"), cls: "st-run", ico: "▶" },
     2: { text: $t("ว่าง (Idle)"), cls: "st-idle", ico: "⏸" },
     3: { text: $t("เตือน (Alarm)"), cls: "st-alarm", ico: "⚠" },
   };

@@ -10,7 +10,7 @@
   const S = { sb: null, rows: [], done: false, loadId: 0 };
   const KINDS = {
     "": $t("ทุกชนิด"),
-    "machines.": $t("เครื่องจักร"),
+    "machines.": $t("บอร์ด"),
     "plc_tags.": $t("แท็ก"),
     "project_members.": $t("สมาชิกและสิทธิ์"),
     "gateways.|device.": $t("อุปกรณ์และ Gateway"),
@@ -18,12 +18,12 @@
     "project.": $t("ตั้งค่าโปรเจกต์"),
   };
   const ACTION_TH = {
-    "machines.insert": $t("เพิ่มเครื่อง"), "machines.update": $t("แก้เครื่อง"), "machines.delete": $t("ลบเครื่อง"),
+    "machines.insert": $t("เพิ่มบอร์ด"), "machines.update": $t("แก้บอร์ด"), "machines.delete": $t("ลบบอร์ด"),
     "plc_tags.insert": $t("เพิ่มแท็ก"), "plc_tags.update": $t("แก้แท็ก"), "plc_tags.delete": $t("ลบแท็ก"),
     "project_members.insert": $t("เพิ่มสมาชิก"), "project_members.update": $t("เปลี่ยนสิทธิ์"), "project_members.delete": $t("นำสมาชิกออก"),
     "gateways.update": $t("แก้อุปกรณ์"), "gateways.delete": $t("ลบอุปกรณ์"), "device.create": $t("สร้างอุปกรณ์"), "device.rotate_key": $t("ออกโทเคนใหม่"),
-    "device.machines": $t("แก้เครื่องของอุปกรณ์"), "device.node_config": $t("บันทึกผังอุปกรณ์"), "device.firmware": $t("สั่งอัปเดตเฟิร์มแวร์"),
-    "device.output": $t("สั่งเปิด/ปิดเอาต์พุต"), "machine.control": $t("เปิด/ปิดการควบคุม"), "project.delete": $t("ลบโปรเจกต์"), "project.example": $t("ใส่ข้อมูลตัวอย่าง"), "project.image": $t("เปลี่ยนภาพโปรเจกต์"), "alarm.delete": $t("ลบ Alarm"), "project.create": $t("สร้างโปรเจกต์"), "project.settings": $t("ตั้งค่าโปรเจกต์"),
+    "device.machines": $t("แก้บอร์ดของอุปกรณ์"), "device.node_config": $t("บันทึกผังอุปกรณ์"), "device.firmware": $t("สั่งอัปเดตเฟิร์มแวร์"),
+    "device.output": $t("สั่งเปิด/ปิดเอาต์พุต"), "machine.control": $t("เปิด/ปิดการควบคุม"), "project.delete": $t("ลบโปรเจกต์"), "history.delete": $t("ลบประวัติค่า"), "project.example": $t("ใส่ข้อมูลตัวอย่าง"), "project.image": $t("เปลี่ยนภาพโปรเจกต์"), "alarm.delete": $t("ลบ Alarm"), "project.create": $t("สร้างโปรเจกต์"), "project.settings": $t("ตั้งค่าโปรเจกต์"),
   };
   const when = (iso) => new Date(iso).toLocaleString(I18n.locale, { hour12: false, day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   $("au-kind").innerHTML = Object.entries(KINDS).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");

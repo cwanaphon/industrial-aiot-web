@@ -26,7 +26,8 @@ test("menus and toolbar name only commands that exist, and every page is in a me
   const menus = frame.slice(frame.indexOf("const MENUS"), frame.indexOf("const TOOLBAR")), bar = frame.match(/const TOOLBAR = (\[.*\]);/)[1];
   const used = [...menus.matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter((x) => /^[a-z][a-z:/-]*$/.test(x)).concat(JSON.parse(bar).filter((x) => x !== "|"));
   for (const id of used) assert(cmds.has(id), `unknown command ${id}`);
-  for (const p of pages) if (p.key !== "machine/events") assert(used.includes("go:" + p.key), `page ${p.key} is in no menu`);
+  const tabs = ["machine/io", "io", "project"];                  // reached by the tabs of another page
+  for (const p of pages) if (!tabs.includes(p.key)) assert(used.includes("go:" + p.key), `page ${p.key} is in no menu`);
   for (const [, id] of html.matchAll(/data-fr="([^"]+)"/g)) assert(cmds.has(id), id);
 });
 test("every element the new scripts use is in index.html", () => {

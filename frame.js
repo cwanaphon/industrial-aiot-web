@@ -111,15 +111,15 @@
   Object.assign(CMD["go:pins"], { icon: I.pins }); Object.assign(CMD["go:io"], { icon: I.table }); Object.assign(CMD["go:builder"], { icon: I.circuit });
   Object.assign(CMD["go:setup"], { icon: I.unit }); Object.assign(CMD["go:code"], { icon: I.code });
 
-  ["plant", "machine/overview", "setup", "pins", "io", "builder", "code", "dash", "alarms", "trend"].forEach((p, i) => { CMD["go:" + p].key = "Alt+" + ((i + 1) % 10); });
+  ["machine/overview", "dash", "setup", "pins", "builder", "code", "trend", "alarms", "workflows", "projset"].forEach((p, i) => { CMD["go:" + p].key = "Alt+" + ((i + 1) % 10); });
 
   const MENUS = [
-    [$t("ไฟล์"), ["projects", "-", "save", "savedesign", "opendesign", "read", "-", "export", "print", "-", "go:project", "-", "logout"]],
+    [$t("ไฟล์"), ["projects", "-", "save", "savedesign", "opendesign", "read", "-", "export", "print", "-", "logout"]],
     [$t("แก้ไข"), ["undo", "redo", "-", "cut", "copy", "paste", "duplicate", "remove", "-", "dashedit", "-", "auto", "arrange", "unwire", "clear", "-", "find", "palette"]],
     [$t("มุมมอง"), ["tree", "props", "messages", "-", "looksym", "lookpic", "look", "fit", "-", "theme-light", "theme-dark", "theme-navy", "theme-auto", "-", "lang-en", "lang-th", "-", "full"]],
-    [$t("อุปกรณ์"), ["go:setup", "go:pins", "go:io", "go:builder", "go:code", "-", "addin", "addout", "addmod", "timing", "-", "mon", "sim", "usb", "-", "go:devices"]],
-    [$t("ออนไลน์"), ["go:plant", "go:machine/overview", "go:machine/io", "go:nodectl", "go:gateway", "-", "go:alarms"]],
-    [$t("เครื่องมือ"), ["go:dash", "dashio", "dashnew", "-", "go:trend", "go:report", "go:workflows", "ai", "-", "go:projset", "go:users", "go:audit", "go:system", "go:account"]],
+    [$t("บอร์ด"), ["go:setup", "go:pins", "go:builder", "go:code", "go:gateway", "go:devices", "-", "addin", "addout", "addmod", "timing", "-", "mon", "sim", "usb"]],
+    [$t("ข้อมูล"), ["go:machine/overview", "go:dash", "dashio", "dashnew", "-", "go:trend", "go:report", "-", "go:alarms", "go:workflows"]],
+    [$t("เครื่องมือ"), ["ai", "-", "go:projset", "go:users", "go:audit", "go:system", "go:account"]],
     [$t("หน้าต่าง"), ["nexttab", "prevtab", "-", "closetab", "closeothers", "-", "@tabs"]],
     [$t("วิธีใช้"), ["guide", "palette", "keys", "-", "install"]],
   ];
@@ -314,7 +314,7 @@
     const input = d.querySelector("input"), list = d.querySelector(".fr-pal");
     const groupOf = (id) => MENUS.find(([, l]) => l.includes(id))?.[0] || "";
     const all = [...Object.keys(CMD).filter((id) => id !== "palette" && !CMD[id].hidden?.()).map((id) => ({ text: plainLabel(id), group: groupOf(id), key: keyOf(id), off: why(id), run: () => run(id) })),
-      ...window.Shell.machines.map((m) => ({ text: m.machine_id, group: m.machine_name || $t("เครื่อง"), run: () => { pickMachine(m.machine_id); go("#machine/overview"); } }))];
+      ...(window.Shell.machines.length > 1 ? window.Shell.machines.map((m) => ({ text: m.machine_id, group: m.machine_name || $t("บอร์ด"), run: () => { pickMachine(m.machine_id); go("#machine/overview"); } })) : [])];
     let hits = [], at = 0;
     const draw = () => {
       const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -339,7 +339,7 @@
   // ---------------- open tabs ----------------
   const tabs = $("fr-tabs");
   const current = () => PAGES[page()].nav;
-  const labelOf = (t) => { const p = PAGES[pageOf(t.hash)]; return t.id === "machine" ? window.Shell.machine?.machine_id || $t("เครื่องจักร") : p.tab || p.title; };
+  const labelOf = (t) => { const p = PAGES[pageOf(t.hash)]; return p.tab || p.title; };
   function drawTabs() {
     const on = current(), html = pref.tabs.map((t) => `<div class="fr-tab${t.id === on ? " on" : ""}" role="presentation"><button type="button" role="tab" aria-selected="${t.id === on}" aria-controls="main" tabindex="${t.id === on ? 0 : -1}" data-tab="${esc(t.id)}" title="${esc(PAGES[pageOf(t.hash)].title)}">${esc(labelOf(t))}</button>`
       + (pref.tabs.length > 1 ? $t`<button type="button" class="fr-x" data-close="${esc(t.id)}" tabindex="-1" aria-label="ปิด ${esc(labelOf(t))}">✕</button>` : "") + `</div>`).join("");
@@ -404,7 +404,7 @@
     const q = find.value.trim().toLowerCase();
     let any = false;
     for (const g of tree.querySelectorAll(".ds-nav-group")) {
-      const whole = !!q && g.querySelector(".ds-nav-title").textContent.toLowerCase().includes(q);
+      const whole = !!q && !!g.querySelector(".ds-nav-title")?.textContent.toLowerCase().includes(q);
       let n = 0;
       for (const a of g.querySelectorAll(".ds-nav-item, .fr-node")) { const hit = !q || whole || `${a.textContent} ${a.title}`.toLowerCase().includes(q); a.classList.toggle("miss", !hit); if (hit && !a.hidden) n++; }
       g.classList.toggle("miss", !n);
@@ -432,56 +432,26 @@
   split.addEventListener("dblclick", () => { setW(236); save(); });
   split.addEventListener("keydown", (e) => { const d = { ArrowRight: 16, ArrowLeft: -16 }[e.key]; if (d) { e.preventDefault(); setW(pref.treeW + d); save(); } });
 
-  // machines and devices of the project as branches of the tree
-  const ONLINE_MS = 60000, devices = { of: null, rows: [], timer: 0 };
-  const node = (kind, id, label, on, hint, cur) => `<button type="button" class="fr-node" data-${kind}="${esc(id)}"${cur ? ' aria-current="true"' : ""} title="${esc(label && label !== id ? `${id} · ${label}` : id)}"><i class="${on === null ? "" : on ? "on" : "off"}" role="img" aria-label="${hint}"></i><span>${esc(id)}</span></button>`;
-  function drawNodes() {
-    const cur = window.Shell.machine?.machine_id;
-    const set = (id, html) => { if ($(id).innerHTML !== html) $(id).innerHTML = html; };
-    set("fr-machines", window.Shell.machines.map((m) => node("machine", m.machine_id, m.machine_name, null, $t("เครื่อง"), m.machine_id === cur)).join(""));
-    for (const [box, direct] of [["fr-devices", true], ["fr-gateways", false]]) set(box, devices.rows.filter((d) => (d.kind === "direct") === direct).map((d) => {
-      const on = d.enabled && d.last_seen_at && Date.now() - Date.parse(d.last_seen_at) < ONLINE_MS;
-      return node("device", d.gateway_id, d.label, !!on, on ? $t("ออนไลน์") : d.enabled ? $t("ออฟไลน์") : $t("ปิดใช้"), false);
-    }).join(""));
-    filter();
-  }
-  async function loadNodes() {
-    clearTimeout(devices.timer);
-    const P = window.Project;
-    if (!P?.sb || !P.id || app.hidden) { devices.rows = []; drawNodes(); return; }
-    if (!document.hidden) {
-      const of = P.id, { data, error } = await P.sb.from("gateways").select("gateway_id, machine_id, label, kind, enabled, last_seen_at").eq("project_id", of).order("gateway_id");
-      if (P.id !== of) return;                              // another project was chosen meanwhile; its own call follows
-      if (!error) { devices.rows = data || []; drawNodes(); }
-    }
-    clearTimeout(devices.timer);
-    devices.timer = setTimeout(loadNodes, 30000);
-  }
   function pickMachine(id) {
     const sel = $("f-machine");
     if ([...sel.options].some((o) => o.value === id) && sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event("change", { bubbles: true })); }
   }
   tree.addEventListener("click", (e) => {
-    const m = e.target.closest("[data-machine]"), d = e.target.closest("[data-device]");
-    if (m) { pickMachine(m.dataset.machine); go("#machine/overview"); }
-    if (d) {
-      const row = devices.rows.find((x) => x.gateway_id === d.dataset.device);
-      if (row?.kind === "direct") B().openDevice(row.gateway_id); else { pickMachine(row?.machine_id); go("#machine/io"); }
-    }
-    if (m || d || e.target.closest(".ds-nav-item")) { app.classList.remove("nav-open"); $("menu-btn").setAttribute("aria-expanded", "false"); }
+    if (e.target.closest(".ds-nav-item")) { app.classList.remove("nav-open"); $("menu-btn").setAttribute("aria-expanded", "false"); }
   });
   document.addEventListener("pointerdown", (e) => { if (app.classList.contains("nav-open") && !side.contains(e.target) && !$("menu-btn").contains(e.target)) toggle("tree", false); });
 
   // ---------------- properties of the chosen machine ----------------
   function drawProps() {
     const m = window.Shell.machine, r = window.Shell.row, box = $("fr-props-body");
-    if (!m) { box.innerHTML = $t`<div class="ds-empty">ยังไม่ได้เลือกเครื่อง</div>`; return; }
+    if (!m) { box.innerHTML = $t`<div class="ds-empty">ยังไม่ได้เลือกบอร์ด</div>`; return; }
     const num = (v, unit) => (v === null || v === undefined || v === "" ? null : `${Number(v).toLocaleString(I18n.locale)} ${unit}`);
-    const rows = [[$t("รหัสเครื่อง"), m.machine_id], [$t("ชื่อ"), m.machine_name], [$t("สายการผลิต"), [m.site, m.area, m.line].filter(Boolean).join(" › ")], [$t("รุ่น PLC"), m.plc_model], [$t("โปรโตคอล"), m.protocol],
-      [$t("อ่านค่าทุก"), num(m.poll_ms, "ms")], [$t("รอบเวลามาตรฐาน"), num(m.ideal_cycle_time_ms, "ms")], [$t("เตือนรอบเวลา"), num(m.cycle_limit_ms, "ms")], [$t("เตือนกระแส"), num(m.current_limit_a, "A")], [$t("เตือนอุณหภูมิ"), num(m.temp_limit_c, "°C")],
+    const plc = m.protocol !== "direct", prod = window.Board?.prod;
+    const rows = [[$t("ชื่อ"), m.machine_name], [$t("รุ่น"), m.plc_model], [$t("รหัสบอร์ด"), m.machine_id], ...(plc ? [[$t("โปรโตคอล"), m.protocol], [$t("อ่านค่าทุก"), num(m.poll_ms, "ms")]] : []),
+      ...(prod ? [[$t("รอบเวลามาตรฐาน"), num(m.ideal_cycle_time_ms, "ms")], [$t("เตือนรอบเวลา"), num(m.cycle_limit_ms, "ms")], [$t("เตือนกระแส"), num(m.current_limit_a, "A")], [$t("เตือนอุณหภูมิ"), num(m.temp_limit_c, "°C")]] : []),
       [$t("ข้อมูลล่าสุด"), r ? new Date(r.recorded_at).toLocaleString(I18n.locale, { hour12: false }) : null]].filter(([, v]) => v);
     const html = $t`<dl class="fr-dl"><dt>สถานะ</dt><dd>${window.Shell.stateChip(r, !r || Date.now() - Date.parse(r.recorded_at) > 60000)}</dd>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`
-      + (window.Role?.can("machine") ? $t`<div class="fr-props-foot"><a class="ds-btn sm" href="#devices">แก้ไข</a></div>` : "");
+      + (window.Role?.can("machine") ? $t`<div class="fr-props-foot"><a class="ds-btn sm" href="#${plc ? "devices" : "setup"}">แก้ไข</a></div>` : "");
     if (box.innerHTML !== html) box.innerHTML = html;
   }
 
@@ -495,7 +465,7 @@
   $("fr-out-clear").addEventListener("click", () => { log.length = 0; drawLog(); });
   function status() {
     const m = window.Shell.machine, p = PAGES[page()];
-    $("fr-where").textContent = [window.Project?.name, m?.machine_id].filter(Boolean).join(" › ");
+    $("fr-where").textContent = [window.Project?.name, m?.plc_model].filter(Boolean).join(" › ");
     $("fr-title").textContent = [window.Project?.name, p.tab || p.title].filter(Boolean).join(" — ");
     $("fr-role").textContent = window.Project?.sb ? window.Role?.SHORT[window.Role.owner ? "owner" : window.Role.role] || "" : "";
   }
@@ -510,8 +480,8 @@
 
   // ---------------- following the rest of the page ----------------
   window.addEventListener("shell:page", (e) => {
-    const { nav } = e.detail, t = pref.tabs.find((x) => x.id === nav), hash = (location.hash || "#plant").split("?")[0];
-    const h = PAGES[pageOf(hash)]?.nav === nav ? hash : "#" + e.detail.key;       // an unknown address shows the plant page
+    const { nav } = e.detail, t = pref.tabs.find((x) => x.id === nav), hash = (location.hash || "#machine/overview").split("?")[0];
+    const h = PAGES[pageOf(hash)]?.nav === nav ? hash : "#" + e.detail.key;       // an unknown address shows the overview
     if (t) t.hash = h; else pref.tabs.splice(pref.tabs.findIndex((x) => x.id === last) + 1 || pref.tabs.length, 0, { id: nav, hash: h });
     last = nav;
     app.dataset.page = e.detail.key;
@@ -519,15 +489,13 @@
     drawTabs(); layout(); status();
   });
   let last = null;
-  const machinesKnown = () => { drawTabs(); drawNodes(); status(); layout(); if (devices.of !== window.Project?.id || !devices.rows.length) { devices.of = window.Project?.id; loadNodes(); } };
+  const machinesKnown = () => { drawTabs(); filter(); status(); layout(); };
   window.addEventListener("plc:context", machinesKnown);
   window.addEventListener("plc:empty", machinesKnown);
-  window.addEventListener("plc:machines-changed", () => { devices.of = null; });
   window.addEventListener("plc:role", () => { status(); paint(); });
   window.addEventListener("shell:nav", () => { filter(); paint(); });             // an entry of the tree was shown or hidden
   window.addEventListener("plc:row", () => { if (!$("fr-props").hidden) drawProps(); });
-  window.addEventListener("plc:logout", () => { clearTimeout(devices.timer); Object.assign(devices, { of: null, rows: [] }); log.length = 0; drawLog(); closeMenu(); setTimeout(() => { drawNodes(); status(); }, 0); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && devices.of) loadNodes(); });
+  window.addEventListener("plc:logout", () => { log.length = 0; drawLog(); closeMenu(); setTimeout(status, 0); });
 
   // ---------------- install as an app ----------------
   let offer = null;

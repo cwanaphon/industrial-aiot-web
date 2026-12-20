@@ -1,5 +1,5 @@
-/* Machine page (#machine/overview, ISA-101 L2): value readouts with analog range bars, PLC alarm line, UNS path.
- * KPI + charts: app.js · faceplate (commands): control.js.
+/* Overview (#machine/overview, ISA-101 L2): value readouts of the board with analog range bars, PLC alarm line.
+ * KPI + charts: app.js (only with production tags) · commands: control.js (PLC), nodecontrol.js (ESP32).
  * Readouts = enabled numeric tags shown on screen (not hidden, not status/alarm/mode, not setpoints: those are on the
  * faceplate). Range bar: tag min/max, warning limits = tag alarm_low/high (or the machine hard limits for the
  * current / temperature / cycle roles), grey band = range between the limits.
@@ -19,7 +19,6 @@
       const { data } = await M.sb.from("alarm_catalog").select("alarm_code, alarm_name_th");
       M.alarmNames = Object.fromEntries((data || []).map((a) => [a.alarm_code, a.alarm_name_th]));
     }
-    renderUns();
     render();
   });
   window.addEventListener("plc:tags", (e) => { M.tags = e.detail || []; render(); });
@@ -28,14 +27,10 @@
   setInterval(() => { if (window.__plcPage === "overview") renderAge(); }, 1000);
   setInterval(() => { if (window.__plcPage === "overview") update(); }, 5000);     // marks values stale when data stops
 
-  const shown = () => M.tags.filter((t) => t.enabled && t.data_type !== "bool" && t.display !== "hidden"
-    && !SKIP_ROLES.has(t.role) && !t.writable);
-
-  function renderUns() {
-    const p = W.uns(M.machine);
-    $("mv-uns").textContent = p || $t("ยังไม่มีที่อยู่ UNS");
-    $("mv-uns").classList.toggle("is-empty", !p);
-  }
+  const direct = () => M.machine?.protocol === "direct";
+  /** numbers; of an ESP32 its on/off inputs too (the bits of a PLC are on the page #machine/io, the outputs beside the values) */
+  const shown = () => M.tags.filter((t) => t.enabled && t.display !== "hidden" && !SKIP_ROLES.has(t.role) && !t.writable
+    && (t.data_type !== "bool" || (direct() && t.io_type !== "output")));
 
   /** limits of one tag: {min, max, lo, hi} (null = none) */
   function limits(t) {
@@ -52,10 +47,11 @@
     const box = $("mv-readouts");
     if (!box || !M.machine) return;
     const list = shown();
-    if (!list.length) { box.innerHTML = $t`<div class="ds-empty">ยังไม่มีขาที่แสดงผล · <a href="#devices">แท็กและขา PLC</a></div>`; return; }
+    $("mv-model").textContent = M.machine.plc_model || "";
+    if (!list.length) { box.innerHTML = direct() ? $t`<div class="ds-empty">ยังไม่มีค่าจากบอร์ด · <a href="#pins">ตั้งขา</a></div>` : $t`<div class="ds-empty">ยังไม่มีขาที่แสดงผล · <a href="#devices">แท็ก</a></div>`; return; }
     box.innerHTML = list.map((t) => `
       <div class="ds-readout" data-tag="${esc(t.tag_key)}">
-        <div class="ds-label">${esc(t.name_th)} <code>${esc(t.device)}</code><span class="ds-rd-prio"></span></div>
+        <div class="ds-label">${esc(t.name_th)} <code>${esc(t.device || "")}</code><span class="ds-rd-prio"></span></div>
         <div class="ds-v"><span class="ds-rd-v">-</span> <small>${esc(t.unit || "")}</small></div>
         <div class="ds-rd-range"></div>
         <div class="ds-hint ds-rd-note"></div>
@@ -74,6 +70,7 @@
       const L = limits(t);
       const st = val === undefined ? "none" : L.hi !== null && val >= L.hi ? "high" : L.lo !== null && val <= L.lo ? "low" : "ok";
       el.querySelector(".ds-rd-v").textContent = W.valueText(t, val);
+      if (t.data_type === "bool") { el.classList.toggle("is-stale", !!M.row && stale); return; }
       el.classList.toggle("is-stale", !!M.row && stale);
       if (st === "high" || st === "low") el.dataset.alarm = "2"; else delete el.dataset.alarm;
       el.querySelector(".ds-rd-prio").innerHTML = st === "high" || st === "low" ? DS.prio(2) : "";

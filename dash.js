@@ -30,7 +30,7 @@
     cost: { label: $t("ค่าไฟ"), get: (s) => s.energy?.cost_thb, unit: $t("บาท"), d: 2 },
     co2: { label: $t("คาร์บอน"), get: (s) => s.energy?.co2_kg, unit: "kgCO₂e", d: 3 },
   };
-  const TYPE_TH = { tag: $t("แท็ก"), kpi: $t("ตัวชี้วัด"), status: $t("สถานะเครื่อง"), events: $t("Alarm ล่าสุด"), control: $t("ปุ่มควบคุม"), switch: $t("สวิตช์"), text: $t("ข้อความ") };
+  const TYPE_TH = { tag: $t("แท็ก"), kpi: $t("ตัวชี้วัด"), status: $t("สถานะบอร์ด"), events: $t("Alarm ล่าสุด"), control: $t("ปุ่มควบคุม"), switch: $t("สวิตช์"), text: $t("ข้อความ") };
   const CHART_VIEWS = new Set(["chart", "area_chart", "bar_chart"]);
   const OUT_TYPES = new Set(["led_builtin", "led", "relay", "buzzer"]);
   const RANK = { viewer: 0, operator: 1, engineer: 2, admin: 3 };
@@ -203,7 +203,7 @@
 
   async function starterWidgets() {
     const mid = D.machines[0]?.machine_id;
-    if (!mid) return [{ id: newId(), page: "p1", x: 0, y: 0, w: 12, h: 2, type: "text", text: $t("ยังไม่มีเครื่องจักรในโปรเจกต์") }];
+    if (!mid) return [{ id: newId(), page: "p1", x: 0, y: 0, w: 12, h: 2, type: "text", text: $t("ยังไม่มีบอร์ดในโปรเจกต์") }];
     const tags = await loadTags(mid);
     return L.instantiateTemplate(L.BUILTIN_TEMPLATES[0], mid, tags, newId);
   }
@@ -304,11 +304,11 @@
 
   // Templates
   $("d-tpl-btn").addEventListener("click", () => {
-    $("d-tpl-sel").innerHTML = D.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} (${esc(t.category || $t("โรงงาน"))})</option>`).join("");
+    $("d-tpl-sel").innerHTML = D.templates.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} ${t.category ? ` (${esc(t.category)})` : ""}</option>`).join("");
     $("d-tpl-machine").innerHTML = D.machines.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} — ${esc(m.machine_name)}</option>`).join("")
-      || $t`<option value="">(ยังไม่มีเครื่องจักร)</option>`;
+      || $t`<option value="">(ยังไม่มีบอร์ด)</option>`;
     const first = D.templates[0];
-    $("d-tpl-name").value = first ? first.name : $t("แดชบอร์ดโรงงาน");
+    $("d-tpl-name").value = first ? first.name : $t("แดชบอร์ด");
     $("d-tplpanel").hidden = false;
   });
   $("d-tpl-sel").addEventListener("change", () => {
@@ -320,7 +320,7 @@
     const tpl = D.templates.find((x) => x.id === $("d-tpl-sel").value);
     const mid = $("d-tpl-machine").value;
     const name = $("d-tpl-name").value.trim().slice(0, 60) || tpl?.name || $t("แดชบอร์ดใหม่");
-    if (!tpl || !mid) { toast($t("เลือกแม่แบบและเครื่องจักรก่อน"), "error"); return; }
+    if (!tpl || !mid) { toast($t("เลือกแม่แบบและบอร์ดก่อน"), "error"); return; }
     const tags = await loadTags(mid);
     const ws = L.instantiateTemplate(tpl, mid, tags, newId);
     const created = await createDashboard(name, ws, { layout: tpl.layout });
@@ -557,6 +557,22 @@
     }
     if (D.editing) return;                 // while the page is edited its buttons switch nothing
     const plcCmd = e.target.closest("[data-dcmd]");
+    const plcOut = e.target.closest("[data-plc-out]");
+    if (plcOut) {
+      const { error } = await D.sb.rpc("request_command", { p_machine_id: plcOut.dataset.mid, p_kind: "output", p_tag_key: plcOut.dataset.plcOut, p_value: Number(plcOut.dataset.on) });
+      if (error) toast($t("ส่งคำสั่งไม่สำเร็จ: ") + error.message, "error", 6000);
+      return;
+    }
+    const allow = e.target.closest("[data-allow]");
+    if (allow) {
+      if (!(await DS.confirm({ title: $t("อนุญาตให้ควบคุมบอร์ดจากเว็บ?"), body: $t("หลังจากนี้กดปุ่มแล้วสั่งทันที"), okText: $t("อนุญาต") }))) return;
+      const { error } = await D.sb.rpc("set_machine_control", { p_machine_id: allow.dataset.allow, p_enabled: true });
+      if (error) { toast($t("เปลี่ยนไม่สำเร็จ: ") + error.message, "error", 6000); return; }
+      const m = D.machines.find((x) => x.machine_id === allow.dataset.allow);
+      if (m) m.cmd_enabled = true;
+      updateGrid();
+      return;
+    }
     if (plcCmd) { await runPlcCommand(plcCmd.dataset.mid, plcCmd.dataset.dcmd); return; }
     const nodeCmd = e.target.closest("[data-node-dev]");
     if (nodeCmd && nodeCmd.dataset.nodeKey in (window.Sim?.over?.(nodeCmd.dataset.mid) || {})) { window.Sim.set(nodeCmd.dataset.nodeKey, nodeCmd.dataset.nodeOn === "1"); return; }
@@ -567,30 +583,28 @@
   async function runPlcCommand(mid, kind) {
     if (!atLeast("operator")) { toast($t("สั่งงานได้เฉพาะ Operator ขึ้นไป"), "error"); return; }
     const m = D.machines.find((x) => x.machine_id === mid);
-    if (!m?.cmd_enabled) { toast($t("เครื่องนี้ยังไม่เปิดการควบคุมจากเว็บ"), "error"); return; }
-    const label = { start: $t("เดินเครื่อง"), stop: $t("หยุดเครื่อง"), reset: $t("รีเซ็ต Alarm") }[kind] || kind;
-    const ok = await DS.confirm({ title: $t`ยืนยัน${label} (${mid})?`, body: $t("E-Stop ต้องกดที่ตู้เท่านั้น"), okText: label, danger: kind === "stop" });
-    if (!ok) return;
+    if (!m?.cmd_enabled) { toast($t("บอร์ดนี้ยังไม่เปิดการควบคุมจากเว็บ"), "error"); return; }
+    const label = { start: $t("เริ่มทำงาน"), stop: $t("หยุดทำงาน"), reset: $t("รีเซ็ต Alarm") }[kind] || kind;
     const { error } = await D.sb.rpc("request_command", { p_machine_id: mid, p_kind: kind, p_tag_key: null, p_value: null });
     if (error) toast($t("ส่งคำสั่งไม่สำเร็จ: ") + error.message, "error", 6000);
     else toast($t`ส่งคำสั่ง "${label}" ให้ ${mid} แล้ว`, "ok");
   }
 
   /** while someone who may switch looks at a switch, the board sends every 3 s instead of 10 s (as on the control page) */
+  /** the board of a switch: the one it was made for, else the board of the project (a switch may be there before the board) */
+  const boardOf = (w) => { const l = D.devices[w.machine] || []; return l.find((x) => x.gateway_id === w.device) || l[0]; };
   function keepLive(force) {
     if (D.kiosk || !atLeast("operator") || (!force && Date.now() - D.liveAt < LIVE_MS)) return;
-    const ids = [...new Set(pageWidgets().filter((w) => w.type === "switch" && w.device).map((w) => w.device))];
+    const ids = [...new Set(pageWidgets().filter((w) => w.type === "switch").map((w) => boardOf(w)?.gateway_id).filter(Boolean))];
     if (!ids.length) return;
     D.liveAt = Date.now();
     for (const id of ids) D.sb.rpc("node_live", { p_device_id: id }).then(() => {}, () => {});
   }
   async function runNodeCommand(devId, key, on) {
     if (!atLeast("operator")) { toast($t("สั่งงานได้เฉพาะ Operator ขึ้นไป"), "error"); return; }
-    const ok = await DS.confirm({ title: `${on ? $t("เปิด") : $t("ปิด")} ${key} (${devId})?`, body: $t("เอาต์พุตปิดเองเมื่อขาดคลาวด์ 30 วินาที"), okText: on ? $t("เปิด") : $t("ปิด") });
-    if (!ok) return;
     const { error } = await D.sb.rpc("set_node_output", { p_device_id: devId, p_key: key, p_on: on });
     if (error) toast($t("สั่งงานไม่สำเร็จ: ") + error.message, "error", 6000);
-    else { toast($t`ส่งคำสั่ง ${on ? $t("เปิด") : $t("ปิด")} ${key} แล้ว`, "ok"); refreshData(); }
+    else refreshData();
   }
 
   // ---------------- Add / Edit Widget panel ----------------
@@ -817,7 +831,8 @@
         ${w.text ? `<h2 class="dw-text">${esc(w.text)}</h2>` : ""}
         ${w.img_url && /^https:\/\//i.test(w.img_url) ? `<img class="dw-img" src="${esc(w.img_url)}" alt="${esc(w.title || $t("ภาพประกอบ"))}" loading="lazy">` : ""}`;
     }
-    const sub = `<div class="dw-machine muted small">${esc(w.machine)} · ${esc(machineName(w.machine))}${fromWeb(w) ? ` <b class="dw-web">WEB</b>` : ""}</div>`;
+    const web_ = fromWeb(w) ? `<b class="dw-web">WEB</b>` : "", many = D.machines.length > 1;       // one project = one board: its name says nothing here
+    const sub = many || web_ ? `<div class="dw-machine muted small">${many ? `${esc(w.machine)} · ${esc(machineName(w.machine))} ` : ""}${web_}</div>` : "";
     if (w.type === "tag") {
       const t = mergedTag(w);
       if (!D.tags[w.machine]) return $t`<p class="muted small">กำลังโหลด…</p>`;
@@ -825,15 +840,19 @@
       return W.tagInner(t, valueOf(w, t), w.view, w.title, w.id) + sub;
     }
     if (w.type === "switch") {
-      const m = D.machines.find((x) => x.machine_id === w.machine), d = (D.devices[w.machine] || []).find((x) => x.gateway_id === w.device);
-      const part = (d?.node_config?.parts || []).find((p) => (p.keys || []).includes(w.tag)), remote = part?.mode === "remote" && OUT_TYPES.has(part.type);
-      const web = fromWeb(w), cur = rowOf(w.machine)?.tag_values?.[w.tag], on = cur === true || cur === 1, want = web ? on : d?.node_out?.[w.tag] === true;
-      const online = d?.last_seen_at && Date.now() - Date.parse(d.last_seen_at) < ONLINE_MS;
-      const why = web ? "" : !d ? $t("ไม่พบอุปกรณ์") : !remote ? $t("ขานี้ไม่ได้ตั้งให้สั่งจากเว็บ") : D.kiosk ? $t("ปิดการสั่งงานในโหมดจอใหญ่") : !atLeast("operator") ? $t("เฉพาะ Operator ขึ้นไป") : !m?.cmd_enabled ? $t("เครื่องยังไม่เปิดควบคุมจากเว็บ") : !online ? $t("บอร์ดออฟไลน์") : "";
-      const btn = (v, text) => `<button class="ds-btn sm" type="button" data-mid="${esc(w.machine)}" data-node-dev="${esc(w.device)}" data-node-key="${esc(w.tag)}" data-node-on="${v ? 1 : 0}" aria-pressed="${cur !== undefined && on === v}"${why ? ` disabled title="${esc(why)}"` : ""}>${text}</button>`;
+      const m = D.machines.find((x) => x.machine_id === w.machine), plc = !!m && m.protocol !== "direct", d = plc ? null : boardOf(w);
+      const part = (d?.node_config?.parts || []).find((p) => (p.keys || []).includes(w.tag)), tag = plc ? (D.tags[w.machine] || []).find((t) => t.tag_key === w.tag) : null;
+      const remote = plc ? !!tag?.writable : part?.mode === "remote" && OUT_TYPES.has(part.type);
+      const web = fromWeb(w), cur = rowOf(w.machine)?.tag_values?.[w.tag], on = cur === true || cur === 1, want = web || plc ? on : d?.node_out?.[w.tag] === true;
+      const seen = plc ? D.latest[w.machine]?.received_at || D.latest[w.machine]?.recorded_at : d?.last_seen_at, online = seen && Date.now() - Date.parse(seen) < ONLINE_MS;
+      const locked = remote && !m?.cmd_enabled;
+      const why = web ? "" : !plc && !d ? $t("ยังไม่ได้ติดตั้งบอร์ด") : !remote ? $t("ขานี้ไม่ได้ตั้งให้สั่งจากเว็บ") : D.kiosk ? $t("ปิดการสั่งงานในโหมดจอใหญ่") : !atLeast("operator") ? $t("เฉพาะ Operator ขึ้นไป") : locked ? $t("ยังไม่อนุญาตการควบคุม") : !online ? $t("บอร์ดออฟไลน์") : "";
+      const to = (v) => (plc && !web ? `data-plc-out="${esc(w.tag)}" data-on="${v ? 1 : 0}"` : `data-node-dev="${esc(d?.gateway_id || "")}" data-node-key="${esc(w.tag)}" data-node-on="${v ? 1 : 0}"`);
+      const btn = (v, text) => `<button class="ds-btn sm" type="button" data-mid="${esc(w.machine)}" ${to(v)} aria-pressed="${cur !== undefined && on === v}"${why ? ` disabled title="${esc(why)}"` : ""}>${text}</button>`;
+      const allow = why && locked && !D.kiosk && atLeast("engineer") ? $t`<button class="ds-btn sm primary" type="button" data-allow="${esc(w.machine)}">อนุญาตการควบคุม</button>` : "";
       return `<div class="w-head"><span>${esc(w.title || w.tag)}</span></div>
         <div class="dw-switch"><span class="lamp ${on ? "on" : "off"}" aria-hidden="true"></span><strong>${cur === undefined ? "-" : on ? "ON" : "OFF"}</strong>${cur !== undefined && !why && on !== want ? $t`<em>รอบอร์ดยืนยัน</em>` : ""}<span class="bd-zoom" role="group" aria-label="${esc(w.title || w.tag)}">${btn(true, $t("เปิด"))}${btn(false, $t("ปิด"))}</span></div>
-        ${why ? `<span class="ds-hint">${esc(why)}</span>` : ""}${sub}`;
+        ${allow || (why ? `<span class="ds-hint">${esc(why)}</span>` : "")}${sub}`;
     }
     if (w.type === "kpi") {
       const k = KPI[w.metric] || KPI.oee;
@@ -848,7 +867,7 @@
       const hist = D.history[w.machine] || [];
       const tl = hist.length ? $t`<div class="dw-timeline" title="แถบเวลาสถานะล่าสุด ${hist.length} จุด">${hist.map((r) =>
         `<span class="dw-tl-seg dw-tl-${r.machine_status ?? 0}" style="flex:1"></span>`).join("")}</div>` : "";
-      return $t`<div class="w-head"><span>${esc(w.title || $t("สถานะเครื่อง"))}</span></div>
+      return $t`<div class="w-head"><span>${esc(w.title || $t("สถานะบอร์ด"))}</span></div>
         <div class="status-badge ${st ? st.cls : "st-none"}"><span class="ico" aria-hidden="true">${st ? st.ico : "–"}</span><span>${st ? st.text : $t("ไม่มีข้อมูล")}</span></div>
         ${row?.alarm_code ? `<div class="alarm-line">⚠ Alarm ${esc(row.alarm_code)}</div>` : ""}
         ${tl}
@@ -865,7 +884,7 @@
     if (w.type === "control") {
       const m = D.machines.find((x) => x.machine_id === w.machine);
       const allowed = atLeast("operator") && !!m?.cmd_enabled && !D.kiosk;
-      const why = D.kiosk ? $t("ปิดการสั่งงานในโหมดจอใหญ่") : !atLeast("operator") ? $t("เฉพาะ Operator ขึ้นไป") : !m?.cmd_enabled ? $t("เครื่องยังไม่เปิดควบคุมจากเว็บ") : "";
+      const why = D.kiosk ? $t("ปิดการสั่งงานในโหมดจอใหญ่") : !atLeast("operator") ? $t("เฉพาะ Operator ขึ้นไป") : !m?.cmd_enabled ? $t("บอร์ดยังไม่เปิดควบคุมจากเว็บ") : "";
       if (w.cmd_kind === "node_out") {
         const devs = D.devices[w.machine] || [];
         const outs = devs.flatMap((d) => (d.node_config?.parts || [])
@@ -877,7 +896,7 @@
           ).join("")}</div>` : $t`<p class="muted small">ไม่มีเอาต์พุตโหมดสั่งจากเว็บ</p>`}
           ${why ? `<span class="ds-hint">${esc(why)}</span>` : ""}${sub}`;
       }
-      return $t`<div class="w-head"><span>${esc(w.title || $t("สั่งงานเครื่อง"))}</span></div>
+      return $t`<div class="w-head"><span>${esc(w.title || $t("สั่งงานบอร์ด"))}</span></div>
         <div class="dw-ctl">
           <button class="ds-btn sm" type="button" data-mid="${esc(w.machine)}" data-dcmd="start" ${allowed ? "" : `disabled title="${esc(why)}"`}>▶ เดิน</button>
           <button class="ds-btn sm" type="button" data-mid="${esc(w.machine)}" data-dcmd="stop" ${allowed ? "" : `disabled title="${esc(why)}"`}>■ หยุด</button>

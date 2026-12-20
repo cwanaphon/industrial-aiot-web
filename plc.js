@@ -19,7 +19,7 @@
   const DATA_TYPES = ["bool", "int16", "uint16", "int32", "uint32", "float32"];
   const DISPLAYS = { number: $t("ตัวเลข"), gauge: $t("เกจ"), lamp: $t("หลอดไฟ"), chart: $t("กราฟ"), hidden: $t("ซ่อน") };
   const ROLES = {
-    "": "-", status: $t("สถานะเครื่อง (0-3)"), good_count: $t("ตัวนับชิ้นดี"), ng_count: $t("ตัวนับชิ้นเสีย"),
+    "": "-", status: $t("สถานะบอร์ด (0-3)"), good_count: $t("ตัวนับชิ้นดี"), ng_count: $t("ตัวนับชิ้นเสีย"),
     cycle_time_ms: $t("รอบเวลา (ms)"), alarm_code: $t("รหัส Alarm"), motor_current_a: $t("กระแสมอเตอร์ (A)"),
     power_watt: $t("กำลังไฟ (W)"), motor_temp_c: $t("อุณหภูมิมอเตอร์ (°C)"), remote_mode: $t("สวิตช์ Local/Remote (1=Remote)"),
   };
@@ -51,7 +51,7 @@
     const screws = (y) => Array.from({ length: 19 }, (_, k) => { const x = 36 + k * 31.5;
       return `<rect x="${x - 11}" y="${y - 11}" width="22" height="22" rx="2" class="fx-term"/><circle cx="${x}" cy="${y}" r="6.5" class="fx-screw"/><path d="M${x - 4} ${y}h8" class="fx-slot"/>`; }).join("");
     const nums = (y) => Array.from({ length: 8 }, (_, k) => `<text x="${LED_COL(k) + 6}" y="${y}" class="fx-led-n">${k}</text>`).join("");
-    return $t`<svg viewBox="0 0 640 300" class="fx5u" role="img" aria-label="หน้าเครื่อง FX5U-32M พร้อมไฟสถานะ">
+    return $t`<svg viewBox="0 0 640 300" class="fx5u" role="img" aria-label="หน้าบอร์ด FX5U-32M พร้อมไฟสถานะ">
       <rect x="1" y="1" width="638" height="298" rx="6" class="fx-body"/>
       <rect x="10" y="8" width="620" height="44" rx="3" class="fx-block"/>${screws(30)}
       <rect x="10" y="248" width="620" height="44" rx="3" class="fx-block"/>${screws(270)}
@@ -145,7 +145,7 @@
   }
   // reset reason of the last boot (gw.rr) -> Thai; bad = the board crashed or lost power
   const RR_TH = {
-    POWERON: [$t("เปิดเครื่องปกติ"), ""], SW: [$t("รีสตาร์ตจากโปรแกรม (เช่น หลังตั้งค่าหรืออัปเดต)"), ""],
+    POWERON: [$t("เปิดบอร์ดปกติ"), ""], SW: [$t("รีสตาร์ตจากโปรแกรม (เช่น หลังตั้งค่าหรืออัปเดต)"), ""],
     PANIC: [$t("โปรแกรมขัดข้อง (crash) แล้วรีสตาร์ตเอง"), "bad"], INT_WDT: [$t("Watchdog รีเซ็ต: interrupt ค้าง"), "bad"],
     TASK_WDT: [$t("Watchdog รีเซ็ต: งานค้างนานเกินไป"), "bad"], WDT: [$t("Watchdog รีเซ็ต"), "bad"],
     BROWNOUT: [$t("ไฟตก: แรงดันไฟเลี้ยงไม่พอ ตรวจแหล่งจ่าย 5 V"), "bad"], DEEPSLEEP: [$t("ตื่นจากโหมดประหยัดพลังงาน"), ""],
@@ -274,7 +274,7 @@
     if (!bits.length) { $("io-bits").innerHTML = $t`<p class="empty">ยังไม่มีขาบิต (X/Y/M)</p>`; return; }
     const groups = [["X", $t("ขาเข้า X")], ["Y", $t("ขาออก Y")], ["M", $t("บิตภายใน M")]];
     $("io-bits").innerHTML = groups.map(([k, label]) => {
-      const list = bits.filter((t) => t.device.startsWith(k));
+      const list = bits.filter((t) => (t.device || "").startsWith(k));
       if (!list.length) return "";
       return `<div class="io-group"><div class="label">${label}</div><div class="io-chips">${list.map((t) => {
         const v = ctx.values[t.tag_key];
@@ -373,7 +373,6 @@
     const f = $("machine-form");
     $("mf-id").textContent = ctx.machine.machine_id;
     MACHINE_FIELDS.forEach((k) => { if (f.elements[k]) f.elements[k].value = ctx.machine[k] ?? ""; });
-    $("mf-uns-fields").hidden = !hasUns();
     if (hasUns()) UNS_FIELDS.forEach((k) => { f.elements[k].value = ctx.machine[k] || W.UNS_DEFAULT[k]; });
     $("mf-uns").textContent = W.uns(ctx.machine) || "-";
     $("mf-cmd").checked = !!ctx.machine.cmd_enabled;
@@ -386,7 +385,7 @@
     const patch = {};
     MACHINE_FIELDS.forEach((k) => {
       const el = f.elements[k];
-      if (!el) return;
+      if (!el || (k === "protocol" && ctx.machine.protocol === "direct")) return;
       patch[k] = TEXT_FIELDS.includes(k) ? el.value.trim() : num(el.value);
     });
     if (hasUns()) {
@@ -400,15 +399,15 @@
     const error = window.Role.rowsError(await ctx.sb.from("machines").update(patch).eq("machine_id", ctx.machine.machine_id).select("machine_id"), "machine");
     if (btn) btn.disabled = false;
     $("mf-msg").textContent = error ? $t("บันทึกไม่สำเร็จ: ") + error.message : "";
-    if (!error) DS.toast($t`บันทึกเครื่อง ${ctx.machine.machine_id} แล้ว`, "ok");
+    if (!error) DS.toast($t`บันทึกบอร์ด ${ctx.machine.machine_id} แล้ว`, "ok");
     if (!error) window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: { select: ctx.machine.machine_id } }));
   });
 
-  const mayDelete = () => { $("mf-del").hidden = window.Project?.role !== "admin" || !ctx.machine; };
+  const mayDelete = () => { $("mf-del").hidden = $("mf-hist").hidden = window.Project?.role !== "admin" || !ctx.machine; };
   window.addEventListener("plc:context", mayDelete); window.addEventListener("plc:empty", mayDelete);
   $("mf-del").addEventListener("click", async () => {
     const id = ctx.machine.machine_id, b = $("mf-del");
-    const text = await window.Hub.typed({ title: $t`ลบเครื่อง ${id}?`, body: $t("ลบแท็ก อุปกรณ์ Alarm และข้อมูลย้อนหลังของเครื่องนี้ กู้คืนไม่ได้"), text: id });
+    const text = await window.Hub.typed({ title: $t`ลบบอร์ด ${id}?`, body: $t("ลบแท็ก อุปกรณ์ Alarm และข้อมูลย้อนหลังของบอร์ดนี้ กู้คืนไม่ได้"), text: id });
     if (!text) return;
     b.disabled = true;
     let left = 1, error = null;                                  // a long history goes in portions
@@ -419,24 +418,29 @@
     window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: {} }));
   });
 
-  $("add-machine-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const f = e.currentTarget;
-    const id = f.elements.machine_id.value.trim().toLowerCase();
-    const name = f.elements.machine_name.value.trim();
-    const msg = $("am-msg");
-    if (!/^[a-z0-9_-]{1,50}$/.test(id)) { msg.textContent = $t("รหัสเครื่องใช้ได้เฉพาะ a-z 0-9 - _"); return; }
-    const { error } = await ctx.sb.from("machines").insert({ machine_id: id, machine_name: name, plc_model: ctx.machine?.plc_model || "FX5U",
-      ...(window.Project?.id ? { project_id: window.Project.id } : {}) });
-    if (error) { msg.textContent = $t("เพิ่มไม่สำเร็จ: ") + error.message; return; }
-    if (f.elements.copy_tags.checked && ctx.tags.length) {
-      const copy = ctx.tags.map(({ id: _id, updated_at: _u, machine_id: _m, ...t }) => ({ ...t, machine_id: id }));
-      const { error: tErr } = await ctx.sb.from("plc_tags").insert(copy);
-      if (tErr) { msg.textContent = $t("เพิ่มเครื่องแล้ว แต่คัดลอกขาไม่สำเร็จ: ") + tErr.message; }
-    }
-    if (!msg.textContent.startsWith($t("เพิ่มเครื่องแล้ว"))) msg.textContent = $t`เพิ่ม ${id} แล้ว ✓`;
-    f.reset();
-    window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: { select: id } }));
+  /** stored values of the board: all of them, or the days from … to */
+  $("mf-hist").addEventListener("click", () => {
+    const m = ctx.machine, name = m.machine_name || m.machine_id, today = new Date().toLocaleDateString("sv");
+    const d = window.Hub.dialog($t`<form><h2>ลบประวัติค่า</h2><div class="ds-dialog-body ds-grid">
+      <div class="ds-btn-row"><label class="ds-check"><input type="radio" name="span" value="days" checked> ช่วงวันที่</label><label class="ds-check"><input type="radio" name="span" value="all"> ทั้งหมด</label></div>
+      <div class="ds-form-grid" data-days><label class="ds-field">ตั้งแต่วันที่ <input class="ds-input num" type="date" name="from" max="${today}" value="${today}"></label><label class="ds-field">ถึงวันที่ <input class="ds-input num" type="date" name="to" max="${today}" value="${today}"></label></div>
+      <label class="ds-field">พิมพ์ ${esc(name)} เพื่อยืนยัน <input class="ds-input" name="sure" autocomplete="off" spellcheck="false"></label><p class="msg" role="alert"></p></div>
+      <div class="ds-dialog-foot"><button class="ds-btn" type="button" data-cancel>ยกเลิก</button><button class="ds-btn danger" type="submit" disabled>ลบถาวร</button></div></form>`);
+    const form = d.querySelector("form"), f = form.elements, go = d.querySelector("[type=submit]"), msg = d.querySelector(".msg"), days = d.querySelector("[data-days]");
+    form.addEventListener("input", () => { days.hidden = f.span.value === "all"; go.disabled = f.sure.value.trim() !== name.trim(); });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const all = f.span.value === "all", from = all ? null : new Date(`${f.from.value}T00:00`), to = all ? null : new Date(`${f.to.value}T00:00`);
+      if (!all && !(from <= to)) { msg.textContent = $t("วันเริ่มต้องมาก่อนวันสิ้นสุด"); return; }
+      if (to) to.setDate(to.getDate() + 1);                         // the last day counts whole
+      go.disabled = true; msg.textContent = "";
+      let left = 1, error = null;                                   // a long history goes in portions
+      for (let i = 0; i < 2000 && left && !error; i++) ({ data: left, error } = await ctx.sb.rpc("delete_history", { p_machine_id: m.machine_id, p_from: from && from.toISOString(), p_to: to && to.toISOString(), p_confirm: f.sure.value.trim() }));
+      if (error) { go.disabled = false; msg.textContent = $t("ลบไม่สำเร็จ: ") + error.message; return; }
+      d.close();
+      DS.toast($t("ลบประวัติค่าแล้ว"), "ok");
+      window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: { select: m.machine_id } }));
+    });
   });
 
   // tag editor: tageditor.js (list + drawer)

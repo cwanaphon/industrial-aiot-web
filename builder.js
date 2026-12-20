@@ -1388,18 +1388,21 @@
     }
     st.devices = res.data || [];
     sel.innerHTML = st.devices.map((d) => `<option value="${esc(d.gateway_id)}">${esc(d.gateway_id)} → ${esc(d.machine_id)}${d.node_version ? ` · v${d.node_version}` : ""}${d.enabled === false ? $t(" (ปิดอยู่)") : ""}</option>`).join("")
-      + $t`<option value="${NEW}">+ อุปกรณ์ใหม่…</option>`;
-    sel.value = st.devices.some((d) => d.gateway_id === keep) || keep === NEW ? keep : (st.devices[0]?.gateway_id || NEW);
+      + (st.devices.length ? "" : $t`<option value="${NEW}">+ อุปกรณ์ใหม่…</option>`);       // one project = one board
+    sel.value = st.devices.some((d) => d.gateway_id === keep) ? keep : (st.devices[0]?.gateway_id || NEW);
+    if (!st.devices.length && !$("bd-dev-id").value) $("bd-dev-id").value = nextDeviceId();
     const want = st.devices.find((d) => d.gateway_id === st.want);
     st.want = null;
     if (want) sel.value = want.gateway_id;
 
     const { data: ms } = await sb().from("machines").select("machine_id, machine_name, protocol").eq("project_id", window.Project.id).order("machine_id");
     st.machines = ms || [];
-    $("bd-machine").innerHTML = (ms || []).map((m) => `<option value="${esc(m.machine_id)}" ${m.protocol === "direct" ? "" : "disabled"}>${esc(m.machine_id)} · ${esc(m.machine_name || "")}${m.protocol === "direct" ? "" : $t(" (ไม่ใช่เครื่องต่อตรง)")}</option>`).join("")
-      || $t`<option value="">(ยังไม่มีเครื่องต่อตรง)</option>`;
-    $("bd-design-machine").innerHTML = $t`<option value="">— ไม่ผูกเครื่อง —</option>`
+    $("bd-machine").innerHTML = (ms || []).map((m) => `<option value="${esc(m.machine_id)}" ${m.protocol === "direct" ? "" : "disabled"}>${esc(m.machine_id)} · ${esc(m.machine_name || "")}${m.protocol === "direct" ? "" : $t(" (ไม่ใช่บอร์ดต่อตรง)")}</option>`).join("")
+      || $t`<option value="">(ยังไม่มีบอร์ดต่อตรง)</option>`;
+    $("bd-design-machine").innerHTML = $t`<option value="">— ไม่ผูกบอร์ด —</option>`
       + (ms || []).map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} · ${esc(m.machine_name || "")}</option>`).join("");
+    for (const id of ["bd-machine", "bd-design-machine"]) $(id).closest("label").hidden = st.machines.length < 2;
+    if (st.machines.length === 1) $("bd-design-machine").value = st.machines[0].machine_id;
     deviceChanged();
     await loadDesigns();
     if (want?.node_config && $("bd-device").value === want.gateway_id) await readDevice();
@@ -1528,7 +1531,7 @@
     snapshot();
     st.designId = row.id;
     $("bd-design-name").value = row.name;
-    $("bd-design-machine").value = row.machine_id || "";
+    $("bd-design-machine").value = row.machine_id || (st.machines?.length === 1 ? st.machines[0].machine_id : "");
     st.mode = plc ? "plc" : "board"; st.kind = null; st.setup = true;
     if (plc) {
       if (custom) { st.customPlc = { id: row.model_id, custom }; registerCustom(st.customPlc); }
@@ -1567,8 +1570,8 @@
     if (curPlc().noTags) { toast(curPlc().noTags, "error", 7000); return; }
     if (!sb() || !canEng()) { toast($t("ต้องล็อกอินด้วยสิทธิ์ Engineer ขึ้นไป"), "error"); return; }
     const mid = $("bd-design-machine").value;
-    if (!mid) { toast($t("เลือกเครื่องที่จะสร้างแท็กก่อน"), "error"); return; }
-    if (st.machines?.find((m) => m.machine_id === mid)?.protocol === "direct") { toast($t`${mid} เป็นเครื่องต่อตรง ไม่มี PLC · เลือกเครื่องที่อ่านค่าจาก PLC`, "error", 7000); return; }
+    if (!mid) { toast($t("เลือกบอร์ดที่จะสร้างแท็กก่อน"), "error"); return; }
+    if (st.machines?.find((m) => m.machine_id === mid)?.protocol === "direct") { toast($t`${mid} เป็นบอร์ดต่อตรง ไม่มี PLC · เลือกบอร์ดที่อ่านค่าจาก PLC`, "error", 7000); return; }
     const L = curPlc(), design = ensurePlcDesign();
     const all = L.toTags(design), tags = all.filter((t) => t.address), left = all.length - tags.length;
     if (!tags.length) { toast($t("ยังไม่มีอุปกรณ์ที่ต่อกับขั้วอินพุต/เอาต์พุต/แอนะล็อก"), "info"); return; }
@@ -1591,11 +1594,12 @@
   });
 
   /** The chosen device, or the new one as typed: { id, machine }; throws with what is missing. */
-  function chosenDevice() {
+  async function chosenDevice() {
     if ($("bd-device").value === NEW) {
-      const id = $("bd-dev-id").value.trim().toLowerCase(), machine = $("bd-machine").value;
+      const id = $("bd-dev-id").value.trim().toLowerCase();
       if (!/^[a-z0-9][a-z0-9_-]{2,31}$/.test(id)) { $("bd-dev-id").focus(); throw new Error($t("รหัสอุปกรณ์: a-z 0-9 - _ ยาว 3–32 ตัว")); }
-      if (!machine) throw new Error($t("เลือกเครื่องต่อตรงที่อุปกรณ์จะส่งค่าให้"));
+      const machine = $("bd-machine").value || await window.Board.keep(st.boardId);
+      if (!machine) throw new Error($t("โปรเจกต์นี้ใช้ PLC · สร้างโปรเจกต์ใหม่สำหรับบอร์ดนี้"));
       return { id, machine };
     }
     const d = st.devices.find((x) => x.gateway_id === $("bd-device").value);
@@ -1615,7 +1619,7 @@
   /** The device to save the design to (a new one is made first), or null after saying what is wrong. */
   async function ensureDevice() {
     try {
-      const dev = chosenDevice();
+      const dev = await chosenDevice();
       if ($("bd-device").value === NEW) await issueToken(dev);
       return dev;
     } catch (e) { toast(e.message, "error", 8000); return null; }
@@ -1654,7 +1658,7 @@
     const tags = designTags();
     const target = $("bd-device").value === NEW ? $("bd-dev-id").value.trim().toLowerCase() || $t("(อุปกรณ์ใหม่)") : $("bd-device").value;
     const ok = await DS.confirm({ title: $t`บันทึกผังลง ${target}`, body: [...deviceNotes(), $t("เอาต์พุตทุกตัวจะดับก่อนเปลี่ยนขา")].join(" · "),
-      changes: [{ label: $t("ชิ้นส่วน"), from: "-", to: $t`${cfg.parts.length} ชิ้น` }, { label: $t("แท็กของเครื่อง"), from: "-", to: makeTags ? $t`${tags.length} ค่า` : $t("ไม่สร้าง") },
+      changes: [{ label: $t("ชิ้นส่วน"), from: "-", to: $t`${cfg.parts.length} ชิ้น` }, { label: $t("แท็กของบอร์ด"), from: "-", to: makeTags ? $t`${tags.length} ค่า` : $t("ไม่สร้าง") },
         ...withLimits(st.parts).map((t) => ({ label: t.name || t.key, from: "-", to: [t.hi !== undefined && $t`เตือนเมื่อ ≥ ${t.hi ?? $t("ไม่ตั้ง")}`, t.lo !== undefined && $t`เตือนเมื่อ ≤ ${t.lo ?? $t("ไม่ตั้ง")}`, t.show !== undefined && $t`แสดงเป็น${LOOKS()[t.show] || t.show}`].filter(Boolean).join(" · ") }))], okText: $t("บันทึก") });
     if (!ok) return;
     const dev = await ensureDevice();
@@ -1702,7 +1706,7 @@
     if ($("bd-newtoken").checked) {
       if (!sb() || !window.Project?.id) throw new Error($t("ล็อกอินและเลือกโปรเจกต์ก่อน (ต้องออกโทเคน)"));
       if (!canEng()) throw new Error($t("ออกโทเคนได้เฉพาะ Engineer ขึ้นไป"));
-      const dev = chosenDevice();
+      const dev = await chosenDevice();
       if (st.token?.device !== dev.id) {
         const ok = await DS.confirm({ title: $t`ออกโทเคนใหม่ให้ ${dev.id}?`, body: $t("บอร์ดเดิมของอุปกรณ์นี้จะส่งข้อมูลไม่ได้ทันที"), okText: $t("ออกโทเคน"), danger: true });
         if (!ok) throw new Error($t("ยกเลิก"));
@@ -1766,16 +1770,18 @@
       if (!sb() || !window.Project?.id) throw new Error($t("ล็อกอินและเลือกโปรเจกต์ก่อน"));
       if (!canEng()) throw new Error($t("ออกโทเคนได้เฉพาะ Engineer ขึ้นไป"));
       if (!o.ssid) throw new Error($t("ใส่ชื่อ Wi-Fi"));
-      const id = deviceIdOf(o.name), old = st.devices.find((d) => d.gateway_id === id), machine = old?.machine_id || o.machine || id;
-      const changes = [{ label: $t("อุปกรณ์"), from: old ? id : "-", to: id }, { label: $t("เครื่อง"), from: "-", to: machine }, { label: "Wi-Fi", from: "-", to: o.ssid + (o.pass ? "" : $t(" (ไม่มีรหัส)")) }];
+      const id = deviceIdOf(o.name), old = st.devices.find((d) => d.gateway_id === id), first = !(st.machines || []).length, machine = old?.machine_id || st.machines?.[0]?.machine_id || id;
+      if (!old && st.devices.length) throw new Error($t`โปรเจกต์นี้มีบอร์ดแล้ว: ${st.devices[0].gateway_id}`);
+      if (!first && st.machines[0].protocol !== "direct") throw new Error($t("โปรเจกต์นี้ใช้ PLC · สร้างโปรเจกต์ใหม่สำหรับบอร์ดนี้"));
+      const changes = [{ label: $t("อุปกรณ์"), from: old ? id : "-", to: id }, { label: "Wi-Fi", from: "-", to: o.ssid + (o.pass ? "" : $t(" (ไม่มีรหัส)")) }];
       if (!(await DS.confirm({ title: $t`ติดตั้งลงบอร์ด: ${id}`, body: old ? $t("บอร์ดเดิมของอุปกรณ์นี้จะส่งข้อมูลไม่ได้ทันที") : "", changes, okText: $t("เลือกพอร์ต USB") }))) throw new Error($t("ยกเลิก"));
       const port = await AiotFlasher.requestPort();
       bar.hidden = false; bar.value = 0; st.online = false;
       const r = await AiotFlasher.flash(port, { chip: "", log, progress: (x) => { bar.value = x; } });
       const token = async () => {                      // asked for when the board has answered
         if (!old && !(st.machines || []).some((m) => m.machine_id === machine)) {
-          const { error } = await sb().from("machines").insert({ machine_id: machine, machine_name: o.name.trim() || machine, protocol: "direct", plc_model: "ESP32", project_id: window.Project.id });
-          if (error) throw new Error($t("สร้างเครื่องไม่สำเร็จ: ") + error.message);
+          const { error } = await sb().from("machines").insert({ machine_id: machine, machine_name: o.name.trim() || machine, protocol: "direct", plc_model: curBoard().name.slice(0, 40), project_id: window.Project.id });
+          if (error) throw new Error($t("สร้างบอร์ดไม่สำเร็จ: ") + error.message);
           window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: { select: machine } }));
         }
         const value = await issueToken({ id, machine, label: o.name.trim() });
@@ -1820,6 +1826,13 @@
     /** The unit of the design: an id of a board or of a PLC (page #setup) */
     pickUnit, unitKind, showKind,
     /** The unit is chosen: table, diagram and code open */
+    /** what this project has saved for its board (a project opened for the first time in this browser) */
+    async openSaved() {
+      await loadDevices();
+      if (st.parts.length || st.plcDesign?.devices?.length) return;
+      if (st.devices.some((d) => d.gateway_id === $("bd-device").value && d.node_config)) await readDevice();
+      else if (st.designs?.length) this.openDesign(st.designs[0].id);
+    },
     finishSetup() { if (st.setup) return; st.setup = true; saveLocal(); changed(); },
     openDesign(id) { $("bd-design-sel").value = id; $("bd-design-load").click(); },
     wireAll, remove(uid) { dropSelection(); st.selected = uid; removeSelectedItem(); }, removeSelected, canEdit, copy, paste, cut() { if (copy()) removeSelectedItem(); }, duplicate() { const old = clip; if (copy()) paste(); clip = old || clip; },

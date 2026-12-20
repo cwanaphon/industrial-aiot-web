@@ -51,7 +51,7 @@
     body.innerHTML = S.rows.length ? S.rows.map((d) => {
       const [cls, txt] = state(d);
       const go = d.kind === "direct"
-        ? $t`<a class="ds-btn sm ghost" href="#nodectl">สั่งงาน</a><a class="ds-btn sm ghost" href="#builder">ออกแบบ</a>`
+        ? $t`<a class="ds-btn sm ghost" href="#machine/overview">สั่งงาน</a><a class="ds-btn sm ghost" href="#builder">ออกแบบ</a>`
         : $t`<a class="ds-btn sm ghost" href="#machine/io" data-gwf-machine="${esc(d.machine_id)}">ดูขา I/O</a>`;
       return `<tr class="${d.enabled ? "" : "is-off"}">
         <td><span class="mono">${esc(d.gateway_id)}</span>${d.label ? `<div class="muted small">${esc(d.label)}</div>` : ""}</td>

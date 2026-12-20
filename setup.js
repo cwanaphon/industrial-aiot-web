@@ -10,7 +10,9 @@
   const { st } = B, { esc } = DS, tab = $("tab-builder"), VIEWS = ["setup", "pins", "io", "builder", "code"], board = () => st.mode === "board";
   let after = "pins";
 
-  function open(view) { B.finishSetup(); location.hash = "#" + (view === "pins" && !board() ? "io" : view); }
+  /** what is chosen here is the board of the project: written down when the page is left for the next step */
+  const keep = () => window.Board.keep(st.mode === "plc" ? st.plcId : st.boardId).catch((e) => DS.toast($t("บันทึกไม่สำเร็จ: ") + e.message, "error", 7000));
+  function open(view) { B.finishSetup(); keep(); location.hash = "#" + (view === "pins" && !board() ? "io" : view); }
   $("su-pins").addEventListener("click", () => open("pins"));
   $("su-table").addEventListener("click", () => open("io"));
   $("su-draw").addEventListener("click", () => open("builder"));
@@ -40,17 +42,14 @@
     if (B.busy) return;
     const why = !window.AiotFlasher?.supported() ? $t("ต่อ USB ได้ใน Chrome หรือ Edge บนคอมพิวเตอร์") : !window.Project?.id ? $t("เข้าสู่ระบบก่อน") : !B.canEng() ? $t("เฉพาะ Engineer ขึ้นไป") : "";
     $("qi-go").disabled = !!why; $("qi-why").hidden = !why; $("qi-why").textContent = why;
-    if (!named && document.activeElement !== $("qi-name")) $("qi-name").value = B.nextDeviceId();
-    const id = B.deviceIdOf($("qi-name").value), old = st.devices.find((d) => d.gateway_id === id), direct = (st.machines || []).filter((m) => m.protocol === "direct"), was = $("qi-machine").value;
-    $("qi-names").innerHTML = st.devices.map((d) => `<option value="${esc(d.gateway_id)}">`).join("");
-    const html = old ? `<option value="${esc(old.machine_id)}">${esc(old.machine_id)}</option>` : $t`<option value="">+ เครื่องใหม่</option>` + direct.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)}${m.machine_name ? ` · ${esc(m.machine_name)}` : ""}</option>`).join("");
-    if ($("qi-machine").innerHTML !== html) { $("qi-machine").innerHTML = html; if ([...$("qi-machine").options].some((o) => o.value === was)) $("qi-machine").value = was; }
-    $("qi-machine-l").hidden = !old && !direct.length;
+    const own = st.devices[0];                              // one project = one board: an installed one keeps its name
+    $("qi-name").readOnly = !!own;
+    if (own) $("qi-name").value = own.gateway_id; else if (!named && document.activeElement !== $("qi-name")) $("qi-name").value = B.nextDeviceId();
   }
   $("qi").addEventListener("submit", async (e) => {
     e.preventDefault();
     $("qi-go").disabled = true;
-    const sent = await B.quickInstall({ name: $("qi-name").value, ssid: $("qi-ssid").value.trim(), pass: $("qi-pass").value, machine: $("qi-machine").value }, { log: $("qi-log"), bar: $("qi-bar") });
+    const sent = await B.quickInstall({ name: $("qi-name").value, ssid: $("qi-ssid").value.trim(), pass: $("qi-pass").value }, { log: $("qi-log"), bar: $("qi-bar") });
     named = false;
     renderInstall();
     if (sent) open("pins");
@@ -59,6 +58,8 @@
   // ---------------- views ----------------
   function gates() {
     let moved = false;
+    const m = window.Shell?.machine, plc = m && m.protocol !== "direct";
+    for (const b of document.querySelectorAll("[data-bd-kind]")) b.hidden = !!m && (b.dataset.bdKind === "plc") !== plc;       // the project has its board: another model, not another kind
     for (const a of document.querySelectorAll("[data-need-setup]")) { const off = !st.setup || (a.hasAttribute("data-board-only") && !board()); if (a.hidden !== off) { a.hidden = off; moved = true; } }
     $("io-tab-pins").hidden = $("su-pins").hidden = !board() || st.kind === "plc";
     $("su-pins").disabled = $("su-table").disabled;
@@ -67,7 +68,8 @@
   }
   B.onChange(() => { gates(); if (tab.dataset.view === "pins" && !tab.hidden && !board()) location.replace("#io"); if (tab.dataset.view === "setup") { renderOpen(); renderInstall(); } });
   for (const b of document.querySelectorAll("[data-bd-kind]")) b.addEventListener("click", () => { gates(); renderInstall(); });
-  window.addEventListener("plc:context", () => setTimeout(renderInstall, 0));
+  window.addEventListener("plc:context", () => setTimeout(() => { gates(); renderInstall(); }, 0));
+  window.addEventListener("plc:empty", () => setTimeout(() => { gates(); renderInstall(); }, 0));
   window.addEventListener("shell:page", (e) => {
     const key = e.detail.key;
     if (!VIEWS.includes(key)) return;

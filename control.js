@@ -12,9 +12,9 @@
   const { esc, fmt } = W;
 
   const C = { sb: null, machine: null, tags: [], row: null, canWrite: null, gwAt: null, history: [], channel: null };
-  const KIND_TH = { start: $t("เดินเครื่อง"), stop: $t("หยุดเครื่อง"), reset: $t("รีเซ็ต Alarm"), setpoint: $t("ตั้งค่า"), output: $t("สั่งเอาต์พุต") };
+  const KIND_TH = { start: $t("เริ่มทำงาน"), stop: $t("หยุดทำงาน"), reset: $t("รีเซ็ต Alarm"), setpoint: $t("ตั้งค่า"), output: $t("สั่งเอาต์พุต") };
   const STATUS_TH = { pending: $t("⏳ รอส่ง"), sent: $t("➜ ถึง Gateway"), done: $t("✓ สำเร็จ"), failed: $t("✕ ไม่สำเร็จ"), expired: $t("⌛ หมดอายุ") };
-  const STATE_TH = { 0: $t("หยุด"), 1: $t("กำลังผลิต"), 2: $t("ว่าง"), 3: "Alarm" };
+  const STATE_TH = { 0: $t("หยุด"), 1: $t("กำลังทำงาน"), 2: $t("ว่าง"), 3: "Alarm" };
   const SP_RE = /^D10[0-4]\d$/, OUT_RE = /^M11([0-2]\d|3[01])$/;
 
   window.addEventListener("plc:context", async (e) => {
@@ -69,11 +69,11 @@
   function blocked(kind) {
     const r = window.Role.why("command");
     if (r) return r;
-    if (!C.machine?.cmd_enabled) return $t("เครื่องนี้ยังไม่เปิดการควบคุมจากเว็บ");
+    if (!C.machine?.cmd_enabled) return $t("บอร์ดนี้ยังไม่เปิดการควบคุมจากเว็บ");
     if (C.machine?.protocol !== "slmp") return $t("การควบคุมใช้ได้เฉพาะโปรโตคอล SLMP");
     if (C.canWrite === false) return $t("Gateway ยังไม่เปิดการเขียน (พิมพ์ set write on ที่ Serial Monitor ของบอร์ด)");
     if (!gwOnline()) return $t("Gateway ขาดการติดต่อ: คำสั่งจะหมดอายุก่อนถึง PLC");
-    if (kind !== "stop" && remoteState() === false) return $t("ตู้อยู่โหมด Local: สั่งจากเว็บได้เฉพาะหยุดเครื่อง");
+    if (kind !== "stop" && remoteState() === false) return $t("ตู้อยู่โหมด Local: สั่งจากเว็บได้เฉพาะหยุดทำงาน");
     return "";
   }
 
@@ -139,7 +139,7 @@
     const why = blocked("start"), whyStop = blocked("stop");
     const el = $("fp-why");
     el.hidden = !why;
-    el.textContent = why ? (whyStop ? $t`ใช้ไม่ได้: ${why}` : $t`ใช้ไม่ได้ (ยกเว้นหยุดเครื่อง): ${why}`) : "";
+    el.textContent = why ? (whyStop ? $t`ใช้ไม่ได้: ${why}` : $t`ใช้ไม่ได้ (ยกเว้นหยุดทำงาน): ${why}`) : "";
   }
 
   function renderHistory() {
@@ -158,15 +158,10 @@
   }
 
   // ---------------- actions ----------------
-  async function send(kind, tagKey, value, label, change) {
+  /** Once control is allowed a press goes out at once (user decision 20 Dec); role, range and the ladder decide whether it happens */
+  async function send(kind, tagKey, value, label) {
     const why = blocked(kind);
     if (why) { DS.toast(why, "error", 6000); return; }
-    const ok = await DS.confirm({
-      title: $t`ยืนยันสั่ง ${C.machine.machine_id}: ${label}`,
-      body: $t("Ladder ตรวจ Local/Remote และ interlock ก่อนทำตาม"),
-      changes: [change], okText: $t("ส่งคำสั่ง"),
-    });
-    if (!ok) return;
     const { error } = await C.sb.rpc("request_command", {
       p_machine_id: C.machine.machine_id, p_kind: kind, p_tag_key: tagKey ?? null, p_value: value ?? null,
     });
@@ -182,7 +177,7 @@
       const k = b.dataset.cmd;
       const to = { start: $t("สั่งเดิน"), stop: $t("สั่งหยุด"), reset: $t("ล้าง Alarm") }[k];
       const from = k === "reset" ? (C.row?.alarm_code ? `Alarm ${C.row.alarm_code}` : $t("ไม่มี Alarm")) : stateNow();
-      send(k, null, null, KIND_TH[k], { label: k === "reset" ? "Alarm" : $t("สถานะเครื่อง"), from, to });
+      send(k, null, null, KIND_TH[k], { label: k === "reset" ? "Alarm" : $t("สถานะบอร์ด"), from, to });
     }
     const o = e.target.closest?.("#faceplate [data-out]");
     if (o) {
@@ -218,7 +213,7 @@
     const want = el.checked;
     el.checked = !want;
     const ok = await DS.confirm({
-      title: $t`${want ? $t("เปิด") : $t("ปิด")}การควบคุมเครื่อง ${C.machine.machine_id} จากเว็บ?`,
+      title: $t`${want ? $t("เปิด") : $t("ปิด")}การควบคุมบอร์ด ${C.machine.machine_id} จากเว็บ?`,
       body: want ? $t("ต้องมีสวิตช์ Local/Remote ที่ตู้ และโปรแกรม Ladder ที่ตรวจพื้นที่คำสั่ง (D1000–D1049, M1000–M1002, M1100–M1131) แล้ว")
         : $t("คำสั่งที่รออยู่จะหมดอายุ"),
       changes: [{ label: $t("ควบคุมจากเว็บ"), from: want ? $t("ปิด") : $t("เปิด"), to: want ? $t("เปิด") : $t("ปิด") }],

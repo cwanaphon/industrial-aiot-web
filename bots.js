@@ -102,7 +102,7 @@
   });
 
   // ---------------- requests waiting for a person ----------------
-  const WHAT = { start: $t("เดินเครื่อง"), stop: $t("หยุดเครื่อง"), reset: $t("รีเซ็ต Alarm") };
+  const WHAT = { start: $t("เริ่มทำงาน"), stop: $t("หยุดทำงาน"), reset: $t("รีเซ็ต Alarm") };
   const textOf = (c) => `${c.machine_id} · ` + (c.kind === "node_output" ? `${c.device_id} ${c.tag_key} → ${Number(c.value) ? $t("เปิด") : $t("ปิด")}`
     : c.kind === "output" ? `${c.tag_key} → ${Number(c.value) ? $t("เปิด") : $t("ปิด")}` : c.kind === "setpoint" ? `${c.tag_key} = ${Number(c.value)}` : WHAT[c.kind]);
   async function poll() {

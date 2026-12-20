@@ -148,7 +148,7 @@
     let q = sb.from("machines").select("*");
     if (window.Project?.id) q = q.eq("project_id", window.Project.id);   // v3: machines of the chosen project
     const { data: machines, error } = await q.order("machine_id");
-    if (error) { DS.toast($t("อ่านรายชื่อเครื่องไม่ได้: ") + error.message, "error", 8000); return false; }
+    if (error) { DS.toast($t("อ่านรายชื่อบอร์ดไม่ได้: ") + error.message, "error", 8000); return false; }
     state.machines = machines || [];
     const sel = $("f-machine");
     const keep = selectId || sel.value;

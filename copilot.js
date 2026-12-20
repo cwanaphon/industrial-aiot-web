@@ -77,7 +77,7 @@
       w.className = "ds-ai-warn";
       w.setAttribute("role", "note");
       const list = (data.check.unverified || []).slice(0, 8).join(", ");
-      w.textContent = $t`⚠ มีตัวเลขที่ตรวจสอบกับข้อมูลไม่ได้${list ? `: ${list}` : ""} — ตรวจกับหน้าเครื่องหรือ Trend ก่อนใช้ตัดสินใจ`;
+      w.textContent = $t`⚠ มีตัวเลขที่ตรวจสอบกับข้อมูลไม่ได้${list ? `: ${list}` : ""} — ตรวจกับหน้าบอร์ดหรือ Trend ก่อนใช้ตัดสินใจ`;
       el.appendChild(w);
     }
     const p = document.createElement("div");
@@ -91,7 +91,7 @@
     if (data?.model || data?.check) {
       const f = document.createElement("div");
       f.className = "ds-hint";
-      f.textContent = [data.model ? $t`โมเดล ${data.model}` : "", data.check?.ok ? $t("✓ ตัวเลขตรงกับข้อมูล") : "", $t("AI อ่านข้อมูลอย่างเดียว ไม่สั่งเครื่อง")].filter(Boolean).join(" · ");
+      f.textContent = [data.model ? $t`โมเดล ${data.model}` : "", data.check?.ok ? $t("✓ ตัวเลขตรงกับข้อมูล") : "", $t("AI อ่านข้อมูลอย่างเดียว ไม่สั่งบอร์ด")].filter(Boolean).join(" · ");
       el.appendChild(f);
     }
   }
@@ -100,7 +100,7 @@
     e.preventDefault();
     const q = $("chat-input").value.trim();
     if (!q || AI.busy || !AI.sb) return;
-    if (!AI.machine) { DS.toast($t("ยังไม่ได้เลือกเครื่อง"), "error"); return; }
+    if (!AI.machine) { DS.toast($t("ยังไม่ได้เลือกบอร์ด"), "error"); return; }
     $("chat-input").value = "";
     bubble("me").textContent = q;
     const wait = bubble("bot");

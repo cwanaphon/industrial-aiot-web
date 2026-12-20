@@ -103,7 +103,7 @@ window.DashLayout = (() => {
     {
       id: "factory_oee", name: $t("สายการผลิต (OEE & สถานะ)"), category: $t("การผลิต"),
       widgets: [
-        { page: "p1", x: 0, y: 0, w: 4, h: 2, type: "status", title: $t("สถานะเครื่อง") },
+        { page: "p1", x: 0, y: 0, w: 4, h: 2, type: "status", title: $t("สถานะบอร์ด") },
         { page: "p1", x: 4, y: 0, w: 2, h: 2, type: "kpi", metric: "oee", title: "OEE" },
         { page: "p1", x: 6, y: 0, w: 2, h: 2, type: "kpi", metric: "availability", title: "Availability" },
         { page: "p1", x: 8, y: 0, w: 2, h: 2, type: "kpi", metric: "performance", title: "Performance" },
@@ -134,7 +134,7 @@ window.DashLayout = (() => {
         { page: "p1", x: 0, y: 0, w: 4, h: 2, type: "status", title: $t("สถานะระบบ") },
         { page: "p1", x: 4, y: 0, w: 4, h: 3, type: "tag", role: "motor_temp_c", view: "gauge", title: $t("อุณหภูมิ") },
         { page: "p1", x: 8, y: 0, w: 4, h: 3, type: "tag", role: "motor_current_a", view: "tank", title: $t("ระดับ / โหลด") },
-        { page: "p1", x: 0, y: 2, w: 4, h: 3, type: "control", cmd_kind: "machine", title: $t("สั่งงานเครื่อง") },
+        { page: "p1", x: 0, y: 2, w: 4, h: 3, type: "control", cmd_kind: "machine", title: $t("สั่งงานบอร์ด") },
         { page: "p1", x: 4, y: 3, w: 8, h: 3, type: "tag", role: "motor_temp_c", view: "chart", title: $t("แนวโน้มอุณหภูมิ") },
         { page: "p1", x: 0, y: 5, w: 4, h: 3, type: "events", title: $t("Alarm ค้าง / ล่าสุด") },
       ],

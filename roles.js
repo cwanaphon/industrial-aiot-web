@@ -15,7 +15,7 @@
 window.Role = (() => {
   "use strict";
   const ORDER = ["viewer", "operator", "engineer", "admin"];
-  const TH = { viewer: $t("ผู้ชม (Viewer)"), operator: $t("Operator (พนักงานควบคุมเครื่อง)"), engineer: $t("Engineer (วิศวกร)"), admin: $t("Admin (ผู้ดูแลระบบ)") };
+  const TH = { viewer: $t("ผู้ชม (Viewer)"), operator: $t("Operator (พนักงานควบคุมบอร์ด)"), engineer: $t("Engineer (วิศวกร)"), admin: $t("Admin (ผู้ดูแลระบบ)") };
   const SHORT = { viewer: $t("ผู้ชม"), operator: "Operator", engineer: "Engineer", admin: "Admin", owner: $t("เจ้าของระบบ") };
   // minimum role per action (same table as docs/UX_Information_Architecture.md §5 and Contract v2 §5)
   const NEED = { ack: "operator", command: "operator", tags: "engineer", machine: "engineer", settings: "owner", gateways: "admin", users: "owner" };

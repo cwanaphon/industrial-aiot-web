@@ -2,7 +2,9 @@
  *   DashIo.pick({ sb, projectId, machines, have, named, share }) -> Promise of { name, shared, widgets } or null
  *   DashIo.rowsOf(machines, tags, devices)       the list itself, no page needed (dash_layout_test.mjs)
  * A value comes from the machine's tags, or from the saved design of a board whose tags were not made yet.
- * Only an output that the design sets to "remote" becomes a switch (AGENTS.md rule 1b); every other output is a lamp.
+ * An output becomes a switch. Only outputs set to "remote" in the saved design can be switched (AGENTS.md rule 1b): an engineer who takes
+ * an output as a switch sets it to "remote" with that, in the saved design and in the drawing on the page. An output of a PLC is a
+ * switch only when its tag may be written (command area).
  */
 window.DashIo = (() => {
   "use strict";
@@ -12,31 +14,49 @@ window.DashIo = (() => {
   const SIZE = { number: [3, 2], gauge: [3, 3], bar: [3, 2], tank: [3, 3], lamp: [2, 2], chart: [6, 3], area_chart: [6, 3], bar_chart: [6, 3], switch: [3, 2] };
 
   /** [{ machine, name, boards: [device], rows: [{ key, name, unit, bool, side: "in" | "out", addr, remote: device id | "", view }] }] */
-  function rowsOf(machines, tags, devices) {
+  function rowsOf(machines, tags, devices, eng = false) {
     return machines.map((m) => {
       const boards = devices.filter((d) => d.machine_id === m.machine_id), rows = new Map(), parts = new Map();
       for (const d of boards) for (const p of d.node_config?.parts || []) {
         const keys = p.keys || (p.tags || []).map((t) => t.key), own = p.view?.tags || p.tags || [];
-        keys.forEach((key, i) => { if (key) parts.set(key, { p, d, tag: own.find((t) => t.key === key) || own[i] || {} }); });
+        keys.forEach((key, i) => { if (key) parts.set(key, { p, d, first: i === 0, tag: own.find((t) => t.key === key) || own[i] || {} }); });
       }
       const add = (key, r) => {
-        const x = parts.get(key), out = x && OUT.has(x.p.type), remote = out && x.p.mode === "remote" ? x.d.gateway_id : "";
-        rows.set(key, { key, ...r, side: out ? "out" : r.side, remote, view: remote ? "switch" : r.view });
+        const x = parts.get(key), out = !!x && x.first && OUT.has(x.p.type), ready = out && x.p.mode === "remote";
+        rows.set(key, { key, ...r, side: out || r.plc ? "out" : r.side, remote: ready ? x.d.gateway_id : "", can: out || !!r.plc, set: out && !ready, view: ready || r.plc || (out && eng) ? "switch" : r.view });
       };
       for (const t of tags) if (t.machine_id === m.machine_id && t.enabled !== false) {
         const bool = t.data_type === "bool", view = bool ? "lamp" : t.display && t.display !== "hidden" ? t.display : "number";
-        add(t.tag_key, { name: t.name_th || t.tag_key, unit: t.unit || "", bool, side: t.io_type === "output" ? "out" : "in", addr: t.device || "", view });
+        add(t.tag_key, { name: t.name_th || t.tag_key, unit: t.unit || "", bool, side: t.io_type === "output" ? "out" : "in", addr: t.device || "", view, plc: bool && !!t.writable && m.protocol !== "direct" });
       }
-      for (const [key, x] of parts) if (!rows.has(key)) { const bool = x.tag.type === "bool" || OUT.has(x.p.type); add(key, { name: x.tag.name || key, unit: x.tag.unit || "", bool, side: "in", addr: "", view: bool ? "lamp" : "number" }); }
-      return { machine: m.machine_id, name: m.machine_name || "", boards, rows: [...rows.values()].sort((a, b) => (a.side > b.side) - (a.side < b.side)) };
+      for (const [key, x] of parts) if (!rows.has(key)) { const bool = x.tag.type === "bool" || (x.first && OUT.has(x.p.type)); add(key, { name: x.tag.name || key, unit: x.tag.unit || "", bool, side: "in", addr: "", view: bool ? "lamp" : "number" }); }
+      return { machine: m.machine_id, name: m.machine_name || "", model: m.plc_model || "", boards, rows: [...rows.values()].sort((a, b) => (a.side > b.side) - (a.side < b.side)) };
     });
   }
   /** the widget of a row; the name and unit go along, so that it shows before the tag exists */
   function widgetOf(machine, r, view) {
     const [w, h] = SIZE[view] || [3, 2];
-    return view === "switch" ? { type: "switch", machine, device: r.remote, tag: r.key, title: r.name, w, h } : { type: "tag", machine, tag: r.key, view, title: r.name, w, h, ...(r.unit ? { unit: r.unit } : {}), ...(r.bool ? { bool: true } : {}) };
+    return view === "switch" ? { type: "switch", machine, ...(r.remote ? { device: r.remote } : {}), tag: r.key, title: r.name, w, h } : { type: "tag", machine, tag: r.key, view, title: r.name, w, h, ...(r.unit ? { unit: r.unit } : {}), ...(r.bool ? { bool: true } : {}) };
   }
 
+  const mayEng = () => ["engineer", "admin"].includes(window.Project?.role);
+  /** the chosen outputs are set to "remote" in the saved design of their board and in the drawing on the page */
+  async function makeRemote(sb, groups, chosen) {
+    for (const g of groups) {
+      const keys = g.rows.filter((r) => r.set && chosen.has(`${g.machine}\n${r.key}`)).map((r) => r.key);
+      if (!keys.length) continue;
+      window.Builder?.edit(() => { for (const p of window.Builder.st.parts) if ((p.tags || []).some((t) => keys.includes(t.key)) && window.Builder.PARTS[p.type]?.modes?.some(([m]) => m === "remote")) p.mode = "remote"; });
+      for (const d of g.boards) {
+        if (!d.gateway_id || !d.node_config) continue;
+        const cfg = structuredClone(d.node_config), mine = cfg.parts.filter((p) => OUT.has(p.type) && p.mode !== "remote" && (p.keys || []).some((k) => keys.includes(k)));
+        if (!mine.length) continue;
+        for (const p of mine) p.mode = "remote";
+        const { error } = await sb.rpc("set_node_config", { p_device_id: d.gateway_id, p_config: cfg });
+        if (error) { DS.toast($t("ตั้งขาไม่สำเร็จ: ") + error.message, "error", 7000); return false; }
+      }
+    }
+    return true;
+  }
   async function read(sb, projectId, machines) {
     const ids = machines.map((m) => m.machine_id);
     if (!ids.length) return [];
@@ -45,7 +65,10 @@ window.DashIo = (() => {
       sb.from("gateways").select("gateway_id, machine_id, label, kind, node_config, last_seen_at").eq("project_id", projectId).order("gateway_id"),
     ]);
     if (t.error) throw t.error;
-    return rowsOf(machines, t.data || [], g.error ? [] : g.data || []);
+    const boards = g.error ? [] : g.data || [], B = window.Builder, m = machines[0];
+    // not installed yet: the pins of the drawing on the page, so that the dashboard can be made first
+    if (machines.length === 1 && m.protocol === "direct" && B?.st.mode === "board" && B.st.parts.length && !boards.some((d) => d.node_config)) boards.push({ gateway_id: "", machine_id: m.machine_id, kind: "direct", node_config: B.curBoard().toNodeConfig(B.st.parts, B.st) });
+    return rowsOf(machines, t.data || [], boards, mayEng());
   }
 
   /** have = widgets of the dashboard (what is on it already is marked); named = ask for a name (new dashboard); share = may be shared */
@@ -59,7 +82,7 @@ window.DashIo = (() => {
     d.className = "ds-dialog dio";
     d.setAttribute("aria-label", $t("เลือก I/O"));
     d.innerHTML = $t`<h2>${named ? $t("แดชบอร์ดใหม่") : $t("เลือก I/O")}</h2><div class="ds-dialog-body">
-      ${named ? $t`<div class="dio-name"><label>ชื่อ <input class="ds-input" id="dio-name" maxlength="60" value="${esc(named)}"></label>${share ? $t`<label class="bd-inline"><input type="checkbox" id="dio-share" checked> แชร์ทั้งโปรเจกต์</label>` : ""}</div>` : ""}
+      ${named ? $t`<div class="dio-name"><label>ชื่อ <input class="ds-input" id="dio-name" maxlength="60" value="${esc(named)}"></label>${share ? $t`<label class="ds-check"><input type="checkbox" id="dio-share" checked> แชร์ทั้งโปรเจกต์</label>` : ""}</div>` : ""}
       <div class="ex-pick"><div class="ex-bar"><input class="ds-input" id="dio-q" type="search" aria-label="ค้นหา I/O">
         <div class="bd-zoom" role="group" aria-label="ชนิดที่แสดง"><button class="ds-btn sm ghost" type="button" data-side="all" aria-pressed="true">ทั้งหมด</button><button class="ds-btn sm ghost" type="button" data-side="in" aria-pressed="false">Input</button><button class="ds-btn sm ghost" type="button" data-side="out" aria-pressed="false">Output</button></div></div>
         <div class="dio-list"></div></div></div>
@@ -73,9 +96,9 @@ window.DashIo = (() => {
     }
     function draw() {
       const list = shown().filter((g) => g.rows.length);
-      q(".dio-list").innerHTML = list.map((g) => `<section><h3><label><input type="checkbox" data-all="${esc(g.machine)}"> ${esc(g.machine)}</label><span>${esc(g.name)}</span><em>${esc(g.boards.map((b) => (b.kind === "direct" ? "ESP32" : "PLC")).filter((x, i, a) => a.indexOf(x) === i).join(" · "))}</em></h3>${g.rows.map((r) => {
+      q(".dio-list").innerHTML = list.map((g) => `<section><h3><label><input type="checkbox" data-all="${esc(g.machine)}"> ${esc(g.name || g.machine)}</label><span>${esc(g.model)}</span><em>${esc(g.boards.map((b) => (b.kind === "direct" ? "ESP32" : "PLC")).filter((x, i, a) => a.indexOf(x) === i).join(" · "))}</em></h3>${g.rows.map((r) => {
         const k = id(g.machine, r.key), view = on.get(k) || r.view;
-        return $t`<div class="dio-row"><label><input type="checkbox" data-io-key="${esc(k)}"${on.has(k) ? " checked" : ""}><b class="${r.side}">${r.side === "in" ? "I" : "O"}</b><span>${esc(r.name)}</span></label><code>${esc(r.addr || r.key)}</code><em>${there.has(k) ? $t("มีแล้ว") : esc(r.unit)}</em><select class="ds-select" data-view="${esc(k)}" aria-label="แบบของ ${esc(r.name)}">${[...(r.remote ? [["switch", $t("สวิตช์")]] : []), ...VIEWS.filter(([v]) => !r.bool || ["lamp", "chart", "number"].includes(v))].map(([v, t]) => `<option value="${v}"${v === view ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
+        return $t`<div class="dio-row"><label><input type="checkbox" data-io-key="${esc(k)}"${on.has(k) ? " checked" : ""}><b class="${r.side}">${r.side === "in" ? "I" : "O"}</b><span>${esc(r.name)}</span></label><code>${esc(r.addr || r.key)}</code><em>${there.has(k) ? $t("มีแล้ว") : esc(r.unit)}</em><select class="ds-select" data-view="${esc(k)}" aria-label="แบบของ ${esc(r.name)}">${[...(r.remote || r.plc || (r.can && mayEng()) ? [["switch", $t("สวิตช์")]] : []), ...VIEWS.filter(([v]) => !r.bool || ["lamp", "chart", "number"].includes(v))].map(([v, t]) => `<option value="${v}"${v === view ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
       }).join("")}</section>`).join("") || `<div class="ds-empty">${groups.some((g) => g.rows.length) ? $t("ไม่พบ") : $t("ยังไม่มี I/O ในโปรเจกต์")}</div>`;
       state();
     }
@@ -93,11 +116,13 @@ window.DashIo = (() => {
     d.showModal();
     q(named ? "#dio-name" : "#dio-q").focus();
     return new Promise((resolve) => {
-      const done = (ok) => {
+      const done = async (ok) => {
         const name = named ? q("#dio-name").value.trim() : "";
         if (ok && named && !name) { q("#dio-name").focus(); return; }
         const out = ok ? { name, shared: !!q("#dio-share")?.checked, widgets: [...all].filter(([k]) => on.has(k)).map(([k, { g, r }]) => widgetOf(g.machine, r, on.get(k))) } : null;
-        d.close(); d.remove(); resolve(out);
+        d.close(); d.remove();
+        if (ok) await makeRemote(sb, groups, new Set([...on].filter(([, v]) => v === "switch").map(([k]) => k)));
+        resolve(out);
       };
       d.addEventListener("click", (e) => {
         const b = e.target.closest("button");

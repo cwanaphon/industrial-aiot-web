@@ -183,7 +183,7 @@
 
   async function loadTags() {
     TR.loaded = true;
-    if (!TR.machine) { destroy(); $("tr-tag-list").innerHTML = ""; $("tr-charts").innerHTML = $t`<div class="ds-empty">โปรเจกต์นี้ยังไม่มีเครื่อง</div>`; return; }
+    if (!TR.machine) { destroy(); $("tr-tag-list").innerHTML = ""; $("tr-charts").innerHTML = $t`<div class="ds-empty">โปรเจกต์นี้ยังไม่มีบอร์ด</div>`; return; }
     TR.tags = (await tagsOf(TR.sb, TR.machine)).filter((t) => t.enabled);
     const keep = TR.sel.filter((k) => TR.tags.some((t) => t.tag_key === k));
     TR.sel = keep.length ? keep : TR.tags.filter((t) => ["motor_current_a", "motor_temp_c"].includes(t.role)).map((t) => t.tag_key).slice(0, 2);
@@ -197,7 +197,7 @@
       const on = TR.sel.includes(t.tag_key);
       return `<label class="ds-chip-check${on ? " is-on" : ""}"><input type="checkbox" value="${esc(t.tag_key)}" ${on ? "checked" : ""} ${!on && full ? "disabled" : ""}>
         ${esc(t.name_th)} <code>${esc(t.device)}</code></label>`;
-    }).join("") : $t`<span class="ds-hint">เครื่องนี้ยังไม่มีขา PLC</span>`;
+    }).join("") : $t`<span class="ds-hint">บอร์ดนี้ยังไม่มีขา PLC</span>`;
     $("tr-tags").querySelector("legend").textContent = $t`ขา PLC (เลือกได้ไม่เกิน ${MAX_TAGS} · เลือกแล้ว ${TR.sel.length})`;
   }
   $("tr-tag-list").addEventListener("change", (e) => {

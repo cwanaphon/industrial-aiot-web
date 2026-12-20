@@ -8,15 +8,15 @@ window.Export = (() => {
   const { esc } = DS, F = window.ExportFile, KEY = "plc.export", PAGE = 1000, MAX_ROWS = 200000;
 
   // ---------------- values that can be chosen ----------------
-  const KINDS = [["values", $t("ค่าจากเครื่อง")], ["alarms", "Alarm"], ["report", $t("สรุปรายเครื่อง")], ["io", $t("ผังการต่อขา")]];
+  const KINDS = [["values", $t("ค่าจากบอร์ด")], ["alarms", "Alarm"], ["report", $t("สรุปรายบอร์ด")], ["io", $t("ผังการต่อขา")]];
   /** columns every machine has, besides its own tags: key, name, unit, how an interval is summed up (else as chosen) */
-  const FIXED = [["machine_status", $t("สถานะเครื่อง"), "", "last"], ["good_count", $t("ชิ้นงานดี"), "", "last"], ["ng_count", $t("ชิ้นงานเสีย"), "", "last"], ["cycle_time_ms", $t("รอบเวลา"), "ms"],
+  const FIXED = [["machine_status", $t("สถานะบอร์ด"), "", "last"], ["good_count", $t("ชิ้นงานดี"), "", "last"], ["ng_count", $t("ชิ้นงานเสีย"), "", "last"], ["cycle_time_ms", $t("รอบเวลา"), "ms"],
     ["alarm_code", $t("รหัส Alarm"), "", "max"], ["motor_current_a", $t("กระแสมอเตอร์"), "A"], ["power_watt", $t("กำลังไฟ"), "W"], ["motor_temp_c", $t("อุณหภูมิมอเตอร์"), "°C"]];
   const RAW_ONLY = [["source", $t("แหล่งข้อมูล")], ["received_at", $t("เวลาที่คลาวด์ได้รับ")], ["is_buffered", $t("ส่งย้อนหลัง")]];
-  const ALARM = [["detected_at", $t("เวลา")], ["machine_id", $t("เครื่อง")], ["priority", $t("ระดับ")], ["severity", $t("ความรุนแรง")], ["event_type", $t("ชนิด")], ["summary", $t("รายละเอียด")],
+  const ALARM = [["detected_at", $t("เวลา")], ["machine_id", $t("บอร์ด")], ["priority", $t("ระดับ")], ["severity", $t("ความรุนแรง")], ["event_type", $t("ชนิด")], ["summary", $t("รายละเอียด")],
     ["ai_diagnosis_th", $t("คำวินิจฉัยของ AI")], ["resolved", $t("ปิดแล้ว")], ["source", $t("แหล่งข้อมูล")]];
   const hours = (s) => (s == null ? null : +(s / 3600).toFixed(3));
-  const REPORT = [["name", $t("ชื่อเครื่อง"), (s, m) => m.machine_name], ["run_h", $t("เดิน (ชม.)"), (s) => hours(s.time_s?.run)], ["idle_h", $t("ว่าง (ชม.)"), (s) => hours(s.time_s?.idle)],
+  const REPORT = [["name", $t("ชื่อบอร์ด"), (s, m) => m.machine_name], ["run_h", $t("เดิน (ชม.)"), (s) => hours(s.time_s?.run)], ["idle_h", $t("ว่าง (ชม.)"), (s) => hours(s.time_s?.idle)],
     ["alarm_h", $t("Alarm (ชม.)"), (s) => hours(s.time_s?.alarm)], ["stop_h", $t("หยุด (ชม.)"), (s) => hours(s.time_s?.stop)],
     ["oee", "OEE %", (s) => s.oee?.oee_pct], ["a", "A %", (s) => s.oee?.availability_pct], ["p", "P %", (s) => s.oee?.performance_pct], ["q", "Q %", (s) => s.oee?.quality_pct],
     ["good", $t("ดี"), (s) => s.oee?.good], ["ng", $t("เสีย"), (s) => s.oee?.ng], ["kwh", "kWh", (s) => s.energy?.energy_kwh], ["cost", $t("ค่าไฟ (บาท)"), (s) => s.energy?.cost_thb], ["co2", "kgCO₂e", (s) => s.energy?.co2_kg]];
@@ -106,7 +106,7 @@ window.Export = (() => {
     const cols = o.keys.map((k) => o.columns.find((c) => c.key === k)).flatMap((c) => (!step || howOf(c) ? [{ c, id: c.key, agg: "" }] : o.agg.map((a) => ({ c, id: `${c.key}|${a}`, agg: a }))));
     const value = (r, d) => { const v = r.v[d.id]; return d.c.key === "received_at" && v ? new Date(v) : typeof v === "number" ? +v.toFixed(digits) : v ?? null; };
     const title = (key, th) => (byKey ? key : th);
-    const start = [["time", $t("เวลา")], ["machine_id", $t("เครื่อง")]];
+    const start = [["time", $t("เวลา")], ["machine_id", $t("บอร์ด")]];
     if (o.layout === "long") {
       const list = [...start, ["tag", $t("ค่า")], ["unit", $t("หน่วย")], ...(step ? [["aggregate", $t("แบบคำนวณ")]] : []), ["value", $t("ตัวเลข")]], rows = [];
       for (const r of out) for (const d of cols) { const v = value(r, d); if (v !== null) rows.push([r.t, r.m, name(d.c), d.c.unit || "", ...(step ? [d.agg || howOf(d.c)] : []), v]); }
@@ -141,7 +141,7 @@ window.Export = (() => {
       const sums = await Promise.all(list.map((m) => sb.rpc("dashboard_summary", { p_machine_id: m.machine_id, p_minutes: minutes, p_source: o.source || null })));
       const bad = sums.find((s) => s.error);
       if (bad) throw bad.error;
-      return { head: titles([["machine_id", $t("เครื่อง")], ...cols]), keys: ["machine_id", ...cols.map(([k]) => k)], rows: list.map((m, i) => [m.machine_id, ...cols.map(([, , f]) => f(sums[i].data || {}, m) ?? null)]) };
+      return { head: titles([["machine_id", $t("บอร์ด")], ...cols]), keys: ["machine_id", ...cols.map(([k]) => k)], rows: list.map((m, i) => [m.machine_id, ...cols.map(([, , f]) => f(sums[i].data || {}, m) ?? null)]) };
     }
     if (o.kind === "io") { const cols = pick(IO); return { head: titles(cols), keys: cols.map(([k]) => k), rows: wiring(window.Builder).map((r) => cols.map(([k]) => r[k] ?? null)) }; }
     const { out, cut } = await readValues(sb, o, stop, say);
@@ -176,7 +176,7 @@ window.Export = (() => {
     if (!s.keys.length) return $t("เลือกค่าอย่างน้อย 1 ค่า");
     if (s.kind === "io") return "";
     if (!window.Project?.sb) return $t("เข้าสู่ระบบก่อน");
-    if (!s.machines.length) return $t("เลือกเครื่องอย่างน้อย 1 เครื่อง");
+    if (!s.machines.length) return $t("เลือกบอร์ดอย่างน้อย 1 บอร์ด");
     if (s.kind === "values" && +s.step && !s.agg.length) return $t("เลือกแบบคำนวณอย่างน้อย 1 แบบ");
     return s.from < s.to ? "" : $t("เวลาเริ่มต้องก่อนเวลาสิ้นสุด");
   }
@@ -208,7 +208,7 @@ window.Export = (() => {
     const name = `${s.kind}_${s.machines.length === 1 && s.kind !== "io" ? s.machines[0] + "_" : ""}${F.local(new Date()).slice(0, 16).replace(/[-:]/g, "").replace(" ", "_")}.${s.format}`;
     if (s.format === "json") return [new Blob([F.toJson(t, s)], { type: "application/json" }), name];
     if (s.format === "csv") return [new Blob([F.toCsv(t, { ...s, sep: s.sep === "tab" ? "\t" : s.sep })], { type: "text/csv;charset=utf-8" }), name];
-    const info = [[$t("โปรเจกต์"), window.Project?.name || ""], [$t("ข้อมูล"), KINDS.find(([k]) => k === s.kind)[1]], ...(s.kind === "io" ? [] : [[$t("เครื่อง"), s.machines.join(", ")], [$t("ตั้งแต่"), s.from], [$t("ถึง"), s.to]]), [$t("ส่งออกเมื่อ"), new Date()], [$t("จำนวนแถว"), t.rows.length]];
+    const info = [[$t("โปรเจกต์"), window.Project?.name || ""], [$t("ข้อมูล"), KINDS.find(([k]) => k === s.kind)[1]], ...(s.kind === "io" ? [] : [[$t("บอร์ด"), s.machines.join(", ")], [$t("ตั้งแต่"), s.from], [$t("ถึง"), s.to]]), [$t("ส่งออกเมื่อ"), new Date()], [$t("จำนวนแถว"), t.rows.length]];
     return [F.toXlsx(t, info, s), name];
   }
   async function work(preview) {
@@ -228,7 +228,7 @@ window.Export = (() => {
       else {
         save(...fileOf(t, s));
         store({ last: o });
-        note = $t`ส่งออกแล้ว ${count(t.rows.length)} แถว` + (t.cut ? $t` · ครบ ${count(MAX_ROWS)} แถวต่อเครื่อง ข้อมูลหลังจากนั้นไม่อยู่ในไฟล์` : "");
+        note = $t`ส่งออกแล้ว ${count(t.rows.length)} แถว` + (t.cut ? $t` · ครบ ${count(MAX_ROWS)} แถวต่อบอร์ด ข้อมูลหลังจากนั้นไม่อยู่ในไฟล์` : "");
         DS.toast(note, t.cut ? "error" : "ok", 6000);
       }
     } catch (e) {
@@ -243,14 +243,14 @@ window.Export = (() => {
   function render() {
     const select = (name, label, list) => `<label data-f="${name}"><span>${label}</span><select class="ds-select" name="${name}">${options(list, o[name])}</select></label>`;
     const checks = (name, label, list) => `<div data-f="${name}" role="group" aria-label="${label}"><span>${label}</span><div class="ex-checks">${list.map(([v, t]) => `<label><input type="checkbox" name="${name}" value="${esc(v)}"${o[name].includes(v) ? " checked" : ""}> ${esc(t)}</label>`).join("")}</div></div>`;
-    const set = [select("kind", $t("ข้อมูล"), KINDS), checks("machines", $t("เครื่อง"), window.Shell.machines.map((m) => [m.machine_id, m.machine_id])), select("range", $t("ช่วงเวลา"), RANGES),
+    const set = [select("kind", $t("ข้อมูล"), KINDS), checks("machines", $t("บอร์ด"), window.Shell.machines.map((m) => [m.machine_id, m.machine_id])), select("range", $t("ช่วงเวลา"), RANGES),
       $t`<div data-f="custom" class="ex-two"><input class="ds-input" type="datetime-local" name="from" aria-label="ตั้งแต่" value="${esc(o.from)}"><input class="ds-input" type="datetime-local" name="to" aria-label="ถึง" value="${esc(o.to)}"></div>`,
       select("step", $t("ทุก ๆ"), STEPS), checks("agg", $t("แบบคำนวณ"), [["avg", $t("เฉลี่ย")], ["min", $t("ต่ำสุด")], ["max", $t("สูงสุด")]]),
-      select("source", $t("แหล่งข้อมูล"), [["", $t("ทั้งหมด")], ["real", $t("เครื่องจริง")], ["sim", $t("ข้อมูลจำลอง")]]),
+      select("source", $t("แหล่งข้อมูล"), [["", $t("ทั้งหมด")], ["real", $t("ของจริง")], ["sim", $t("ข้อมูลจำลอง")]]),
       select("format", $t("ชนิดไฟล์"), [["xlsx", "Excel (.xlsx)"], ["csv", "CSV"], ["json", "JSON"]]),
       select("layout", $t("รูปแบบตาราง"), [["wide", $t("ค่าละคอลัมน์")], ["long", $t("ค่าละแถว")]]),
       select("head", $t("หัวตาราง"), [["name", $t("ชื่อและหน่วย")], ["key", $t("คีย์")], ["device", $t("ขา PLC")]]),
-      select("time", $t("เวลา"), [["local", $t("เวลาเครื่องนี้")], ["iso", "ISO 8601 (UTC)"], ["unix", "Unix"]]),
+      select("time", $t("เวลา"), [["local", $t("เวลาบอร์ดนี้")], ["iso", "ISO 8601 (UTC)"], ["unix", "Unix"]]),
       select("digits", $t("ทศนิยม"), [["", $t("ตามค่า")], ["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"]]),
       select("sep", $t("ตัวคั่น"), [[",", ","], [";", ";"], ["tab", "Tab"]]), select("dec", $t("จุดทศนิยม"), [[".", "."], [",", ","]])].join("");
     d.innerHTML = $t`<h2>ส่งออกข้อมูล</h2>

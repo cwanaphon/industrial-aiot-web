@@ -19,7 +19,7 @@
   const TRIG_LABEL = {
     tag_threshold: $t("ค่าแท็กเกินเกณฑ์"),
     alarm: $t("เกิด Alarm ใหม่"),
-    offline: $t("เครื่องขาดการติดต่อ"),
+    offline: $t("บอร์ดขาดการติดต่อ"),
     stale: $t("ค่าแท็กค้างไม่เปลี่ยน"),
     schedule: $t("ตามตารางเวลา"),
   };
@@ -141,7 +141,7 @@
       if (Number(tr.hold_sec) > 0) extras.push($t`ค้าง ${tr.hold_sec} วิ`);
       return `${tr.machine_id || "-"}.${tr.tag_key || "-"} ${tr.op || ">"} ${tr.value ?? "-"}${extras.length ? " (" + extras.join(", ") + ")" : ""}`;
     }
-    if (tr.kind === "alarm") return tr.machine_id ? $t`Alarm เครื่อง ${tr.machine_id}` : $t("Alarm ทุกเครื่องในโปรเจกต์");
+    if (tr.kind === "alarm") return tr.machine_id ? $t`Alarm บอร์ด ${tr.machine_id}` : $t("Alarm ทุกบอร์ดในโปรเจกต์");
     if (tr.kind === "offline") return $t`${tr.machine_id || "-"} ขาดการติดต่อ ≥ ${tr.offline_sec || 120} วิ`;
     if (tr.kind === "stale") return $t`${tr.machine_id || "-"}.${tr.tag_key || "-"} ค้าง ≥ ${tr.stale_sec || 300} วิ`;
     if (tr.kind === "schedule") {
@@ -196,11 +196,11 @@
   // ---------------- workflow form ----------------
   function populateMachineSelect(sel, includeAll = false, current = "") {
     const opts = [];
-    if (includeAll) opts.push($t`<option value="">ทุกเครื่องในโปรเจกต์</option>`);
+    if (includeAll) opts.push($t`<option value="">ทุกบอร์ดในโปรเจกต์</option>`);
     for (const m of S.machines) {
       opts.push(`<option value="${esc(m.machine_id)}">${esc(m.machine_id)} · ${esc(m.machine_name)}</option>`);
     }
-    sel.innerHTML = opts.join("") || $t`<option value="">ไม่มีเครื่อง</option>`;
+    sel.innerHTML = opts.join("") || $t`<option value="">ไม่มีบอร์ด</option>`;
     if (current) sel.value = current;
   }
 
@@ -272,7 +272,7 @@
       const prev = sel.value;
       sel.innerHTML = list.length
         ? list.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} · ${esc(m.machine_name)}</option>`).join("")
-        : `<option value="">${slmpOnly ? $t("ไม่มีเครื่อง SLMP ในโปรเจกต์") : $t("ไม่มีเครื่อง")}</option>`;
+        : `<option value="">${slmpOnly ? $t("ไม่มีบอร์ด SLMP ในโปรเจกต์") : $t("ไม่มีบอร์ด")}</option>`;
       if (prev) sel.value = prev;
     } else if (k === "node_output") {
       const dSel = $("wf-act-node-dev");
@@ -413,7 +413,7 @@
       action = { kind: "node_output", device_id: devId, key, on: $("wf-act-node-on").value === "1" };
     } else {
       const mid = $("wf-act-plc-machine").value;
-      if (!mid) { DS.toast($t("กรุณาเลือกเครื่อง PLC (SLMP)"), "error"); return; }
+      if (!mid) { DS.toast($t("กรุณาเลือกบอร์ด PLC (SLMP)"), "error"); return; }
       action = { kind: "plc_command", machine_id: mid, command: $("wf-act-plc-cmd").value };
     }
 

@@ -17,7 +17,7 @@
   ],
   "shortcuts": [
     { "name": "Input / Output", "url": "./index.html#io" },
-    { "name": "Plant overview", "url": "./index.html#plant" },
+    { "name": "Overview", "url": "./index.html#machine/overview" },
     { "name": "Alarm", "url": "./index.html#alarms" }
   ]
 }

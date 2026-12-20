@@ -12,13 +12,13 @@
   const U = { sb: null, machines: [], gateways: [], shared: null, sharedKnown: false };
   const GW_RE = /^[a-z0-9][a-z0-9_-]{2,31}$/;
   const MATRIX = [
-    [$t("ดูภาพรวม เครื่องจักร Alarm Trend แดชบอร์ดของฉัน"), "viewer"],
+    [$t("ดูภาพรวม บอร์ด Alarm Trend แดชบอร์ดของฉัน"), "viewer"],
     [$t("ดู Gateway & การสื่อสาร และขา PLC (อ่านอย่างเดียว)"), "viewer"],
     [$t("ถาม AI Copilot (อ่านข้อมูลอย่างเดียว)"), "viewer"],
     [$t("รับทราบ / ปิด Alarm"), "operator"],
     [$t("สั่งเดิน / หยุด / รีเซ็ต Alarm / Setpoint / เอาต์พุตเสมือน"), "operator"],
-    [$t("แก้ขา PLC และข้อมูลเครื่อง · เพิ่มเครื่อง"), "engineer"],
-    [$t("เปิด / ปิดการควบคุมเครื่องจากเว็บ"), "engineer"],
+    [$t("แก้ขา PLC และข้อมูลบอร์ด · เพิ่มบอร์ด"), "engineer"],
+    [$t("เปิด / ปิดการควบคุมบอร์ดจากเว็บ"), "engineer"],
     [$t("สมาชิก บอต และตั้งค่าของโปรเจกต์"), "admin"],
     [$t("คีย์ Gateway (สร้าง / หมุน / ปิดใช้)"), "admin"],
     [$t("อนุมัติ / ระงับบัญชี"), "owner"],
@@ -145,7 +145,7 @@
       ? { title: $t`หมุนคีย์ของ ${id}?`, body: $t("คีย์เดิมใช้ไม่ได้ทันที"),
           changes: [{ label: $t("คีย์"), from: $t("คีย์เดิม"), to: $t("คีย์ใหม่") }], okText: $t("หมุนคีย์"), danger: true }
       : { title: $t`สร้างคีย์ของ Gateway ${id}`, body: $t("คีย์แสดงครั้งเดียว"),
-          changes: [{ label: $t("เครื่อง"), from: "-", to: machine }], okText: $t("สร้างคีย์") });
+          changes: [{ label: $t("บอร์ด"), from: "-", to: machine }], okText: $t("สร้างคีย์") });
     if (!ok) return;
     const { data, error } = await U.sb.rpc("create_gateway_key", { p_gateway_id: id, p_machine_id: machine, p_label: label || null });
     if (error) { DS.toast($t("สร้างคีย์ไม่สำเร็จ: ") + error.message, "error", 8000); return; }
@@ -158,7 +158,7 @@
     const id = $("gk-id").value.trim().toLowerCase();
     if (!GW_RE.test(id)) { setIdError($t("ใช้ a-z 0-9 - _ ยาว 3–32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข")); $("gk-id").focus(); return; }
     const exists = U.gateways.find((g) => g.gateway_id === id);
-    if (exists && exists.machine_id !== $("gk-machine").value) { setIdError($t`มี ${id} แล้ว (เครื่อง ${exists.machine_id}) · ใช้รหัสอื่น หรือกด หมุนคีย์ ในตาราง`); return; }
+    if (exists && exists.machine_id !== $("gk-machine").value) { setIdError($t`มี ${id} แล้ว (บอร์ด ${exists.machine_id}) · ใช้รหัสอื่น หรือกด หมุนคีย์ ในตาราง`); return; }
     setIdError("");
     createKey(id, $("gk-machine").value, $("gk-label").value.trim(), !!exists);
   });

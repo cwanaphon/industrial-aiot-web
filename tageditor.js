@@ -22,18 +22,21 @@
   const range = (t) => (t.min_value !== null && t.max_value !== null ? `${fmt(t.min_value, t.decimals || 0)}–${fmt(t.max_value, t.decimals || 0)}` : "-");
   const limits = (t) => [t.alarm_low !== null && t.alarm_low !== undefined ? `≤ ${fmt(t.alarm_low, t.decimals || 0)}` : "",
     t.alarm_high !== null && t.alarm_high !== undefined ? `≥ ${fmt(t.alarm_high, t.decimals || 0)}` : ""].filter(Boolean).join(" · ") || "-";
+  /** the values of an ESP32 come from its pins (key and type are fixed there); those of a PLC have an address */
+  const direct = () => E.machine?.protocol === "direct", nameOf = (t) => t.device || t.tag_key;
   function renderList() {
+    $("tag-list").classList.toggle("is-direct", direct()); $("tag-add").hidden = direct();
     const body = $("tag-list").tBodies[0];
     const q = $("tg-q").value.trim().toLowerCase();
     const list = E.tags.filter((t) => !q || `${t.device} ${t.name_th} ${t.tag_key}`.toLowerCase().includes(q));
     $("tg-count").textContent = $t`${E.tags.length} ขา · ใช้งาน ${E.tags.filter((t) => t.enabled).length}`;
     if (!list.length) {
-      body.innerHTML = `<tr><td colspan="10"><div class="ds-empty">${E.tags.length ? $t("ไม่พบขาที่ค้นหา") : $t('ยังไม่มีขา กด "+ เพิ่มขา"')}</div></td></tr>`;
+      body.innerHTML = `<tr><td colspan="10"><div class="ds-empty">${E.tags.length ? $t("ไม่พบขาที่ค้นหา") : direct() ? $t`ยังไม่มีค่าจากบอร์ด · <a href="#pins">ตั้งขา</a>` : $t('ยังไม่มีขา กด "+ เพิ่มขา"')}</div></td></tr>`;
       return;
     }
     body.innerHTML = list.map((t) => $t`<tr data-id="${t.id}" class="${t.enabled ? "" : "is-off"}">
-      <td><button class="ds-linkbtn mono" type="button" data-open="${t.id}" aria-label="เปิดขา ${esc(t.device)} ${esc(t.name_th)}">${esc(t.device)}</button></td>
-      <td>${esc(t.name_th)}</td><td class="mono">${esc(t.tag_key)}</td><td>${esc(t.data_type.toUpperCase())}</td>
+      <td><button class="ds-linkbtn mono" type="button" data-open="${t.id}" aria-label="เปิดขา ${esc(nameOf(t))} ${esc(t.name_th)}">${esc(nameOf(t))}</button></td>
+      <td>${direct() ? `<button class="ds-linkbtn" type="button" data-open="${t.id}">${esc(t.name_th)}</button>` : esc(t.name_th)}</td><td class="mono">${esc(t.tag_key)}</td><td>${esc(t.data_type.toUpperCase())}</td>
       <td class="num">${range(t)} ${t.unit && range(t) !== "-" ? `<small class="ds-hint">${esc(t.unit)}</small>` : ""}</td>
       <td class="num">${limits(t)}</td><td>${esc(T.DISPLAYS[t.display] || t.display)}</td>
       <td>${t.role ? esc(T.ROLES[t.role] || t.role) : "-"}</td>
@@ -71,19 +74,19 @@
     const bool = t.data_type === "bool";
     const inArea = T.CMD_AREA_RE.test(t.device || "");
     $("td-fields").innerHTML = $t`
-      <label class="ds-check"><input type="checkbox" name="enabled" ${t.enabled ? "checked" : ""}> ใช้ขานี้ (อ่านจาก PLC และแสดงผล)</label>
+      <label class="ds-check"><input type="checkbox" name="enabled" ${t.enabled ? "checked" : ""}> ใช้ค่านี้</label>
       <div class="ds-form-grid">
-        ${field("device", $t("อุปกรณ์ PLC *"), inp("device", "text", 'maxlength="7" autocomplete="off" style="font-family:var(--ds-mono)"'), $t("เช่น X0, Y10, M100, D200, T0, C5, SD203, W1F"))}
-        ${field("data_type", $t("ชนิดข้อมูล"), `<select id="td-data_type" name="data_type" class="ds-select">${opts(Object.fromEntries(T.DATA_TYPES.map((d) => [d, d.toUpperCase()])), t.data_type)}</select>`, $t("บิต = BOOL · 32 บิตใช้ 2 เวิร์ด (เวิร์ดต่ำก่อน)"))}
+        ${direct() ? "" : field("device", $t("อุปกรณ์ PLC *"), inp("device", "text", 'maxlength="7" autocomplete="off" style="font-family:var(--ds-mono)"'), $t("เช่น X0, Y10, M100, D200, T0, C5, SD203, W1F"))}
+        ${direct() ? "" : field("data_type", $t("ชนิดข้อมูล"), `<select id="td-data_type" name="data_type" class="ds-select">${opts(Object.fromEntries(T.DATA_TYPES.map((d) => [d, d.toUpperCase()])), t.data_type)}</select>`, $t("บิต = BOOL · 32 บิตใช้ 2 เวิร์ด (เวิร์ดต่ำก่อน)"))}
         ${field("name_th", $t("ชื่อที่แสดง *"), inp("name_th", "text", 'maxlength="60"'))}
-        ${field("tag_key", $t("คีย์ *"), inp("tag_key", "text", 'maxlength="40" style="font-family:var(--ds-mono)"'), $t("a-z 0-9 _ ขึ้นต้นด้วยตัวอักษร · ใช้ใน AI / CSV / Trend"))}
-        ${field("io_type", $t("ประเภทขา"), `<select id="td-io_type" name="io_type" class="ds-select">${opts(T.IO_TYPES, t.io_type)}</select>`)}
+        ${direct() ? "" : field("tag_key", $t("คีย์ *"), inp("tag_key", "text", 'maxlength="40" style="font-family:var(--ds-mono)"'), $t("a-z 0-9 _ ขึ้นต้นด้วยตัวอักษร · ใช้ใน AI / CSV / Trend"))}
+        ${direct() ? "" : field("io_type", $t("ประเภทขา"), `<select id="td-io_type" name="io_type" class="ds-select">${opts(T.IO_TYPES, t.io_type)}</select>`)}
         ${field("display", $t("แสดงผล"), `<select id="td-display" name="display" class="ds-select">${opts(T.DISPLAYS, t.display)}</select>`)}
       </div>
-      <h3 class="ds-sub">ค่าทางวิศวกรรม = ค่าดิบ × คูณ + บวก</h3>
+      ${direct() ? "" : $t`<h3 class="ds-sub">ค่าทางวิศวกรรม = ค่าดิบ × คูณ + บวก</h3>`}
       <div class="ds-form-grid">
-        ${field("scale", $t("คูณ"), inp("scale", "number", `step="any" ${bool ? "disabled" : ""}`))}
-        ${field("value_offset", $t("บวก"), inp("value_offset", "number", `step="any" ${bool ? "disabled" : ""}`))}
+        ${direct() ? "" : field("scale", $t("คูณ"), inp("scale", "number", `step="any" ${bool ? "disabled" : ""}`))}
+        ${direct() ? "" : field("value_offset", $t("บวก"), inp("value_offset", "number", `step="any" ${bool ? "disabled" : ""}`))}
         ${field("unit", $t("หน่วย"), inp("unit", "text", 'maxlength="10" placeholder="°C"'))}
         ${field("decimals", $t("ทศนิยม"), inp("decimals", "number", `min="0" max="4" ${bool ? "disabled" : ""}`))}
         ${field("min_value", $t("ต่ำสุด (แถบ / Setpoint)"), inp("min_value", "number", 'step="any"'))}
@@ -95,7 +98,7 @@
         ${field("role", $t("บทบาท"), `<select id="td-role" name="role" class="ds-select">${opts(T.ROLES, t.role ?? "")}</select>`)}
         ${field("sort_order", $t("ลำดับ"), inp("sort_order", "number", 'step="1"'))}
       </div>
-      <div class="ds-field" data-f="writable">
+      <div class="ds-field" data-f="writable"${direct() ? " hidden" : ""}>
         <label class="ds-check"><input type="checkbox" name="writable" id="td-writable" ${t.writable ? "checked" : ""} ${inArea ? "" : "disabled"}
           aria-describedby="td-writable-help td-writable-err"> สั่งจากแดชบอร์ดได้ (แผงควบคุม)</label>
         <span class="ds-help" id="td-writable-help">${inArea ? $t("ต้องกำหนดต่ำสุด / สูงสุด")
@@ -107,7 +110,7 @@
 
   function open(t) {
     E.draft = t;
-    $("td-title").innerHTML = t.id ? $t`ขา <code>${esc(t.device)}</code> · ${esc(t.name_th)}` : $t("เพิ่มขา PLC");
+    $("td-title").innerHTML = t.id ? `<code>${esc(nameOf(t))}</code> · ${esc(t.name_th)}` : $t("เพิ่มขา PLC");
     $("td-del").hidden = !t.id;
     $("td-errors").hidden = true;
     renderFields();
@@ -168,13 +171,14 @@
   function validate(t) {
     const err = {};
     const others = E.tags.filter((x) => x.id !== t.id);
-    if (!T.DEVICE_RE.test(t.device || "")) err.device = $t`"${t.device || ""}" ไม่ใช่อุปกรณ์ที่อ่านได้ (X/Y ใช้เลข 0–7)`;
-    else if (E.machine?.protocol === "modbus" && !T.MODBUS_RE.test(t.device)) err.device = $t("Modbus อ่านได้เฉพาะ X/Y/M/D · เปลี่ยนโปรโตคอลเครื่องเป็น SLMP");
+    if (direct()) { /* no address */ }
+    else if (!T.DEVICE_RE.test(t.device || "")) err.device = $t`"${t.device || ""}" ไม่ใช่อุปกรณ์ที่อ่านได้ (X/Y ใช้เลข 0–7)`;
+    else if (E.machine?.protocol === "modbus" && !T.MODBUS_RE.test(t.device)) err.device = $t("Modbus อ่านได้เฉพาะ X/Y/M/D · เปลี่ยนโปรโตคอลบอร์ดเป็น SLMP");
     else if (T.isBitDevice(t.device) !== (t.data_type === "bool")) err.data_type = T.isBitDevice(t.device) ? $t("อุปกรณ์บิต ต้องเป็น BOOL") : $t("อุปกรณ์เวิร์ด ต้องไม่ใช่ BOOL");
     if (!T.KEY_RE.test(t.tag_key || "")) err.tag_key = $t("ขึ้นต้นด้วย a-z แล้วใช้ a-z 0-9 _ ไม่เกิน 40 ตัว");
-    else { const d = others.find((x) => x.tag_key === t.tag_key); if (d) err.tag_key = $t`ซ้ำกับขา ${d.device} (${d.name_th})`; }
+    else { const d = others.find((x) => x.tag_key === t.tag_key); if (d) err.tag_key = $t`ซ้ำกับขา ${nameOf(d)} (${d.name_th})`; }
     if (!t.name_th) err.name_th = $t("ใส่ชื่อที่แสดง");
-    if (t.role) { const d = others.find((x) => x.role === t.role); if (d) err.role = $t`บทบาทนี้ใช้แล้วที่ขา ${d.device} (${d.name_th}) — เอาออกจากขานั้นก่อน`; }
+    if (t.role) { const d = others.find((x) => x.role === t.role); if (d) err.role = $t`บทบาทนี้ใช้แล้วที่ขา ${nameOf(d)} (${d.name_th}) — เอาออกจากขานั้นก่อน`; }
     if (t.min_value !== null && t.max_value !== null && Number(t.max_value) <= Number(t.min_value)) err.max_value = $t("ต้องมากกว่าต่ำสุด");
     if (t.alarm_low !== null && t.alarm_high !== null && Number(t.alarm_high) <= Number(t.alarm_low)) err.alarm_high = $t("ต้องมากกว่าค่าเตือนต่ำ");
     if (t.decimals !== null && (t.decimals < 0 || t.decimals > 4)) err.decimals = "0–4";
@@ -214,7 +218,7 @@
     btn.classList.remove("is-busy"); btn.disabled = false;
     if (error) { $("td-errors").hidden = false; $("td-errors").textContent = $t("บันทึกไม่สำเร็จ: ") + error.message; return; }
     drawer.close();
-    DS.toast($t`บันทึกขา ${t.device} แล้ว · ESP32 / Bridge จะโหลดขาใหม่ในรอบถัดไป`, "ok");
+    DS.toast($t`บันทึก ${nameOf(t)} แล้ว`, "ok");
     window.dispatchEvent(new Event("plc:tags-reload"));
   }
   $("td-save").addEventListener("click", save);
@@ -223,13 +227,13 @@
     // name the saved tag, not unsaved edits in the form
     const t = E.draft?.id ? (E.tags.find((x) => x.id === E.draft.id) || E.draft) : E.draft;
     if (!t?.id || window.Role.why("tags")) return;
-    const ok = await DS.confirm({ title: $t`ลบขา ${t.device} (${t.name_th})?`, body: $t("ข้อมูลเก่ายังอยู่ในประวัติ"),
-      changes: [{ label: $t("ขา"), from: `${t.device} ${t.name_th}`, to: $t("ลบ") }], okText: $t("ลบขา"), danger: true });
+    const ok = await DS.confirm({ title: $t`ลบขา ${nameOf(t)} (${t.name_th})?`, body: $t("ข้อมูลเก่ายังอยู่ในประวัติ"),
+      changes: [{ label: $t("ขา"), from: `${nameOf(t)} ${t.name_th}`, to: $t("ลบ") }], okText: $t("ลบขา"), danger: true });
     if (!ok) return;
     const error = window.Role.rowsError(await E.sb.from("plc_tags").delete().eq("id", t.id).select("id"), "tags");
     if (error) { DS.toast($t("ลบไม่สำเร็จ: ") + error.message, "error", 7000); return; }
     drawer.close();
-    DS.toast($t`ลบขา ${t.device} แล้ว`, "ok");
+    DS.toast($t`ลบขา ${nameOf(t)} แล้ว`, "ok");
     window.dispatchEvent(new Event("plc:tags-reload"));
   });
 })();
