@@ -24,6 +24,9 @@
   const NEED_DESIGN = $t("เปิดหน้า Input / Output หรือผังวงจรก่อน");
   const onDesign = () => (designer() ? "" : NEED_DESIGN);
   const dashEditing = () => page() === "dash" && !$("d-editbar").hidden;
+  /** the page the edit commands work on: the diagram (builder.js) or the open dashboard (dash.js) */
+  const target = () => (dashEditing() ? window.DashEdit : designer() ? B() : null);
+  const editWhy = (what, none) => () => { const t = target(); return !t ? (page() === "dash" ? $t("กด แก้ไขหน้า ก่อน") : NEED_DESIGN) : t.canEdit(what) ? "" : none; };
   const press = (id) => $(id).click();
   /** why a button of the page cannot be pressed now ("" = it can) */
   const blocked = (id, why) => ($(id).disabled ? $(id).title || why : "");
@@ -55,10 +58,16 @@
     read: { label: $t("อ่านผังจากอุปกรณ์"), why: () => onDesign() || (B().st.mode === "plc" ? $t("ใช้กับบอร์ด ESP32") : blocked("io-read", $t("ยังไม่ได้เลือกอุปกรณ์ที่มีผัง"))), run: () => B().readDevice() },
     export: { label: $t("ส่งออกข้อมูล…"), key: "Ctrl+E", icon: I.export, run: () => window.Export.open(page() === "report" ? { kind: "report" } : page() === "alarms" ? { kind: "alarms" } : designer() ? { kind: "io" } : { kind: "values" }) },
     print: { label: $t("พิมพ์…"), key: "Ctrl+P", run: () => window.print() },
+    projects: { label: $t("โปรเจกต์ทั้งหมด…"), key: "Ctrl+Shift+O", run: () => window.Hub.open() },
     logout: { label: $t("ออกจากระบบ"), run: () => press("btn-logout") },
-    undo: { label: $t("ย้อนกลับ"), key: "Ctrl+Z", icon: I.undo, why: () => onDesign() || (B().st.undo.length ? "" : $t("ยังไม่มีอะไรให้ย้อน")), run: () => B().undo() },
-    redo: { label: $t("ทำซ้ำ"), key: "Ctrl+Y", icon: I.redo, why: () => onDesign() || (B().st.redo.length ? "" : $t("ยังไม่มีอะไรให้ทำซ้ำ")), run: () => B().redo() },
-    remove: { label: $t("ลบรายการที่เลือก"), key: "Delete", why: () => onDesign() || (B().st.wireSel || (B().st.selected && B().itemOf(B().st.selected)) ? "" : $t("ยังไม่ได้เลือกรายการ")), run: () => B().removeSelected() },
+    undo: { label: $t("ย้อนกลับ"), key: "Ctrl+Z", icon: I.undo, why: editWhy("undo", $t("ยังไม่มีอะไรให้ย้อน")), run: () => target().undo() },
+    redo: { label: $t("ทำซ้ำ"), key: "Ctrl+Y", icon: I.redo, why: editWhy("redo", $t("ยังไม่มีอะไรให้ทำซ้ำ")), run: () => target().redo() },
+    cut: { label: $t("ตัด"), key: "Ctrl+X", why: editWhy("copy", $t("ยังไม่ได้เลือกรายการ")), run: () => target().cut() },
+    copy: { label: $t("คัดลอก"), key: "Ctrl+C", why: editWhy("copy", $t("ยังไม่ได้เลือกรายการ")), run: () => target().copy() },
+    paste: { label: $t("วาง"), key: "Ctrl+V", why: editWhy("paste", $t("ยังไม่ได้คัดลอก")), run: () => target().paste() },
+    duplicate: { label: $t("ทำสำเนา"), key: "Ctrl+D", why: editWhy("copy", $t("ยังไม่ได้เลือกรายการ")), run: () => target().duplicate() },
+    dashedit: { label: $t("แก้ไขหน้าแดชบอร์ด"), key: "F2", why: () => (page() !== "dash" ? $t("ใช้ในหน้าแดชบอร์ด") : dashEditing() ? $t("กำลังแก้ไขอยู่") : blocked("d-edit", $t("แก้ไขแดชบอร์ดนี้ไม่ได้"))), run: () => press("d-edit") },
+    remove: { label: $t("ลบรายการที่เลือก"), key: "Delete", why: editWhy("remove", $t("ยังไม่ได้เลือกรายการ")), run: () => target().removeSelected() },
     arrange: { label: $t("จัดวางผังใหม่"), key: "R", why: onDesign, run: () => press("bd-arrange") },
     unwire: { label: $t("ถอดสายทั้งหมด"), why: onDesign, run: () => press("bd-unwire") },
     clear: { label: $t("ล้างผัง"), why: onDesign, run: () => press("bd-clear") },
@@ -66,7 +75,8 @@
     find: { label: $t("ค้นหาในโปรเจกต์"), key: "Ctrl+K", run: () => { if (PHONE.matches) app.classList.add("nav-open"); else if (rail()) toggle("tree", true); $("fr-find").focus(); } },
     palette: { label: $t("ค้นหาคำสั่ง…"), key: "Ctrl+Shift+P", run: showPalette },
     look: { label: $t("สลับสัญลักษณ์ / ภาพจริง"), key: "L", why: () => (page() === "builder" ? "" : $t("ใช้ในหน้าผังวงจร")), run: () => B().setLook(B().look === "symbol" ? "picture" : "symbol") },
-    sim: { label: $t("จำลอง / หยุดจำลอง"), key: "T", icon: "M5 3l8 5-8 5z", check: () => !!window.Sim?.on, why: () => (page() === "builder" ? (window.Sim.on ? "" : window.Sim.can()) : $t("ใช้ในหน้าผังวงจร")), run: () => (window.Sim.on ? window.Sim.stop() : window.Sim.start()) },
+    sim: { label: $t("จำลอง / หยุดจำลอง"), key: "T", icon: "M5 3l8 5-8 5z", check: () => !!window.Sim?.on && window.Sim.mode === "sim", why: () => (page() === "builder" ? (window.Sim.on ? "" : window.Sim.can()) : $t("ใช้ในหน้าผังวงจร")), run: () => window.Sim.toggle("sim") },
+    mon: { label: $t("ค่าจริงบนผัง"), key: "F3", icon: "M1.5 8h3l2-4.5 3 9 2-4.5h3", check: () => !!window.Sim?.on && window.Sim.mode === "live", why: () => (page() === "builder" ? (window.Sim.on ? "" : window.Sim.can("live")) : $t("ใช้ในหน้าผังวงจร")), run: () => window.Sim.toggle("live") },
     fit: { label: $t("ผังพอดีจอ"), key: "F", why: () => (page() === "builder" ? "" : $t("ใช้ในหน้าผังวงจร")), run: () => press("bd-zfit") },
     looksym: { label: $t("ผัง: สัญลักษณ์"), radio: true, check: () => B().look === "symbol", run: () => B().setLook("symbol") },
     lookpic: { label: $t("ผัง: ภาพจริง"), radio: true, check: () => B().look === "picture", run: () => B().setLook("picture") },
@@ -104,16 +114,17 @@
   ["plant", "machine/overview", "setup", "pins", "io", "builder", "code", "dash", "alarms", "trend"].forEach((p, i) => { CMD["go:" + p].key = "Alt+" + ((i + 1) % 10); });
 
   const MENUS = [
-    [$t("ไฟล์"), ["save", "savedesign", "opendesign", "read", "-", "export", "print", "-", "go:project", "-", "logout"]],
-    [$t("แก้ไข"), ["undo", "redo", "-", "remove", "auto", "arrange", "unwire", "clear", "-", "find", "palette"]],
+    [$t("ไฟล์"), ["projects", "-", "save", "savedesign", "opendesign", "read", "-", "export", "print", "-", "go:project", "-", "logout"]],
+    [$t("แก้ไข"), ["undo", "redo", "-", "cut", "copy", "paste", "duplicate", "remove", "-", "dashedit", "-", "auto", "arrange", "unwire", "clear", "-", "find", "palette"]],
     [$t("มุมมอง"), ["tree", "props", "messages", "-", "looksym", "lookpic", "look", "fit", "-", "theme-light", "theme-dark", "theme-navy", "theme-auto", "-", "lang-en", "lang-th", "-", "full"]],
-    [$t("อุปกรณ์"), ["go:setup", "go:pins", "go:io", "go:builder", "go:code", "-", "addin", "addout", "addmod", "timing", "-", "sim", "usb", "-", "go:devices"]],
+    [$t("อุปกรณ์"), ["go:setup", "go:pins", "go:io", "go:builder", "go:code", "-", "addin", "addout", "addmod", "timing", "-", "mon", "sim", "usb", "-", "go:devices"]],
     [$t("ออนไลน์"), ["go:plant", "go:machine/overview", "go:machine/io", "go:nodectl", "go:gateway", "-", "go:alarms"]],
     [$t("เครื่องมือ"), ["go:dash", "dashio", "dashnew", "-", "go:trend", "go:report", "go:workflows", "ai", "-", "go:projset", "go:users", "go:audit", "go:system", "go:account"]],
     [$t("หน้าต่าง"), ["nexttab", "prevtab", "-", "closetab", "closeothers", "-", "@tabs"]],
     [$t("วิธีใช้"), ["guide", "palette", "keys", "-", "install"]],
   ];
-  const TOOLBAR = ["save", "undo", "redo", "|", "addin", "addout", "auto", "|", "go:setup", "go:pins", "go:io", "go:builder", "go:code", "|", "sim", "usb", "export"];
+  const TOOLBAR = ["save", "undo", "redo", "|", "addin", "addout", "auto", "|", "mon", "sim", "usb", "|", "export"];
+  const DESIGN_TOOLS = new Set(["addin", "addout", "auto", "mon", "sim", "usb"]), DESIGN_PAGES = new Set(["setup", "pins", "io", "builder", "code"]);      // the toolbar shows what the page can use
   const why = (id) => CMD[id].why?.() || "";
   /** the key of a command: as the user set it ("" = none), else the usual one */
   const keyOf = (id) => pref.keys[id] ?? CMD[id].key ?? "";
@@ -214,14 +225,18 @@
     painting = requestAnimationFrame(() => {
       for (const b of tools.querySelectorAll("[data-fr]")) {
         const id = b.dataset.fr, w = why(id);
-        b.hidden = !!CMD[id].hidden?.();
+        b.hidden = !!CMD[id].hidden?.() || (DESIGN_TOOLS.has(id) && !DESIGN_PAGES.has(page()));
         if (w) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled");
         b.title = CMD[id].label.replace("…", "") + (keyOf(id) ? ` (${keyOf(id)})` : "") + (w ? ` · ${w}` : "");
-        if (id.startsWith("go:")) b.classList.toggle("on", id === "go:" + page());
+        if (CMD[id].check) b.classList.toggle("on", CMD[id].check());
       }
+      let shown = false, sep = null;
+      for (const x of tools.children) { if (!x.dataset.fr) { x.hidden = true; if (shown) sep = x; } else if (!x.hidden) { if (sep) sep.hidden = false; sep = null; shown = true; } }
     });
   }
   B()?.onChange(paint);
+  window.addEventListener("dash:change", paint);
+  for (const id of ["bd-sim", "bd-mon"]) new MutationObserver(paint).observe($(id), { attributes: true, attributeFilter: ["aria-pressed"] });
   new MutationObserver(paint).observe($("d-editbar"), { attributes: true, attributeFilter: ["hidden"] });
   new MutationObserver(paint).observe($("bd-save-btn"), { attributes: true, attributeFilter: ["disabled"] });
 
@@ -241,8 +256,9 @@
     if (app.hidden || e.defaultPrevented || document.querySelector("dialog[open]") || document.body.classList.contains("kiosk-mode")) return;
     const key = comboOf(e), id = commandOf(key) || (key === "Ctrl+Shift+Z" ? "redo" : "");
     if (!id || CMD[id].fixed || (openFrom && plain(key))) return;
-    if (["undo", "redo"].includes(id) && (typing(e.target) || !designer())) return;
-    if (plain(key) && (!designer() || typing(e.target) || e.target.closest?.("select") || (id !== "remove" && e.repeat))) return;
+    if (["undo", "redo"].includes(id) && (typing(e.target) || !target())) return;
+    if (["cut", "copy", "paste", "duplicate"].includes(id) && (typing(e.target) || why(id) || (id !== "paste" && String(getSelection())))) return;      // else the browser's own
+    if (plain(key) && (!(designer() || (id === "remove" && dashEditing())) || typing(e.target) || e.target.closest?.("select") || (id !== "remove" && e.repeat))) return;
     e.preventDefault();
     if (id === "save") document.activeElement?.blur?.();      // a field that is being typed in gives its value first
     closeMenu();

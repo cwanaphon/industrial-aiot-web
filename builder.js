@@ -350,7 +350,7 @@
   // ---------------- canvas: places and SVG come from hw_scene.js, one <g> per layer, only changed layers are replaced ----------------
   const cv = $("bd-canvas");
   const LAYERS = ["unit", "rails", "wires", "tags", "items"];
-  const hooks = { layer: () => layer?.sim, rect: (p) => HS.partRect(curBoard(), p) };      // test run (sim.js): press, release, tap, moved
+  const hooks = { layer: () => layer?.sim, rect: (p) => rectOf(p.uid) };      // test run (sim.js): press, release, tap, moved
   let layer = null, drawn = {}, scene = null, lastUi = {};
   function canvasSvg() {
     if (!layer) {
@@ -1176,6 +1176,10 @@
     if (p.variant !== clip.variant) { if (st.mode === "board") p.variant = clip.variant; else curPlc().setVariant(ensurePlcDesign(), p, clip.variant); settle(p); }
     refresh();
   }
+  function copy() { const it = st.selected && itemOf(st.selected); if (it) clip = { ...JSON.parse(JSON.stringify(it)), page: st.mode }; return !!it; }
+  /** what the edit commands of the menu (frame.js) can do now */
+  const canEdit = (what) => ({ undo: st.undo.length, redo: st.redo.length, remove: st.wireSel || (st.selected && itemOf(st.selected)), copy: st.selected && itemOf(st.selected), paste: clip?.page === st.mode })[what];
+  cv.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") hooks.release?.(); });
   /** arrow keys move the longest straight run of the selected wire that can go that way */
   function nudgeWire(dx, dy, step) {
     const w = sceneWire(st.wireSel);
@@ -1191,12 +1195,8 @@
     const key = e.key.toLowerCase(), cmd = e.ctrlKey || e.metaKey;
     if (e.key === "Escape") { if (!st.pending && !st.wireSel) return; e.stopPropagation(); st.pending = null; st.wireSel = null; refresh(); }
     else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeSelected(); }
-    else if (cmd && !e.shiftKey && !e.altKey && "cvd".includes(key)) {
-      if (key === "v" ? !clip : !st.selected) return;
-      e.preventDefault();
-      if (key !== "v") clip = { ...JSON.parse(JSON.stringify(itemOf(st.selected))), page: st.mode };
-      if (key !== "c") paste();
-    } else if (cmd && (key === "y" || (key === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
+    else if ((e.key === " " || e.key === "Enter") && st.selected && itemOf(st.selected) && window.Sim?.on) { e.preventDefault(); if (!e.repeat) hooks.key(itemOf(st.selected)); }
+    else if (cmd && (key === "y" || (key === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
     else if (cmd && key === "z") { e.preventDefault(); undo(); }
     else if (cmd) return;
     else if (e.key === "0") { e.preventDefault(); fitView(); }
@@ -1821,7 +1821,7 @@
     /** The unit is chosen: table, diagram and code open */
     finishSetup() { if (st.setup) return; st.setup = true; saveLocal(); changed(); },
     openDesign(id) { $("bd-design-sel").value = id; $("bd-design-load").click(); },
-    wireAll, remove(uid) { dropSelection(); st.selected = uid; removeSelectedItem(); }, removeSelected,
+    wireAll, remove(uid) { dropSelection(); st.selected = uid; removeSelectedItem(); }, removeSelected, canEdit, copy, paste, cut() { if (copy()) removeSelectedItem(); }, duplicate() { const old = clip; if (copy()) paste(); clip = old || clip; },
     /** A new item with all its pins wired: { variant, name, to: terminal or pin the signal goes to, pin: which signal (else the first) } */
     add(type, { variant, name, to, pin } = {}) {
       const p = place(type);

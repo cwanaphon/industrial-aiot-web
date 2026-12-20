@@ -39,7 +39,6 @@
   async function show() {
     if (!U.sb) return;
     await window.Role.load(U.sb);
-    renderMe();
     renderMatrix();
     window.Role.apply($("tab-users"));
     if (window.Role.can("gateways")) loadGateways();
@@ -52,7 +51,7 @@
   const STATUS = { owner: ["", $t("เจ้าของระบบ")], approved: ["", $t("อนุมัติแล้ว")], waiting: ["mark", $t("รออนุมัติ")], rejected: ["off", $t("ไม่อนุมัติ")], suspended: ["off", $t("ถูกระงับ")] };
   const DECIDE = { approved: $t("อนุมัติ"), rejected: $t("ไม่อนุมัติ"), suspended: $t("ระงับ") };
   async function loadAccounts() {
-    const { data, error } = await U.sb.rpc("list_accounts"), body = $("us-acc-table").tBodies[0];
+    const [{ data, error }, who] = await Promise.all([U.sb.rpc("list_accounts"), window.Profile.people(U.sb)]), body = $("us-acc-table").tBodies[0];
     if (error) { body.innerHTML = `<tr><td colspan="6"><div class="ds-empty">${esc(error.message)}</div></td></tr>`; return; }
     U.accounts = data || [];
     waiting(U.accounts.filter((a) => a.status === "waiting" && a.confirmed).length);
@@ -60,7 +59,7 @@
     body.innerHTML = U.accounts.map((a) => {
       const [cls, name] = STATUS[a.status] || ["", a.status];
       const acts = a.status === "owner" || !a.confirmed ? "" : a.status === "waiting" ? btn(a, "approved", "primary") + btn(a, "rejected", "ghost") : a.status === "approved" ? btn(a, "suspended", "ghost") : btn(a, "approved");
-      return `<tr><td>${esc(a.email)}${a.role === "admin" && a.status !== "owner" ? ' <span class="ds-tag">Admin</span>' : ""}</td><td><span class="us-st ${a.confirmed ? cls : "off"}">${esc(a.confirmed ? name : $t("ยังไม่ยืนยันอีเมล"))}</span></td>
+      return `<tr><td>${window.Profile.person(a.email, who.get(a.user_id))}${a.role === "admin" && a.status !== "owner" ? ' <span class="ds-tag">Admin</span>' : ""}</td><td><span class="us-st ${a.confirmed ? cls : "off"}">${esc(a.confirmed ? name : $t("ยังไม่ยืนยันอีเมล"))}</span></td>
         <td class="num">${when(a.created_at)}</td><td class="num">${when(a.last_sign_in_at)}</td><td class="num">${a.projects}</td><td class="ds-row-actions">${acts}</td></tr>`;
     }).join("");
   }
@@ -75,15 +74,6 @@
     DS.toast(`${a.email}: ${STATUS[to][1]}`, "ok");
     loadAccounts();
   });
-
-  function renderMe() {
-    const r = window.Role.role;
-    $("us-me").innerHTML = $t`
-      <div class="ds-readout"><div class="ds-label">อีเมล</div><div class="ds-v ds-v-text">${esc(window.Role.email || "-")}</div></div>
-      <div class="ds-readout"><div class="ds-label">บทบาท</div><div class="ds-v ds-v-text">${esc(window.Role.owner ? window.Role.SHORT.owner : window.Role.th(r))}</div></div>
-      ${window.Role.legacy ? $t`<div class="ds-blocked">ฐานข้อมูลยังเป็นรุ่นเดิม (ไม่มี my_role): ใช้สิทธิ์ operator เดิม และผู้ใช้ทุกคนแก้ขา PLC / ตั้งค่าได้ตาม RLS เดิม จนกว่าจะรัน migration v2</div>` : ""}
-      `;
-  }
 
   function renderMatrix() {
     const me = shown();
@@ -129,7 +119,7 @@
           <td>${x.enabled ? (online ? $t`<span class="ds-state run">ส่งข้อมูลอยู่</span>` : $t`<span class="ds-state idle">เปิดใช้</span>`) : $t`<span class="ds-state stop">ปิดใช้</span>`}</td>
           <td class="num">${when(x.last_seen_at)}</td><td class="num">${when(x.key_set_at || x.created_at)}</td>
           <td class="ds-row-actions"><button class="ds-btn sm" type="button" data-rotate="${esc(x.gateway_id)}">หมุนคีย์</button>
-            <button class="ds-btn sm ghost" type="button" data-enable="${esc(x.gateway_id)}" data-to="${x.enabled ? "0" : "1"}">${x.enabled ? $t("ปิดใช้") : $t("เปิดใช้")}</button></td></tr>`;
+            <button class="ds-btn sm ghost" type="button" data-enable="${esc(x.gateway_id)}" data-to="${x.enabled ? "0" : "1"}">${x.enabled ? $t("ปิดการใช้งาน") : $t("เปิดการใช้งาน")}</button></td></tr>`;
       }).join("") : $t`<tr><td colspan="7"><div class="ds-empty">ยังไม่มีคีย์ของ Gateway</div></td></tr>`;
     }
     U.sharedKnown = !s.error && s.data && "allow_shared_key" in s.data;

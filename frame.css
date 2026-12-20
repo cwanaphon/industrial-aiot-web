@@ -291,7 +291,7 @@
 @media (max-width: 1000px) { .ds-app.has-props .fr-props { position: absolute; right: 0; top: var(--ds-header-h); bottom: var(--fr-status-h); z-index: 15; box-shadow: var(--ds-shadow); } .fr-status .fr-where { display: none; } }
 @media (max-width: 760px) {
   .fr-menus button { display: none; } .fr-menus button[data-menu="all"] { display: block; }
-  .fr-tools button:not([data-fr="save"]):not([data-fr="undo"]):not([data-fr="go:io"]):not([data-fr="go:code"]), .fr-sep { display: none; }
+  .fr-tools button:not([data-fr="save"]):not([data-fr="undo"]), .fr-sep { display: none; }
   .fr-toolbar .ds-header-tools { flex: 1; min-width: 0; } .fr-toolbar .ds-header-machine { max-width: none; }
   .io-sec { min-width: 0; } .io-table .io-key { display: none; }
 }
@@ -345,7 +345,7 @@ body.kiosk-mode .fr-center > .ds-main { overflow: visible; }
 .sim-ctl { width: 34%; min-width: 205px; } .sim-ctl > * { vertical-align: middle; } .sim-ctl input[type="range"] { width: 92px; margin-right: 8px; } .ds .sim-ctl input[type="number"] { width: 84px; height: 26px; min-height: 26px; }
 .sim-ctl [aria-pressed="true"] { background: var(--ds-text-2); color: var(--ds-surface); } .ds .sim-box select { width: 100%; min-width: 130px; height: 26px; min-height: 26px; padding: 0 4px; font-size: var(--ds-fs-xs); }
 td .sim-src, .dw-web { display: inline-block; padding: 0 5px; border: 1px solid var(--ds-border-strong); border-radius: 2px; font: 600 10px/16px var(--ds-mono); color: var(--ds-text-2); } td .sim-src.board { border-color: var(--ds-accent); color: var(--ds-accent); }
-#bd-sim[aria-pressed="true"] { background: var(--ds-accent); border-color: var(--ds-accent); color: var(--ds-accent-ink); }
+:is(#bd-sim, #bd-mon)[aria-pressed="true"] { background: var(--ds-accent); border-color: var(--ds-accent); color: var(--ds-accent-ink); }
 /* bots over MCP (bots.js) */
 .bot-bar { margin-bottom: 10px; border: 1px solid var(--ds-accent); border-radius: var(--ds-radius); background: var(--ds-surface); } .bot-bar[hidden] { display: none; }
 .bot-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; font-size: var(--ds-fs-sm); } .bot-ask + .bot-ask { border-top: 1px solid var(--ds-border); }
@@ -359,3 +359,16 @@ td .sim-src, .dw-web { display: inline-block; padding: 0 5px; border: 1px solid 
 .ds-app #main { background: radial-gradient(var(--ds-dot) 1px, transparent 1.2px) 0 0 / 22px 22px var(--ds-bg); }
 .fr-dock-head h2 { font: 500 11px/1.3 var(--ds-mono); color: var(--ds-text-3); } .fr-status .ds-clock { font: 500 11px var(--ds-mono); }
 .ds-page-head h1 { font-size: 20px; letter-spacing: -.01em; }
+
+/* ---- nothing on top of something else: the header between 600 and 1100 px, the count on the narrow project tree ---- */
+.fr-tools [hidden] { display: none; }
+@media (max-width: 1100px) { .fr-toolbar .ds-alarm-banner .ds-alarm-text { display: none; } .fr-toolbar .ds-alarm-banner { flex: none; gap: 6px; padding: 0 8px; } .fr-toolbar .ds-header-tools { flex-basis: 380px; } }
+@media (min-width: 601px) { .ds-app.rail .ds-nav-item .ds-count { top: 3px; right: 5px; transform: none; padding: 1px 4px; border-radius: 8px; background: var(--critical); color: #fff; font-size: 10px; } .ds-app.rail .ds-nav-item .ds-count:empty { display: none; } .ds-app.rail .ds-nav-item .ds-count .ds-prio { display: none; } }
+@media (max-width: 1000px) { .bd-unit-line .bd-badges { display: none; } .ds .card.dash-bar > label select, .dash-bar > label select { width: 190px; min-width: 150px; } }
+
+/* ---- diagram with values (sim.js) and the selected widget of a dashboard ---- */
+.bd-svg .sim-hot { fill: none; stroke: var(--good); stroke-width: calc(var(--u, 2) * 2px); pointer-events: none; } .bd-canvas:has(.bd-svg.sim) [data-drag] { cursor: pointer; } .sim-box tr.at { background: var(--ds-mark-bg); }
+.dash-grid-12.editing .dw { cursor: move; } .dash-grid-12.editing .dw.sel { outline: 2px solid var(--ds-ink); outline-offset: -2px; } .dash-grid-12.editing .dw:focus { outline: 2px solid var(--ds-ink); outline-offset: -2px; } .dash-grid-12.editing .dw-body { pointer-events: none; }
+/* edit mode of a dashboard: one row of settings; on a small card only the handle, settings and delete (keys and dragging do the rest) */
+.ds .d-editbar { flex: 1 1 100%; } .ds .d-editbar :is(input, select) { flex: 1 1 170px; width: auto; min-width: 0; max-width: 260px; } .dw { container-type: inline-size; } .dw-tools [hidden] { display: none; } @container (max-width: 190px) { .dw-tools :is([data-act="left"], [data-act="right"], [data-act="wider"]) { display: none; } }
+.ds .bd-form label, .ds .bd-form label > :is(select, input) { min-width: 0; max-width: 100%; }

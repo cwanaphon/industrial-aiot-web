@@ -399,6 +399,21 @@
     if (!error) window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: { select: ctx.machine.machine_id } }));
   });
 
+  const mayDelete = () => { $("mf-del").hidden = window.Project?.role !== "admin" || !ctx.machine; };
+  window.addEventListener("plc:context", mayDelete); window.addEventListener("plc:empty", mayDelete);
+  $("mf-del").addEventListener("click", async () => {
+    const id = ctx.machine.machine_id, b = $("mf-del");
+    const text = await window.Hub.typed({ title: $t`ลบเครื่อง ${id}?`, body: $t("ลบแท็ก อุปกรณ์ Alarm และข้อมูลย้อนหลังของเครื่องนี้ กู้คืนไม่ได้"), text: id });
+    if (!text) return;
+    b.disabled = true;
+    let left = 1, error = null;                                  // a long history goes in portions
+    for (let i = 0; i < 2000 && left && !error; i++) ({ data: left, error } = await ctx.sb.rpc("delete_machine", { p_machine_id: id, p_confirm: text }));
+    b.disabled = false;
+    if (error) { DS.toast($t("ลบไม่สำเร็จ: ") + error.message, "error", 8000); return; }
+    DS.toast($t`ลบ ${id} แล้ว`, "ok");
+    window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: {} }));
+  });
+
   $("add-machine-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.currentTarget;

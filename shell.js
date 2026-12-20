@@ -108,7 +108,7 @@
     renderTitle();
     if (first) {
       const { data } = await S.sb.auth.getUser();
-      $("user-name").textContent = data?.user?.email?.split("@")[0] || $t("บัญชี");
+      $("user-name").textContent = window.Profile?.name || data?.user?.email?.split("@")[0] || $t("บัญชี");
       subscribeAlarms();
       loadAlarms();
     }
@@ -121,7 +121,7 @@
     renderTitle();
     if (first) {
       const { data } = await S.sb.auth.getUser();
-      $("user-name").textContent = data?.user?.email?.split("@")[0] || $t("บัญชี");
+      $("user-name").textContent = window.Profile?.name || data?.user?.email?.split("@")[0] || $t("บัญชี");
     }
     loadAlarms();
     if (S.page === "plant") loadPlant();

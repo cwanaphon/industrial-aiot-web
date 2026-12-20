@@ -41,7 +41,7 @@
     sb: null, source: "", minutes: 60, machines: [], userId: null, projectId: null, ready: false,
     hasV3Cols: true,
     list: [], templates: L.BUILTIN_TEMPLATES, current: null,
-    editing: false, editWidgetId: null, draft: null,
+    editing: false, editWidgetId: null, draft: null, sel: null, clip: null, undo: [], redo: [], snap: null,
     pageId: "p1", kiosk: false, rotTimer: 0,
     tags: {}, latest: {}, history: {}, summary: {}, events: {}, devices: {}, charts: {}, channel: null, liveAt: 0,
   };
@@ -358,6 +358,7 @@
       layout: JSON.parse(JSON.stringify(layoutOf(D.current))),
       widgets: L.normalize(JSON.parse(JSON.stringify(D.current.widgets || [])), D.pageId),
     };
+    Object.assign(D, { sel: null, undo: [], redo: [], snap: null });
     $("d-name").value = D.draft.name;
     $("d-vis").value = D.draft.visibility;
     $("d-vis").disabled = !atLeast("engineer") || !D.hasV3Cols;
@@ -367,7 +368,7 @@
     renderPages(); renderGrid(); loadCharts();
   }
   function stopEdit() {
-    D.editing = false; D.draft = null; D.editWidgetId = null;
+    D.editing = false; D.draft = null; D.editWidgetId = null; D.sel = null;
     $("d-editbar").hidden = true; $("d-edit").hidden = false; $("d-new").disabled = false; $("d-tpl-btn").disabled = false;
     $("d-addpanel").hidden = true;
     renderPages();
@@ -426,13 +427,16 @@
     if (!D.editing || e.button !== 0) return;
     const handle = e.target.closest(".dw-handle");
     const resize = e.target.closest(".dw-resize");
-    if (!handle && !resize) return;
     const card = e.target.closest(".dw");
     const id = card?.dataset.id;
     const w = D.draft.widgets.find((x) => x.id === id);
-    if (!w) return;
+    if (!w) { select(null); return; }
+    select(id);
+    const body = !handle && !resize;
+    if (body && (e.pointerType === "touch" || e.target.closest("[data-act]"))) return;      // a finger on the card scrolls the page
     e.preventDefault();
-    const targetBtn = handle || resize;
+    card.focus({ preventScroll: true });
+    const targetBtn = handle || resize || card;
     try { targetBtn.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ }
     const m = gridMetrics();
     const ghost = document.createElement("div");
@@ -440,9 +444,9 @@
     ghost.style.gridColumn = `${w.x + 1} / span ${w.w}`;
     ghost.style.gridRow = `${w.y + 1} / span ${w.h}`;
     gridEl.appendChild(ghost);
-    card.classList.add("is-dragging");
+    if (!body) card.classList.add("is-dragging");
     if (handle) handle.classList.add("dragging");
-    actState = { kind: handle ? "move" : "resize", btn: targetBtn, card, ghost, id, w0: { ...w }, sx: e.clientX, sy: e.clientY, m, cur: { x: w.x, y: w.y, w: w.w, h: w.h } };
+    actState = { kind: resize ? "resize" : "move", btn: targetBtn, card, ghost, id, w0: { ...w }, sx: e.clientX, sy: e.clientY, m, cur: { x: w.x, y: w.y, w: w.w, h: w.h } };
   });
 
   gridEl.addEventListener("pointermove", (e) => {
@@ -453,6 +457,7 @@
       ? L.clampRect({ ...actState.w0, x: actState.w0.x + dx, y: actState.w0.y + dy })
       : L.clampRect({ ...actState.w0, w: actState.w0.w + dx, h: actState.w0.h + dy });
     actState.cur = next;
+    if (next.x !== actState.w0.x || next.y !== actState.w0.y || next.w !== actState.w0.w || next.h !== actState.w0.h) { actState.moved = true; actState.card.classList.add("is-dragging"); }
     actState.ghost.style.gridColumn = `${next.x + 1} / span ${next.w}`;
     actState.ghost.style.gridRow = `${next.y + 1} / span ${next.h}`;
   });
@@ -463,6 +468,7 @@
     s.ghost.remove();
     s.card.classList.remove("is-dragging");
     s.btn.classList.remove("dragging");
+    if (!s.moved) return;                  // a click only selects
     if (s.kind === "move") D.draft.widgets = L.moveWidget(D.draft.widgets, s.id, s.cur.x, s.cur.y);
     else D.draft.widgets = L.resizeWidget(D.draft.widgets, s.id, s.cur.w, s.cur.h);
     renderGrid(); loadCharts();
@@ -471,16 +477,54 @@
   gridEl.addEventListener("pointerup", endGridAct);
   gridEl.addEventListener("lostpointercapture", endGridAct);
 
-  // Keyboard move (Arrow) & resize (Shift+Arrow) on focused drag handle
+  // ---------------- selection, undo, clipboard (the keys are commands of frame.js) ----------------
+  const selected = () => (D.editing && D.sel ? D.draft.widgets.find((w) => w.id === D.sel) : null);
+  function select(id) {
+    if (D.sel === id) return;
+    D.sel = id;
+    markSelected();
+  }
+  function markSelected() {
+    for (const el of gridEl.querySelectorAll(".dw")) el.classList.toggle("sel", D.editing && el.dataset.id === D.sel);
+    window.dispatchEvent(new Event("dash:change"));
+  }
+  /** every change of the draft ends in renderGrid: what is different from the last time is one step for undo */
+  function note() {
+    const now = JSON.stringify([D.draft.widgets, D.draft.layout]);
+    if (D.snap !== null && now !== D.snap) { D.undo.push(D.snap); if (D.undo.length > 60) D.undo.shift(); D.redo = []; }
+    D.snap = now;
+  }
+  function stepTo(from, to) {
+    if (!D.editing || !from.length) return;
+    to.push(D.snap);
+    D.snap = from.pop();
+    [D.draft.widgets, D.draft.layout] = JSON.parse(D.snap);
+    renderPages(); renderGrid(); refreshData(); focusSelected();
+  }
+  const focusSelected = () => gridEl.querySelector(".dw.sel")?.focus({ preventScroll: true });
+  function put(list, id) {
+    D.draft.widgets = L.packAllPages(list, L.COLS, id);
+    D.sel = id; renderGrid(); refreshData(); focusSelected();
+  }
+  window.DashEdit = {
+    canEdit: (what) => ({ undo: D.undo.length, redo: D.redo.length, remove: selected(), copy: selected(), paste: D.clip })[what],
+    undo: () => stepTo(D.undo, D.redo), redo: () => stepTo(D.redo, D.undo),
+    copy() { const w = selected(); if (w) D.clip = JSON.parse(JSON.stringify(w)); },
+    paste(w = D.clip) { if (!w || !D.editing) return; const c = { ...JSON.parse(JSON.stringify(w)), id: newId(), page: D.pageId }; put([...D.draft.widgets, { ...c, ...L.nextSlot(D.draft.widgets, D.pageId, c.w, c.h) }], c.id); },
+    duplicate() { this.paste(selected()); },
+    cut() { this.copy(); this.removeSelected(); },
+    removeSelected() { const w = selected(); if (!w) return; D.draft.widgets = D.draft.widgets.filter((x) => x.id !== w.id); D.sel = null; renderGrid(); loadCharts(); announce($t("ลบแล้ว")); },
+  };
+  gridEl.addEventListener("focusin", (e) => { const id = D.editing && e.target.closest(".dw")?.dataset.id; if (id) select(id); });
+
+  // arrows move the selected widget, Shift + arrows change its size, Enter opens its settings, Escape lets it go
   gridEl.addEventListener("keydown", (e) => {
-    if (!D.editing) return;
-    const handle = e.target.closest(".dw-handle");
-    if (!handle) return;
+    const w = selected(), id = w?.id;
+    if (!w || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, select, textarea")) return;
+    if (e.key === "Escape") { e.preventDefault(); select(null); document.activeElement.blur(); return; }
+    if (e.key === "Enter" && !e.target.closest("button")) { e.preventDefault(); openAdd(w); return; }
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault();
-    const id = handle.closest(".dw")?.dataset.id;
-    const w = D.draft.widgets.find((x) => x.id === id);
-    if (!w) return;
     const dx = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     const dy = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (e.shiftKey) {
@@ -491,7 +535,7 @@
       announce($t("ย้ายตำแหน่ง Widget"));
     }
     renderGrid(); loadCharts();
-    gridEl.querySelector(`.dw[data-id="${CSS.escape(id)}"] .dw-handle`)?.focus();
+    focusSelected();
   });
 
   // Toolbar actions + control widget commands
@@ -510,6 +554,7 @@
       if (act === "remove") D.draft.widgets = D.draft.widgets.filter((x) => x.id !== id);
       renderGrid(); loadCharts(); return;
     }
+    if (D.editing) return;                 // while the page is edited its buttons switch nothing
     const plcCmd = e.target.closest("[data-dcmd]");
     if (plcCmd) { await runPlcCommand(plcCmd.dataset.mid, plcCmd.dataset.dcmd); return; }
     const nodeCmd = e.target.closest("[data-node-dev]");
@@ -710,6 +755,7 @@
   function renderGrid() {
     Object.values(D.charts).forEach((c) => c.destroy());
     D.charts = {};
+    if (D.editing) note();
     const list = pageWidgets();
     gridEl.classList.toggle("editing", D.editing);
     if (!D.current) { gridEl.innerHTML = $t`<div class="ds-empty" style="grid-column:1/-1">ยังไม่มีแดชบอร์ด</div>`; return; }
@@ -717,18 +763,19 @@
       gridEl.innerHTML = $t`<div class="ds-empty" style="grid-column:1/-1">${canEditDash(D.current) ? $t`<button class="ds-btn primary" type="button" data-pick>เลือก I/O</button>` : $t("หน้านี้ว่าง")}</div>`;
       return;
     }
-    gridEl.innerHTML = list.map((w) => `<div class="dw card dt-${esc(w.type)}" data-id="${esc(w.id)}" style="grid-column:${w.x + 1} / span ${w.w};grid-row:${w.y + 1} / span ${w.h}">
+    gridEl.innerHTML = list.map((w) => `<div class="dw card dt-${esc(w.type)}" data-id="${esc(w.id)}"${D.editing ? ' tabindex="0"' : ""} style="grid-column:${w.x + 1} / span ${w.w};grid-row:${w.y + 1} / span ${w.h}">
       ${D.editing ? $t`<div class="dw-tools" role="toolbar" aria-label="จัดการ Widget">
         <button type="button" class="icon-btn dw-handle" aria-label="ย้าย ${esc(w.title || TYPE_TH[w.type])} ใช้ลูกศรย้าย หรือ Shift+ลูกศรปรับขนาด">⋮⋮</button>
         <button type="button" class="icon-btn" data-act="left" aria-label="เลื่อนซ้าย">◀</button>
         <button type="button" class="icon-btn" data-act="right" aria-label="เลื่อนขวา">▶</button>
-        <button type="button" class="icon-btn" data-act="wider" title="เปลี่ยนความกว้าง">${w.w}×${w.h}</button>
+        <button type="button" class="icon-btn" data-act="wider" title="เปลี่ยนความกว้าง"${w.w < 3 ? " hidden" : ""}>${w.w}×${w.h}</button>
         <button type="button" class="icon-btn" data-act="edit" aria-label="ตั้งค่า Widget">⚙</button>
         <button type="button" class="icon-btn danger" data-act="remove" aria-label="ลบ Widget">✕</button>
       </div>` : ""}
       <div class="dw-body">${inner(w)}</div>
       ${D.editing ? $t`<button type="button" class="dw-resize" aria-label="ปรับขนาด ${esc(w.title || TYPE_TH[w.type])}">◢</button>` : ""}
     </div>`).join("");
+    markSelected();
   }
 
   function updateGrid(mid) {

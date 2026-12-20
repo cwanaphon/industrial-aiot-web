@@ -46,6 +46,9 @@
 
   window.Project = {
     load,
+    get list() { return P.list; },
+    /** another project (start page); whoever calls it loads the machines again */
+    use(id) { P.current = (P.list || []).find((p) => p.project_id === id) || P.current; if (P.current) { localStorage.setItem(KEY, P.current.project_id); $("f-project").value = P.current.project_id; } },
     get id() { return P.current?.project_id || null; },
     get role() { return P.current?.role || null; },
     get enabled() { return P.list !== null; },
@@ -75,54 +78,20 @@
     if (!P.sb) return;
     if (!P.list) {
       $("pj-info").innerHTML = $t`<div class="ds-blocked">ฐานข้อมูลยังเป็นรุ่น v2 (ไม่มีระบบโปรเจกต์) · ต้องรัน migration <code>20261218090000_projects.sql</code> ก่อน</div>`;
-      ["pj-dev-sec", "pj-cand-sec", "pj-mem-sec", "pj-audit-sec"].forEach((id) => { $(id).hidden = true; });
+      ["pj-dev-sec", "pj-cand-sec", "pj-mem-sec"].forEach((id) => { $(id).hidden = true; });
       return;
     }
-    if (!P.current) { renderWelcome(); return; }
+    if (!P.current) { window.Hub.open(); return; }      // no project yet: the start page
     renderInfo();
     $("pj-dev-sec").hidden = !can("engineer");
     $("pj-cand-sec").hidden = false;
     $("pj-mem-sec").hidden = false;
-    $("pj-audit-sec").hidden = !can("admin");
     $("pj-mem-form").hidden = !can("admin");
     $("pj-cand-hint").textContent = can("engineer") ? "" : $t("รับแท็กเข้าได้เฉพาะ Engineer ขึ้นไป");
     const jobs = [loadCandidates(), loadMembers()];
     if (can("engineer")) jobs.push(loadDevices());
-    if (can("admin")) jobs.push(loadAudit());
     await Promise.all(jobs);
     subscribe();
-  }
-
-  // ---------------- new account: no project yet ----------------
-  async function renderWelcome() {
-    ["pj-dev-sec", "pj-cand-sec", "pj-mem-sec", "pj-audit-sec"].forEach((id) => { $(id).hidden = true; });
-    const { data } = await P.sb.auth.getUser();
-    const email = data?.user?.email || "";
-    $("pj-info").innerHTML = $t`
-      <div class="ds-grid cols-2">
-        <div class="ds-readout" style="align-content:start;justify-content:start"><div class="ds-label">เข้าร่วมโปรเจกต์</div>
-          <p style="margin:6px 0 0">ให้ Admin ของโปรเจกต์เพิ่ม <code>${esc(email)}</code></p></div>
-        <form class="ds-readout ds-grid" id="pj-ws-form">
-          <div class="ds-label">สร้างโปรเจกต์ใหม่</div>
-          <div class="ds-field"><label for="pj-ws-org">องค์กร</label><input id="pj-ws-org" class="ds-input" maxlength="80" required></div>
-          <div class="ds-field"><label for="pj-ws-name">ชื่อโปรเจกต์</label><input id="pj-ws-name" class="ds-input" maxlength="80" required></div>
-          <div class="ds-btn-row"><button class="ds-btn primary" type="submit">สร้าง</button></div>
-        </form>
-      </div>`;
-    $("pj-ws-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const org = $("pj-ws-org").value.trim(), name = $("pj-ws-name").value.trim();
-      if (!org || !name) return;
-      const btn = e.target.querySelector("button"); btn.disabled = true;
-      const { data: pid, error } = await P.sb.rpc("create_my_workspace", { p_org_name: org, p_project_name: name });
-      btn.disabled = false;
-      if (error) { DS.toast($t("สร้างไม่สำเร็จ: ") + error.message, "error", 8000); return; }
-      localStorage.setItem(KEY, pid);
-      await load(P.sb);
-      DS.toast($t`สร้าง ${name} แล้ว`, "ok", 7000);
-      window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: {} }));
-      show();
-    });
   }
 
   function renderInfo() {
@@ -161,7 +130,8 @@
         <td class="num">${when(d.last_seen_at)}</td>
         <td class="ds-row-actions">
           <button class="ds-btn sm" type="button" data-rotate="${esc(d.gateway_id)}">ออกโทเคนใหม่</button>
-          <button class="ds-btn sm ghost" type="button" data-enable="${esc(d.gateway_id)}" data-to="${d.enabled ? "0" : "1"}">${d.enabled ? $t("ปิดใช้") : $t("เปิดใช้")}</button></td></tr>`;
+          <button class="ds-btn sm ghost" type="button" data-enable="${esc(d.gateway_id)}" data-to="${d.enabled ? "0" : "1"}">${d.enabled ? $t("ปิดการใช้งาน") : $t("เปิดการใช้งาน")}</button>
+          <button class="ds-btn sm ghost danger" type="button" data-del-dev="${esc(d.gateway_id)}">ลบ</button></td></tr>`;
     }).join("") : $t`<tr><td colspan="7"><div class="ds-empty">ยังไม่มีอุปกรณ์ในโปรเจกต์นี้</div></td></tr>`;
   }
 
@@ -223,6 +193,16 @@
       if (!ok) return;
       if (gateway) { location.hash = "#users"; return; }
       issueToken(d.gateway_id, d.machine_id, d.label);
+      return;
+    }
+    const x = e.target.closest("[data-del-dev]");
+    if (x) {
+      const id = x.dataset.delDev;
+      if (!(await DS.confirm({ title: $t`ลบอุปกรณ์ ${id}?`, body: $t("โทเคนใช้ไม่ได้ทันที · ข้อมูลของเครื่องยังอยู่"), okText: $t("ลบ"), danger: true }))) return;
+      const { error } = await P.sb.rpc("delete_device", { p_gateway_id: id });
+      if (error) { DS.toast($t("ลบไม่สำเร็จ: ") + error.message, "error", 7000); return; }
+      DS.toast($t`ลบ ${id} แล้ว`, "ok");
+      loadDevices();
       return;
     }
     const b = e.target.closest("[data-enable]");
@@ -315,11 +295,11 @@
 
   // ---------------- members ----------------
   async function loadMembers() {
-    const { data, error } = await P.sb.rpc("project_members_list", { p_project: P.current.project_id });
+    const [{ data, error }, who] = await Promise.all([P.sb.rpc("project_members_list", { p_project: P.current.project_id }), window.Profile.people(P.sb)]);
     const body = $("pj-mem-table").tBodies[0];
     if (error) { body.innerHTML = $t`<tr><td colspan="4"><div class="ds-empty">อ่านไม่ได้: ${esc(error.message)}</div></td></tr>`; return; }
     const admin = can("admin");
-    body.innerHTML = (data || []).map((m) => `<tr><td>${esc(m.email)}</td><td>${esc(ROLE_TH[m.role] || m.role)}</td>
+    body.innerHTML = (data || []).map((m) => `<tr><td>${window.Profile.person(m.email, who.get(m.user_id))}</td><td>${esc(ROLE_TH[m.role] || m.role)}</td>
         <td class="num">${when(m.granted_at)} · ${esc(m.granted_by || "-")}</td>
         <td class="ds-row-actions">${admin ? $t`<button class="ds-btn sm ghost" type="button" data-remove="${esc(m.email)}">นำออก</button>` : ""}</td></tr>`).join("")
       || $t`<tr><td colspan="4"><div class="ds-empty">ไม่มีสมาชิก</div></td></tr>`;
@@ -344,22 +324,4 @@
     const ok = await DS.confirm({ title: $t`นำ ${b.dataset.remove} ออกจากโปรเจกต์?`, body: $t("ผู้ใช้จะมองไม่เห็นข้อมูลของโปรเจกต์นี้ทันที (บัญชียังอยู่)"), okText: $t("นำออก"), danger: true });
     if (ok && await setMember(b.dataset.remove, null)) DS.toast($t("นำออกแล้ว"), "ok");
   });
-
-  // ---------------- audit log (project admins) ----------------
-  const ACTION_TH = {
-    "machines.insert": $t("เพิ่มเครื่อง"), "machines.update": $t("แก้เครื่อง"), "machines.delete": $t("ลบเครื่อง"),
-    "plc_tags.insert": $t("เพิ่มแท็ก"), "plc_tags.update": $t("แก้แท็ก"), "plc_tags.delete": $t("ลบแท็ก"),
-    "project_members.insert": $t("เพิ่มสมาชิก"), "project_members.update": $t("เปลี่ยนสิทธิ์"), "project_members.delete": $t("นำสมาชิกออก"),
-    "gateways.update": $t("แก้อุปกรณ์"), "gateways.delete": $t("ลบอุปกรณ์"), "device.create": $t("สร้างอุปกรณ์"), "device.rotate_key": $t("ออกคีย์/โทเคนใหม่"),
-    "device.machines": $t("แก้เครื่องของอุปกรณ์"), "machine.control": $t("เปิด/ปิดการควบคุม"), "project.create": $t("สร้างโปรเจกต์"), "project.settings": $t("ตั้งค่าโปรเจกต์"),
-  };
-  async function loadAudit() {
-    const { data, error } = await P.sb.from("audit_log").select("at, email, action, target")
-      .eq("project_id", P.current.project_id).order("at", { ascending: false }).limit(100);
-    const body = $("pj-audit-table").tBodies[0];
-    if (error) { body.innerHTML = $t`<tr><td colspan="4"><div class="ds-empty">อ่านไม่ได้: ${esc(error.message)}</div></td></tr>`; return; }
-    body.innerHTML = (data || []).map((a) => `<tr><td class="num">${when(a.at)}</td><td>${esc(a.email || $t("ระบบ"))}</td>
-        <td>${esc(ACTION_TH[a.action] || a.action)}</td><td class="mono">${esc(a.target || "-")}</td></tr>`).join("")
-      || $t`<tr><td colspan="4"><div class="ds-empty">ยังไม่มีบันทึก</div></td></tr>`;
-  }
 })();

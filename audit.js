@@ -23,7 +23,7 @@
     "project_members.insert": $t("เพิ่มสมาชิก"), "project_members.update": $t("เปลี่ยนสิทธิ์"), "project_members.delete": $t("นำสมาชิกออก"),
     "gateways.update": $t("แก้อุปกรณ์"), "gateways.delete": $t("ลบอุปกรณ์"), "device.create": $t("สร้างอุปกรณ์"), "device.rotate_key": $t("ออกโทเคนใหม่"),
     "device.machines": $t("แก้เครื่องของอุปกรณ์"), "device.node_config": $t("บันทึกผังอุปกรณ์"), "device.firmware": $t("สั่งอัปเดตเฟิร์มแวร์"),
-    "device.output": $t("สั่งเปิด/ปิดเอาต์พุต"), "machine.control": $t("เปิด/ปิดการควบคุม"), "project.create": $t("สร้างโปรเจกต์"), "project.settings": $t("ตั้งค่าโปรเจกต์"),
+    "device.output": $t("สั่งเปิด/ปิดเอาต์พุต"), "machine.control": $t("เปิด/ปิดการควบคุม"), "project.delete": $t("ลบโปรเจกต์"), "project.example": $t("ใส่ข้อมูลตัวอย่าง"), "project.image": $t("เปลี่ยนภาพโปรเจกต์"), "alarm.delete": $t("ลบ Alarm"), "project.create": $t("สร้างโปรเจกต์"), "project.settings": $t("ตั้งค่าโปรเจกต์"),
   };
   const when = (iso) => new Date(iso).toLocaleString(I18n.locale, { hour12: false, day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   $("au-kind").innerHTML = Object.entries(KINDS).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");

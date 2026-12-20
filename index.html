@@ -91,6 +91,20 @@
   </div>
 </section>
 
+<!-- ============ start page: projects (hub.js) ============ -->
+<section id="hub-view" class="hb" aria-labelledby="hb-h" hidden>
+  <header class="hb-top">
+    <div class="en-name"><span class="bolt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.25 1.75 3.75 9H7.5l-1 5.25L12.25 6.75H8.4z"/></svg></span>Industrial AIoT Platform</div>
+    <span id="hb-mail"></span><button class="hb-me" type="button" id="hb-me" data-profile aria-label="โปรไฟล์ของฉัน"></button><button class="ds-btn sm ghost" type="button" id="hb-out">ออกจากระบบ</button>
+  </header>
+  <main class="hb-main">
+    <div class="hb-head"><h1 id="hb-h" tabindex="-1">โปรเจกต์ทั้งหมด</h1><input class="ds-input" type="search" id="hb-q" aria-label="ค้นหาโปรเจกต์" autocomplete="off" hidden>
+      <button class="ds-btn" type="button" id="hb-back" hidden>กลับ</button><button class="ds-btn primary" type="button" data-new>สร้างโปรเจกต์</button></div>
+    <p class="hb-join" id="hb-join" hidden>ยังไม่มีโปรเจกต์ · สร้างใหม่ หรือให้ Admin เพิ่มอีเมลของคุณ</p>
+    <div class="hb-list" id="hb-list"></div>
+  </main>
+</section>
+
 <!-- ============ Dashboard ============ -->
 <div id="app-view" class="ds-app" hidden>
   <header class="ds-header fr-head">
@@ -101,7 +115,7 @@
       <div class="fr-title" id="fr-title" aria-hidden="true"></div>
       <div class="ds-usermenu">
         <a class="ds-nav-n" id="acc-n" href="#users" hidden></a>
-        <button class="ds-btn ghost sm" id="user-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="user-pop"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 13.5c.7-2.6 2.6-4 5-4s4.3 1.4 5 4"/></svg><span id="user-name">บัญชี</span> <span class="ds-tag" id="user-role">-</span></button>
+        <button class="ds-btn ghost sm" id="user-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="user-pop"><span id="user-face"></span><span id="user-name">บัญชี</span> <span class="ds-tag" id="user-role">-</span></button>
         <div class="ds-pop" id="user-pop" hidden>
           <div class="ds-pop-sec" id="user-theme">
 <div class="card">
@@ -117,6 +131,7 @@
     </div>
           </div>
           <div class="ds-pop-sec ds-pop-actions">
+            <button class="ds-btn" type="button" data-profile>โปรไฟล์ของฉัน</button>
             <a href="#account" class="ds-btn" id="user-account-link">บัญชีของฉัน</a>
             <button id="btn-logout" class="ds-btn" type="button">ออกจากระบบ</button>
           </div>
@@ -319,6 +334,7 @@
       <span id="al-summary" class="ds-hint" style="margin-left:auto">-</span>
       <button id="al-ack-sel" class="ds-btn sm" type="button" disabled>รับทราบที่เลือก</button>
       <button id="al-close-sel" class="ds-btn sm" type="button" disabled>ปิดที่เลือก</button>
+      <button id="al-del-sel" class="ds-btn sm danger" type="button" hidden disabled>ลบที่เลือก…</button>
     </div>
     <div class="ds-panel-body flush ds-table-wrap" id="al-list">
       <table class="ds-table" id="al-table">
@@ -338,7 +354,7 @@
   <div class="ds-drawer-head"><span id="al-d-prio"></span><h2 id="al-d-title">รายละเอียด Alarm</h2>
     <button class="ds-btn ghost" data-ds-close type="button" aria-label="ปิดหน้าต่าง" style="margin-left:auto">✕</button></div>
   <div class="ds-drawer-body" id="al-d-body"></div>
-  <div class="ds-drawer-foot"><button class="ds-btn" id="al-d-ack" type="button">รับทราบ</button><button class="ds-btn primary" id="al-d-close" type="button">ปิด Alarm</button></div>
+  <div class="ds-drawer-foot"><button class="ds-btn" id="al-d-ack" type="button">รับทราบ</button><button class="ds-btn primary" id="al-d-close" type="button">ปิด Alarm</button><button class="ds-btn danger" type="button" id="al-d-del" hidden>ลบ…</button></div>
 </aside>
 
 <!-- ============ Custom dashboards (Phase 3: 12-col drag-drop + templates + kiosk) ============ -->
@@ -663,7 +679,10 @@
             <button class="ds-btn sm ghost" type="button" data-look="symbol" aria-pressed="true">สัญลักษณ์</button>
             <button class="ds-btn sm ghost" type="button" data-look="picture" aria-pressed="false">ภาพจริง</button>
           </div>
-          <button class="ds-btn sm" type="button" id="bd-sim" aria-pressed="false">จำลอง</button>
+          <div class="bd-zoom" role="group" aria-label="ค่าบนผัง">
+            <button class="ds-btn sm ghost" type="button" id="bd-mon" aria-pressed="false" title="F3">ค่าจริง</button>
+            <button class="ds-btn sm ghost" type="button" id="bd-sim" aria-pressed="false" title="T">จำลอง</button>
+          </div>
           <button class="ds-btn sm" type="button" id="bd-full" aria-pressed="false">เต็มจอ</button>
           <button class="ds-btn sm primary" type="button" id="bd-auto">ต่อสายอัตโนมัติ</button>
           <button class="ds-btn sm ghost" type="button" id="bd-undo" title="Ctrl+Z" hidden>ย้อนกลับ</button>
@@ -680,7 +699,7 @@
         <div id="bd-live" class="ds-sr" aria-live="polite"></div>
         <p id="bd-help" class="ds-sr">ลากชิ้นงานเพื่อย้าย · ใช้ปุ่มลูกศรเมื่อเลือกชิ้นงาน · ลากพื้นหลังเพื่อเลื่อน · หมุนลูกกลิ้งหรือดับเบิลคลิกเพื่อซูม · คลิกขาสองฝั่งหรือลากจากขาไปขาเพื่อต่อสาย · Delete เพื่อถอดหรือลบ · Ctrl+Z ย้อนกลับ · Ctrl+Y ทำซ้ำ · Esc ออกจากเต็มจอ</p>
       </div>
-      <div class="sim-box draw-only" id="sim-box" hidden><div class="sim-head"><h3>การจำลอง</h3><span class="ds-state idle" id="sim-state"></span></div>
+      <div class="sim-box draw-only" id="sim-box" hidden><div class="sim-head"><h3 id="sim-title">การจำลอง</h3><span class="ds-state idle" id="sim-state"></span></div>
         <div class="sim-scroll"><table><thead><tr><th>ชื่อ</th><th>ค่า</th><th>ควบคุม</th><th>ที่มา</th><th></th></tr></thead><tbody></tbody></table></div></div>
       <div class="ds-panel-body bd-checkbox"><h3>ผลการตรวจ</h3><ul id="bd-check" class="bd-check"></ul></div>
     </section>
@@ -802,12 +821,6 @@
     </div>
   </section>
 
-  <section class="ds-panel" id="pj-audit-sec" aria-labelledby="pj-audit-h" style="margin-top:12px" hidden>
-    <div class="ds-panel-head"><h2 id="pj-audit-h">บันทึกการใช้งาน</h2><span class="ds-tag">Admin</span><div class="ds-panel-tools"><span class="ds-hint">100 รายการล่าสุด</span><a class="ds-linkbtn" href="#audit">ดูทั้งหมด</a></div></div>
-    <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table" id="pj-audit-table">
-      <thead><tr><th>เวลา</th><th>ผู้ทำ</th><th>การกระทำ</th><th>เป้าหมาย</th></tr></thead>
-      <tbody></tbody></table></div>
-  </section>
 </div>
 
 <div id="tab-report" class="tab-page" hidden>
@@ -908,10 +921,6 @@
       <tbody></tbody></table></div>
   </section>
   <div class="ds-grid cols-2">
-    <section class="ds-panel" aria-labelledby="us-me-h">
-      <div class="ds-panel-head"><h2 id="us-me-h">บัญชีของฉัน</h2></div>
-      <div class="ds-panel-body ds-grid" id="us-me"></div>
-    </section>
     <section class="ds-panel" aria-labelledby="us-grant-h">
       <div class="ds-panel-head"><h2 id="us-grant-h">ให้สิทธิ์ผู้ใช้</h2><span class="ds-tag">เจ้าของระบบ</span></div>
       <form class="ds-panel-body ds-grid" id="us-grant">
@@ -1017,7 +1026,7 @@
   <div class="ds-grid main-side">
     <form id="machine-form" class="ds-panel" aria-labelledby="mf-h">
       <div class="ds-panel-head"><h2 id="mf-h">ข้อมูลเครื่อง <code id="mf-id" class="ds-uns">-</code></h2>
-        <div class="ds-panel-tools"><button class="ds-btn primary" type="submit" data-perm="machine">บันทึกเครื่อง</button></div></div>
+        <div class="ds-panel-tools"><button class="ds-btn primary" type="submit" data-perm="machine">บันทึกเครื่อง</button><button class="ds-btn ghost danger" type="button" id="mf-del" hidden>ลบเครื่อง…</button></div></div>
       <fieldset class="ds-panel-body ds-grid ds-fieldset" data-perm="machine">
         <div class="ds-form-grid">
           <div class="ds-field"><label>ชื่อเครื่อง <input name="machine_name" class="ds-input" required maxlength="80"></label></div>
@@ -1336,15 +1345,10 @@
 <div class="tab-page" id="tab-account" hidden>
   <div class="acc-grid">
     <section class="ds-panel">
-      <div class="ds-panel-head"><h2>ข้อมูลบัญชีและการแจ้งเตือนส่วนตัว</h2></div>
+      <div class="ds-panel-head"><h2>โปรไฟล์และการแจ้งเตือนของฉัน</h2></div>
       <form id="acc-profile-form" class="ds-panel-body ds-grid">
-        <div class="acc-meta">
-          <div><span class="ds-hint">อีเมล</span><div id="acc-email" class="mono">-</div></div>
-          <div><span class="ds-hint">สิทธิ์ในโปรเจกต์ปัจจุบัน</span><div id="acc-role">-</div></div>
-        </div>
-        <div class="ds-field">
-          <label>ชื่อที่แสดง <input id="acc-display-name" class="ds-input" maxlength="60"></label>
-        </div>
+        <div class="acc-card" id="acc-card"></div>
+        <div><span class="ds-hint">สิทธิ์ในโปรเจกต์ปัจจุบัน</span><div id="acc-role">-</div></div>
         <label class="ds-check"><input id="acc-notify-email" type="checkbox" checked> รับอีเมลแจ้งเตือนจากโปรเจกต์</label>
         <div class="ds-field">
           <label>ระดับ Alarm ขั้นต่ำที่ต้องการรับแจ้งเตือน
@@ -1357,7 +1361,7 @@
           </label>
         </div>
         <div class="ds-row-actions">
-          <button id="acc-profile-save" class="ds-btn primary" type="submit">บันทึกข้อมูลบัญชี</button>
+          <button id="acc-profile-save" class="ds-btn primary" type="submit">บันทึก</button>
           <span id="acc-profile-msg" class="ds-hint" role="status"></span>
         </div>
       </form>
@@ -1504,6 +1508,8 @@
 <script src="audit.js"></script>
 <script src="workflows.js"></script>
 <script src="account.js"></script>
+<script src="example.js"></script>
+<script src="hub.js"></script>
 <script src="shell.js"></script>
 <script src="export_file.js"></script>
 <script src="export.js"></script>

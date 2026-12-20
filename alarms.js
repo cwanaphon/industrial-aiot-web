@@ -87,7 +87,7 @@
         const p = prioOf(a), unack = !a.acknowledged_at && !a.resolved;
         const withDate = new Date(a.detected_at).toDateString() !== today;
         return $t`<tr data-id="${a.id}" data-prio="${p}" class="${unack ? "is-unack ds-unack" : ""} ${A.sel.has(a.id) ? "is-selected" : ""}">
-          <td><input type="checkbox" data-sel="${a.id}" ${A.sel.has(a.id) ? "checked" : ""} aria-label="เลือก Alarm ${a.id}" ${a.resolved ? "disabled" : ""}></td>
+          <td><input type="checkbox" data-sel="${a.id}" ${A.sel.has(a.id) ? "checked" : ""} aria-label="เลือก Alarm ${a.id}" ${picked(a) ? "" : "disabled"}></td>
           <td>${DS.prio(p)}</td>
           <td class="mono">${time(a.detected_at, withDate)}</td>
           <td class="mono">${esc(a.machine_id)}</td>
@@ -102,12 +102,19 @@
     if (A.view === "history") $("al-summary").textContent = $t`${A.rows.length} รายการ · ปิดแล้ว ${A.rows.filter((a) => a.resolved).length}`;
     syncBulk();
   }
+  /** Open alarms are acknowledged and closed; closed ones stay as the record of the plant, and only an admin of the project deletes them. */
+  const admin = () => window.Project?.role === "admin";
+  const picked = (a) => !a.resolved || (A.view === "history" && admin());
+  const openSel = () => A.rows.filter((a) => A.sel.has(a.id) && !a.resolved).map((a) => a.id);
   function syncBulk() {
-    const open = A.rows.filter((a) => !a.resolved);
-    $("al-all").checked = open.length > 0 && open.every((a) => A.sel.has(a.id));
+    const all = A.rows.filter(picked), open = openSel();
+    $("al-all").checked = all.length > 0 && all.every((a) => A.sel.has(a.id));
+    $("al-del-sel").hidden = A.view !== "history" || !admin();
+    $("al-del-sel").disabled = !A.sel.size || open.length > 0;
+    $("al-del-sel").title = open.length ? $t("ปิด Alarm ก่อนจึงลบได้") : "";
     const why = window.Role.why("ack");
-    $("al-ack-sel").disabled = !A.sel.size || !!why;
-    $("al-close-sel").disabled = !A.sel.size || !!why;
+    $("al-ack-sel").disabled = !open.length || !!why;
+    $("al-close-sel").disabled = !open.length || !!why;
     $("al-ack-sel").title = $("al-close-sel").title = why;
   }
 
@@ -175,6 +182,16 @@
     window.dispatchEvent(new Event("plc:alarms-changed"));
   }
 
+  async function remove(ids) {
+    if (!ids.length || !(await DS.confirm({ title: $t`ลบ Alarm ${ids.length} รายการ?`, body: $t("กู้คืนไม่ได้ · จดไว้ในบันทึกการใช้งาน"), okText: $t("ลบ"), danger: true }))) return;
+    const { error } = await A.sb.rpc("delete_alarms", { p_ids: ids });
+    if (error) { DS.toast($t("ลบไม่สำเร็จ: ") + error.message, "error", 6000); return; }
+    DS.toast($t`ลบแล้ว ${ids.length} รายการ`, "ok");
+    A.sel.clear();
+    drawer.close();
+    load();
+  }
+
   $("al-table").addEventListener("click", (e) => {
     const t = e.target;
     if (t.dataset.sel) { const id = Number(t.dataset.sel); t.checked ? A.sel.add(id) : A.sel.delete(id); t.closest("tr").classList.toggle("is-selected", t.checked); syncBulk(); return; }
@@ -184,11 +201,12 @@
     if (o) openDetail(Number(o.dataset.open));
   });
   $("al-all").addEventListener("change", (e) => {
-    A.rows.filter((a) => !a.resolved).forEach((a) => (e.target.checked ? A.sel.add(a.id) : A.sel.delete(a.id)));
+    A.rows.filter(picked).forEach((a) => (e.target.checked ? A.sel.add(a.id) : A.sel.delete(a.id)));
     renderTable();
   });
-  $("al-ack-sel").addEventListener("click", () => ack([...A.sel]));
-  $("al-close-sel").addEventListener("click", () => close([...A.sel]));
+  $("al-ack-sel").addEventListener("click", () => ack(openSel()));
+  $("al-close-sel").addEventListener("click", () => close(openSel()));
+  $("al-del-sel").addEventListener("click", () => remove([...A.sel]));
   ["al-machine", "al-prio", "al-range"].forEach((id) => $(id).addEventListener("change", load));
   let qTimer;
   $("al-q").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(load, 250); });
@@ -199,6 +217,7 @@
     document.querySelectorAll("#al-tabs .ds-tab").forEach((x) => x.setAttribute("aria-selected", x === b ? "true" : "false"));
     $("al-range-wrap").hidden = A.view !== "history";
     $("al-ack-sel").hidden = $("al-close-sel").hidden = A.view === "stats";
+    $("al-del-sel").hidden = true;
     A.sel.clear();
     load();
   });
@@ -226,9 +245,11 @@
       </tbody></table>`;
     $("al-d-ack").hidden = !!(a.acknowledged_at || a.resolved) || !A.operator;
     $("al-d-close").hidden = !!a.resolved || !A.operator;
+    $("al-d-del").hidden = !a.resolved || !admin();
     if (!A.operator && !a.resolved) $("al-d-body").insertAdjacentHTML("beforeend", $t`<div class="ds-blocked">รับทราบ / ปิด Alarm: ${esc(window.Role.why("ack"))}</div>`);
     drawer.open();
   }
   $("al-d-ack").addEventListener("click", () => { if (A.current) { ack([A.current.id]); drawer.close(); } });
   $("al-d-close").addEventListener("click", () => { if (A.current) close([A.current.id]); });
+  $("al-d-del").addEventListener("click", () => { if (A.current) remove([A.current.id]); });
 })();

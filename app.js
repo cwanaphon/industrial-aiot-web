@@ -161,10 +161,10 @@
   async function start() {
     await window.Role.load(sb);
     if (window.Project) await window.Project.load(sb);   // v3 projects; null on a v2 database
+    if (window.Hub) await window.Hub.gate(sb);           // start page: which project
     if (!(await loadMachines())) return;
     initCharts();
     await selectMachine();
-    if (window.Project?.enabled && !window.Project.id) location.hash = "#project";   // new account: no project yet
   }
 
   window.addEventListener("plc:machines-changed", async (e) => {
