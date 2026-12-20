@@ -590,7 +590,7 @@
     else toast($t`ส่งคำสั่ง "${label}" ให้ ${mid} แล้ว`, "ok");
   }
 
-  /** while someone who may switch looks at a switch, the board sends every 3 s instead of 10 s (as on the control page) */
+  /** while someone who may switch looks at a switch, the board talks to the cloud more often (as on the control page) */
   /** the board of a switch: the one it was made for, else the board of the project (a switch may be there before the board) */
   const boardOf = (w) => { const l = D.devices[w.machine] || []; return l.find((x) => x.gateway_id === w.device) || l[0]; };
   function keepLive(force) {
@@ -602,10 +602,39 @@
   }
   async function runNodeCommand(devId, key, on) {
     if (!atLeast("operator")) { toast($t("สั่งงานได้เฉพาะ Operator ขึ้นไป"), "error"); return; }
-    const { error } = await D.sb.rpc("set_node_output", { p_device_id: devId, p_key: key, p_on: on });
-    if (error) toast($t("สั่งงานไม่สำเร็จ: ") + error.message, "error", 6000);
-    else refreshData();
+    const error = await OutCmd.press(D.sb, devId, key, on);
+    if (error) { toast($t("สั่งงานไม่สำเร็จ: ") + error.message, "error", 6000); return; }
+    const d = Object.values(D.devices).flat().find((x) => x.gateway_id === devId);
+    if (d) d.node_out = { ...d.node_out, [key]: on };
+    updateSwitches();
+    confirmPress();
   }
+  /** the record comes over realtime; asked for as well while a press waits, should that connection be down */
+  function confirmPress() {
+    clearTimeout(D.confirm);
+    if (!OutCmd.waiting()) return;
+    D.confirm = setTimeout(async () => {
+      for (const [mid, l] of Object.entries(D.devices)) {
+        if (!l.some((x) => OutCmd.waiting(x.gateway_id))) continue;
+        const { data } = await D.sb.from("telemetry").select("*").eq("machine_id", mid).order("recorded_at", { ascending: false }).limit(1);
+        const row = data?.[0];
+        if (row && (!D.source || row.source === D.source) && !(row.recorded_at < D.latest[mid]?.recorded_at)) D.latest[mid] = row;
+      }
+      if (isVisible()) updateSwitches();
+      confirmPress();
+    }, 1000);
+  }
+  /** someone else switched: the record differs from the wish this page knows, so the wish is read again (at most every 3 s) */
+  async function wishes(mid) {
+    const row = D.latest[mid]?.tag_values || {}, l = D.devices[mid] || [];
+    if (OutCmd.waiting() || Date.now() - (D.wishAt || 0) < 3000 || !l.some((d) => Object.entries(d.node_out || {}).some(([k, v]) => k in row && (row[k] === true || row[k] === 1) !== !!v))) return;
+    D.wishAt = Date.now();
+    const { data } = await D.sb.from("gateways").select("gateway_id, node_out, last_seen_at").eq("machine_id", mid).eq("kind", "direct");
+    for (const d of data || []) Object.assign(l.find((x) => x.gateway_id === d.gateway_id) || {}, d);
+    updateSwitches();
+  }
+  const updateSwitches = () => pageWidgets().filter((w) => w.type === "switch" || w.cmd_kind === "node_out").forEach(redraw);
+  window.addEventListener("plc:out", () => { if (isVisible() && D.ready && !D.editing) updateSwitches(); });
 
   // ---------------- Add / Edit Widget panel ----------------
   const addForm = $("d-addform");
@@ -760,7 +789,7 @@
         if (D.latest[mid] && row.recorded_at < D.latest[mid].recorded_at) return;
         D.latest[mid] = row;
         if (D.history[mid]) { D.history[mid].push(row); if (D.history[mid].length > 24) D.history[mid].shift(); }
-        if (isVisible()) { updateGrid(mid); pushChartPoints(mid); }
+        if (isVisible()) { updateGrid(mid); pushChartPoints(mid); wishes(mid); }
       });
     });
     D.channel = ch.subscribe();
@@ -804,7 +833,17 @@
         if (t) W.updateChartHead(el, t, valueOf(w, t));
         return;
       }
-      el.innerHTML = inner(w);
+      redraw(w);
+    });
+  }
+  /** one widget; left alone when nothing changed or while one of its buttons is held down */
+  function redraw(w) {
+    const el = gridEl.querySelector(`.dw[data-id="${CSS.escape(w.id)}"] .dw-body`);
+    if (el) OutCmd.guard(el, () => {
+      const html = inner(w), f = el.contains(document.activeElement) ? [...el.querySelectorAll("button")].indexOf(document.activeElement) : -1;
+      if (el._html === html) return;
+      el.innerHTML = el._html = html;
+      if (f >= 0) el.querySelectorAll("button")[f]?.focus();
     });
   }
 
@@ -843,15 +882,17 @@
       const m = D.machines.find((x) => x.machine_id === w.machine), plc = !!m && m.protocol !== "direct", d = plc ? null : boardOf(w);
       const part = (d?.node_config?.parts || []).find((p) => (p.keys || []).includes(w.tag)), tag = plc ? (D.tags[w.machine] || []).find((t) => t.tag_key === w.tag) : null;
       const remote = plc ? !!tag?.writable : part?.mode === "remote" && OUT_TYPES.has(part.type);
-      const web = fromWeb(w), cur = rowOf(w.machine)?.tag_values?.[w.tag], on = cur === true || cur === 1, want = web || plc ? on : d?.node_out?.[w.tag] === true;
-      const seen = plc ? D.latest[w.machine]?.received_at || D.latest[w.machine]?.recorded_at : d?.last_seen_at, online = seen && Date.now() - Date.parse(seen) < ONLINE_MS;
+      const web = fromWeb(w), cur = rowOf(w.machine)?.tag_values?.[w.tag], on = cur === true || cur === 1;
+      const v = web || plc || !d ? { known: cur !== undefined, on, pressed: on, wait: false, late: false } : OutCmd.view(d.gateway_id, w.tag, cur, d.node_out?.[w.tag] === true);
+      // the list of boards is loaded every 30 s only: a record that came in since then says the board is online, too
+      const last = D.latest[w.machine], seen = Math.max(Date.parse(last?.received_at || last?.recorded_at) || 0, plc ? 0 : Date.parse(d?.last_seen_at) || 0), online = Date.now() - seen < ONLINE_MS;
       const locked = remote && !m?.cmd_enabled;
       const why = web ? "" : !plc && !d ? $t("ยังไม่ได้ติดตั้งบอร์ด") : !remote ? $t("ขานี้ไม่ได้ตั้งให้สั่งจากเว็บ") : D.kiosk ? $t("ปิดการสั่งงานในโหมดจอใหญ่") : !atLeast("operator") ? $t("เฉพาะ Operator ขึ้นไป") : locked ? $t("ยังไม่อนุญาตการควบคุม") : !online ? $t("บอร์ดออฟไลน์") : "";
       const to = (v) => (plc && !web ? `data-plc-out="${esc(w.tag)}" data-on="${v ? 1 : 0}"` : `data-node-dev="${esc(d?.gateway_id || "")}" data-node-key="${esc(w.tag)}" data-node-on="${v ? 1 : 0}"`);
-      const btn = (v, text) => `<button class="ds-btn sm" type="button" data-mid="${esc(w.machine)}" ${to(v)} aria-pressed="${cur !== undefined && on === v}"${why ? ` disabled title="${esc(why)}"` : ""}>${text}</button>`;
+      const btn = (to_, text) => `<button class="ds-btn sm" type="button" data-mid="${esc(w.machine)}" ${to(to_)} aria-pressed="${(v.known || v.wait) && v.pressed === to_}"${why ? ` disabled title="${esc(why)}"` : ""}>${text}</button>`;
       const allow = why && locked && !D.kiosk && atLeast("engineer") ? $t`<button class="ds-btn sm primary" type="button" data-allow="${esc(w.machine)}">อนุญาตการควบคุม</button>` : "";
       return `<div class="w-head"><span>${esc(w.title || w.tag)}</span></div>
-        <div class="dw-switch"><span class="lamp ${on ? "on" : "off"}" aria-hidden="true"></span><strong>${cur === undefined ? "-" : on ? "ON" : "OFF"}</strong>${cur !== undefined && !why && on !== want ? $t`<em>รอบอร์ดยืนยัน</em>` : ""}<span class="bd-zoom" role="group" aria-label="${esc(w.title || w.tag)}">${btn(true, $t("เปิด"))}${btn(false, $t("ปิด"))}</span></div>
+        <div class="dw-switch"><span class="lamp ${v.on ? "on" : "off"} ${v.wait && !why ? "wait" : ""}" aria-hidden="true"></span><strong>${!v.known && !v.wait ? "-" : (v.wait && !why ? v.pressed : v.on) ? "ON" : "OFF"}</strong>${why || !v.wait ? "" : `<em>${v.late ? $t("บอร์ดยังไม่ตอบ") : $t("กำลังสั่ง…")}</em>`}<span class="bd-zoom" role="group" aria-label="${esc(w.title || w.tag)}">${btn(true, $t("เปิด"))}${btn(false, $t("ปิด"))}</span></div>
         ${allow || (why ? `<span class="ds-hint">${esc(why)}</span>` : "")}${sub}`;
     }
     if (w.type === "kpi") {
@@ -889,7 +930,7 @@
         const devs = D.devices[w.machine] || [];
         const outs = devs.flatMap((d) => (d.node_config?.parts || [])
           .filter((p) => p.mode === "remote" && OUT_TYPES.has(p.type))
-          .map((p) => ({ dev: d.gateway_id, key: (p.keys || [])[0], want: !!d.node_out?.[(p.keys || [])[0]] })).filter((x) => x.key));
+          .map((p) => ({ dev: d.gateway_id, key: (p.keys || [])[0], want: OutCmd.view(d.gateway_id, (p.keys || [])[0], D.latest[w.machine]?.tag_values?.[(p.keys || [])[0]], !!d.node_out?.[(p.keys || [])[0]]).pressed })).filter((x) => x.key));
         return `<div class="w-head"><span>${esc(w.title || $t("สั่งงาน ESP32"))}</span></div>
           ${outs.length ? `<div class="dw-ctl">${outs.map((o) =>
             `<button class="ds-btn sm" type="button" data-node-dev="${esc(o.dev)}" data-node-key="${esc(o.key)}" data-node-on="${o.want ? "0" : "1"}" ${allowed ? "" : `disabled title="${esc(why)}"`}>${esc(o.key)}: ${o.want ? $t("ปิด") : $t("เปิด")}</button>`

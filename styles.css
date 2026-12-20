@@ -160,6 +160,11 @@ main { padding-bottom: 24px; }
 
 .lamp { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--border); background: var(--lamp-off); flex: none; }
 .lamp.on { background: var(--warning); box-shadow: 0 0 18px var(--warning); border-color: var(--warning); }
+/* pressed, the board has not reported it yet */
+.lamp.wait, .ds-bit.wait i { outline: 2px dashed var(--ds-text); outline-offset: -5px; animation: out-wait 1s steps(2, jump-none) infinite; }
+.ds-bit.wait i { outline-width: 1px; outline-offset: 1px; }
+@keyframes out-wait { to { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .lamp.wait, .ds-bit.wait i { animation: none; } }
 
 /* KPI */
 .kpi-val { font-size: 1.6rem; font-family: var(--ds-num); font-weight: 500; }

@@ -2,8 +2,8 @@
  * Once control is allowed for the board a button works at once, nothing is asked again (user decision 20 Dec).
  * Safety (AGENTS.md rule 1b): only parts set to "สั่งจากเว็บ" in the saved design, machine control enabled, operators,
  * every command audited (RPC set_node_output). The board turns a remote output off after 30 s without the cloud.
- * While this page is open it calls node_live every minute: the boards send every 3 s instead of 10 s, so a command
- * shows within ~3 s and the free Supabase quota is spent only while someone is watching.
+ * While this page is open it calls node_live every minute: the boards talk to the cloud every 1.5 s (firmware before 0.5.0:
+ * 3 s) instead of 10 s; the free Supabase quota is spent only while someone is watching. A press shows at once (outcmd.js).
  */
 (() => {
   "use strict";
@@ -16,7 +16,7 @@
   const atLeast = (r) => (RANK[role()] ?? 0) >= RANK[r];
   const PART_TH = { led_builtin: $t("LED บนบอร์ด"), led: "LED", relay: $t("รีเลย์"), buzzer: $t("บัซเซอร์") };
   const OUT_TYPES = Object.keys(PART_TH);
-  const POLL_MS = 3000, LIVE_MS = 60000, ONLINE_S = 30;
+  const POLL_MS = 3000, FAST_MS = 800, LIVE_MS = 60000, ONLINE_S = 30;
 
   const S = { devices: [], machines: new Map(), latest: new Map(), releases: [], chips: true, timer: 0, liveAt: 0, busy: false, missingCols: false };
   const isOpen = () => window.__plcPage === "overview" && window.Board?.kind === "direct" && !document.hidden;
@@ -69,23 +69,23 @@
 
   function card(d) {
     const m = S.machines.get(d.machine_id);
-    const online = d.last_seen_at && (Date.now() - Date.parse(d.last_seen_at)) / 1000 < ONLINE_S;
-    const vals = S.latest.get(d.machine_id)?.tag_values || {};
+    const row = S.latest.get(d.machine_id);
+    const seen = Math.max(Date.parse(d.last_seen_at) || 0, Date.parse(row?.received_at) || 0);
+    const online = Date.now() - seen < ONLINE_S * 1000;
+    const vals = row?.tag_values || {};
     const outs = remoteParts(d);
     const want = d.node_out || {};
     const canCmd = atLeast("operator") && m?.cmd_enabled && online;
     const why = !atLeast("operator") ? $t("ต้องเป็น operator ขึ้นไป") : !m?.cmd_enabled ? $t("บอร์ดนี้ยังไม่เปิดการควบคุมจากเว็บ") : !online ? $t("บอร์ดออฟไลน์") : "";
     const rows = outs.map((p) => {
-      const w = want[p.key] === true;
-      const cur = vals[p.key];
-      const curOn = cur === true || cur === 1;
-      const pending = cur === undefined ? $t("ยังไม่มีค่าจากบอร์ด") : curOn !== w ? $t("รอบอร์ดยืนยัน…") : "";
+      const v = OutCmd.view(d.gateway_id, p.key, vals[p.key], want[p.key] === true);
+      const pending = v.late ? $t("บอร์ดยังไม่ตอบ") : v.wait ? $t("กำลังสั่ง…") : !v.known ? $t("ยังไม่มีค่าจากบอร์ด") : "";
       return $t`<div class="ds-fp-out nc-out" data-dev="${esc(d.gateway_id)}" data-key="${esc(p.key)}">
-        <span class="ds-bit ${curOn ? "on" : ""}"><i aria-hidden="true"></i><b>${esc(p.key)}</b> ${esc(p.name || PART_TH[p.type])}
-          <em>${cur === undefined ? "-" : curOn ? $t("เปิด (ON)") : $t("ปิด (OFF)")}${pending ? ` · ${pending}` : ""}</em></span>
+        <span class="ds-bit ${v.on ? "on" : ""} ${v.wait ? "wait" : ""}"><i aria-hidden="true"></i><b>${esc(p.key)}</b> ${esc(p.name || PART_TH[p.type])}
+          <em>${!v.known && !v.wait ? "-" : (v.wait ? v.pressed : v.on) ? $t("เปิด (ON)") : $t("ปิด (OFF)")}${pending ? ` · ${pending}` : ""}</em></span>
         <span class="ds-btn-row">
-          <button class="ds-btn sm" type="button" data-on="1" ${canCmd ? "" : `disabled title="${esc(why)}"`} aria-pressed="${w}">เปิด</button>
-          <button class="ds-btn sm" type="button" data-on="0" ${canCmd ? "" : `disabled title="${esc(why)}"`} aria-pressed="${!w}">ปิด</button>
+          <button class="ds-btn sm" type="button" data-on="1" ${canCmd ? "" : `disabled title="${esc(why)}"`} aria-pressed="${v.pressed}">เปิด</button>
+          <button class="ds-btn sm" type="button" data-on="0" ${canCmd ? "" : `disabled title="${esc(why)}"`} aria-pressed="${!v.pressed}">ปิด</button>
         </span></div>`;
     }).join("");
     const fwNow = d.fw_version || null;
@@ -107,7 +107,7 @@
         <span class="ds-mode ${m?.cmd_enabled ? "remote" : "local"}">${m?.cmd_enabled ? $t("สั่งจากเว็บได้") : $t("ดูอย่างเดียว")}</span>
       </div>
       <div class="ds-faceplate-sec">
-        <div class="ds-hint">ส่งค่าล่าสุด ${esc(ago(d.last_seen_at) || $t("ยังไม่เคย"))} ${ctl}</div>
+        <div class="ds-hint">ส่งค่าล่าสุด ${esc(ago(seen ? new Date(seen).toISOString() : null) || $t("ยังไม่เคย"))} ${ctl}</div>
       </div>
       <div class="ds-faceplate-sec">
         <h4 class="nc-h">เอาต์พุต</h4>
@@ -124,7 +124,22 @@
     if (S.missingCols) { host.innerHTML = $t`<div class="ds-empty">ฐานข้อมูลยังไม่มีส่วนควบคุม ESP32 (migration 20261218120000_node_control)</div>`; return; }
     if (!S.devices.length) { host.innerHTML = $t`<div class="ds-empty">ยังไม่ได้ติดตั้งบอร์ด · <a href="#setup">ตั้งค่าบอร์ด</a></div>`; return; }
     if (document.activeElement?.closest?.("#nc-list") && document.querySelector("dialog[open]")) return;
-    host.innerHTML = S.devices.map(card).join("");
+    OutCmd.guard(host, () => {
+      const html = S.devices.map(card).join(""), f = document.activeElement?.closest?.("#nc-list .nc-out [data-on]"), at = f && [f.closest(".nc-out").dataset.key, f.dataset.on];
+      if (html === S.html && host.childElementCount) return;
+      host.innerHTML = S.html = html;
+      if (at) host.querySelector(`[data-key="${CSS.escape(at[0])}"] [data-on="${at[1]}"]`)?.focus();   // the keyboard stays on the button
+    });
+  }
+
+  /** only the last record: while a press waits for the board */
+  async function confirm() {
+    const c = sb();
+    await Promise.all(S.devices.filter((d) => d.machine_id && OutCmd.waiting(d.gateway_id)).map(async (d) => {
+      const { data } = await c.from("telemetry").select("tag_values, received_at").eq("machine_id", d.machine_id).order("received_at", { ascending: false }).limit(1).maybeSingle();
+      if (data) S.latest.set(d.machine_id, data);
+    }));
+    render();
   }
 
   async function tick() {
@@ -132,16 +147,18 @@
     if (!isOpen()) return;
     if (!S.busy) {
       S.busy = true;
-      try { await keepLive(false); await load(); } catch (e) { console.error("[nodectl]", e); } finally { S.busy = false; }
+      try { if (OutCmd.waiting() && S.devices.length) await confirm(); else { await keepLive(false); await load(); } } catch (e) { console.error("[nodectl]", e); } finally { S.busy = false; }
     }
-    S.timer = setTimeout(tick, POLL_MS);
+    S.timer = setTimeout(tick, OutCmd.waiting() ? FAST_MS : POLL_MS);
   }
 
   async function command(dev, key, on) {
-    const { error } = await sb().rpc("set_node_output", { p_device_id: dev, p_key: key, p_on: on });
+    const error = await OutCmd.press(sb(), dev, key, on);
     if (error) { toast($t("สั่งไม่สำเร็จ: ") + error.message, "error", 7000); return; }
     S.liveAt = Date.now();   // set_node_output also keeps the device fast for 2 minutes
-    load();
+    const d = S.devices.find((x) => x.gateway_id === dev);
+    if (d) d.node_out = { ...d.node_out, [key]: on };
+    tick();
   }
 
   async function firmware(dev, version) {
@@ -188,6 +205,13 @@
   window.addEventListener("plc:tab", (e) => { if (e.detail === "overview") start(); });
   window.addEventListener("plc:context", start);
   window.addEventListener("plc:empty", start);
+  window.addEventListener("plc:out", () => { if (isOpen()) render(); });
+  window.addEventListener("plc:row", (e) => {   // the record as it arrives (app.js, realtime), not at the next poll
+    const r = e.detail, old = r && S.latest.get(r.machine_id);
+    if (!r || !S.latest.has(r.machine_id) || (old && r.received_at < old.received_at)) return;
+    S.latest.set(r.machine_id, r);
+    if (isOpen()) render();
+  });
   document.addEventListener("visibilitychange", start);
   start();
 

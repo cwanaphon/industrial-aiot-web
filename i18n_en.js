@@ -534,6 +534,8 @@ I18n.add({
 "ตลับลูกปืนร้อนเกิน": "Bearing too hot",
 "ตลับลูกปืนร้อนเกินเกณฑ์": "Bearing hotter than the limit",
 "ช่วงค่า": "Range",
+"บอร์ดยังไม่ตอบ": "No answer from the board",
+"กำลังสั่ง…": "Sending…",
 // bots.js
 "ยังไม่เคย": "Never",
 "อ่าน + ขอสั่งงาน": "Read + request commands",

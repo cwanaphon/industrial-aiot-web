@@ -39,7 +39,7 @@
   if (!B) { window.Sim = { compute }; return; }
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const { st } = B, STORE = window.Project?.key?.("plc.sim") || "plc.sim", TICK = 100, BLINK_MS = 1000, POLL_MS = 3000, LIVE_MS = 60000, ONLINE_S = 30, STALE_S = 60;
+  const { st } = B, STORE = window.Project?.key?.("plc.sim") || "plc.sim", TICK = 100, BLINK_MS = 1000, POLL_MS = 3000, FAST_MS = 800, LIVE_MS = 60000, ONLINE_S = 30, STALE_S = 60;
   const S = { on: false, mode: "sim", unit: "", map: new Map(), tagsOf: null, rows: [], src: {}, web: {}, real: {}, at: 0, dev: null, seen: 0, want: {}, live: {}, values: {}, parts: [], tags: new Map(), dead: new Set(), blink: false, count: 0, timer: 0, poll: 0, kept: 0, held: null, key: "", machine: null };
   try { const x = JSON.parse(localStorage.getItem(STORE) || "{}"); Object.assign(S, { src: x.src || {}, web: x.web || {} }); } catch { /* first use */ }
   const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ src: S.src, web: S.web })); } catch { /* not kept */ } };
@@ -115,12 +115,12 @@
         c.from("telemetry").select("tag_values, received_at").eq("machine_id", mid).eq("source", "real").order("received_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (S.dev === dev && S.machine === mid && S.on) Object.assign(S, { seen: g.data?.last_seen_at ? Date.parse(g.data.last_seen_at) : 0, want: g.data?.node_out || {}, live: plc() ? plcValues(r.data?.tag_values || {}) : r.data?.tag_values || {}, at: r.data?.received_at ? Date.parse(r.data.received_at) : 0 });
-      // while the test run is open the board sends every 3 s instead of 10 s
+      // while the test run is open the board talks to the cloud more often
       if (dev && online() && Date.now() - S.kept > LIVE_MS) { S.kept = Date.now(); c.rpc("node_live", { p_device_id: dev }).then(() => {}, () => {}); }
     }
     step();
     clearTimeout(S.poll);
-    if (S.on) S.poll = setTimeout(poll, POLL_MS);
+    if (S.on) S.poll = setTimeout(poll, dev && OutCmd.waiting(dev) ? FAST_MS : POLL_MS);
   }
 
   // ---------------- one pass ----------------
@@ -202,7 +202,9 @@
       b.className = "sim-now" + (deadOf(k) ? " dead" : bit(S.values[k]) && S.tags.get(k)?.t.type === "bool" ? " on" : "");
       s.textContent = src === "none" ? $t("ไม่มีค่า") : srcText(src);
       s.className = "sim-src " + src;
-      for (const o of tr.querySelectorAll("[data-sim-out]")) o.setAttribute("aria-pressed", String(bit(S.values[k]) === (o.dataset.v === "1")));
+      const outs = tr.querySelectorAll("[data-sim-out]"), v = outs.length && src === "board" && S.dev && !plc() ? OutCmd.view(S.dev, k, S.live[k]) : null;
+      for (const o of outs) o.setAttribute("aria-pressed", String((v ? v.pressed : bit(S.values[k])) === (o.dataset.v === "1")));
+      if (v?.wait) b.textContent = v.late ? $t("บอร์ดยังไม่ตอบ") : $t("กำลังสั่ง…");
     }
     const dev = plc() ? S.machine : device(), state = $("sim-state");
     state.textContent = !dev ? (plc() ? $t("ไม่มีบอร์ด") : $t("ไม่มีบอร์ด")) : `${dev} · ${online() ? $t("ออนไลน์") : $t("ออฟไลน์")}`;
@@ -223,8 +225,8 @@
     if (plc()) { DS.toast($t("สั่ง PLC ได้ที่แผงควบคุมของหน้าบอร์ด"), "info"); return; }
     const no = why(), dev = S.dev;
     if (no) { DS.toast(no, "info"); return; }
-    const { error } = await window.Project.sb.rpc("set_node_output", { p_device_id: dev, p_key: key, p_on: on });
-    if (error) DS.toast($t("สั่งงานไม่สำเร็จ: ") + error.message, "error", 7000); else { DS.toast($t("ส่งคำสั่งแล้ว รอบอร์ดยืนยัน"), "ok"); poll(); }
+    const error = await OutCmd.press(window.Project.sb, dev, key, on);
+    if (error) DS.toast($t("สั่งงานไม่สำเร็จ: ") + error.message, "error", 7000); else { S.want = { ...S.want, [key]: on }; poll(); }
   }
   const firstOf = (p) => (p.tags || []).map((t) => t.key).find((k) => S.tags.get(k)?.t.type === "bool");
   /** a number, or several values: its row under the diagram comes into view, ready to be changed */
@@ -235,6 +237,7 @@
     box.querySelectorAll("tr.at").forEach((x) => x.classList.remove("at"));
     tr.classList.add("at");
   }
+  window.addEventListener("plc:out", () => { if (S.on) paint(); });
   Object.assign(B.hooks, {
     /** a part on the diagram is pressed: a push button is on while it is held */
     press(p) {
