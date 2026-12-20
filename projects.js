@@ -45,6 +45,8 @@
   // and what the browser keeps for a project (drawing, written code, simulated values) has the project in its key.
   const OWN = ["plc.builder.v3", "plc.builder.v2", "plc.code", "plc.sim"];
   const again = () => location.reload();
+  /** a drawing without any part (the designer saves one as soon as it starts) or nothing at all: may be replaced */
+  const empty = (text) => { if (text === null) return true; try { const d = JSON.parse(text); return "boardId" in d && !d.parts?.length && !d.plcDesign?.devices?.length; } catch { return false; } };
   /** Opens another project. false = the user stays because of unsaved changes */
   async function reopen(id) {
     if (window.DashEdit?.editing && !(await DS.confirm({ title: $t("ทิ้งการแก้ไข?"), body: $t("ยังไม่ได้บันทึกการแก้ไขบนหน้านี้"), okText: $t("เปลี่ยนโปรเจกต์"), danger: true }))) return false;
@@ -65,7 +67,7 @@
       const { data, error } = P.list.length > 1 ? await P.sb.from("projects").select("id").order("created_at").limit(1) : { data: [{ id }] };
       const owner = data?.[0]?.id;
       if (!error && owner) for (const k of old) {
-        if (read(`${k}:${owner}`) !== null) continue;
+        if (!empty(read(`${k}:${owner}`))) continue;
         try { localStorage.setItem(`${k}:${owner}`, read(k)); localStorage.removeItem(k); moved ||= owner === id; } catch { /* storage full: stays where it is */ }
       }
     }
