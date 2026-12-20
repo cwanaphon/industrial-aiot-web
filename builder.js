@@ -361,13 +361,26 @@
     }
     return $("bd-svg");
   }
+  // a wire moved by hand keeps its corners with its item ({ to, pts } per pin) or, for a jumper, with the design
+  const bendBox = (w, make) => { const o = w.kind === "jumper" ? ensurePlcDesign() : itemOf(w.uid); return o && (o.bends || (make ? (o.bends = {}) : null)); };
+  const bendOf = (w) => bendBox(w)?.[w.kind === "jumper" ? w.key : w.pin];
+  const sameWire = (a, b) => !!a && !!b && (a.kind === "jumper" || b.kind === "jumper" ? a.kind === b.kind && a.key === b.key : a.uid === b.uid && a.pin === b.pin);
+  const sceneWire = (w) => scene?.wires.find((x) => x.kind !== "feed" && sameWire(x, w));
+  const keepBend = (w) => { bendBox(w, true)[w.kind === "jumper" ? w.key : w.pin] = HS.bendOf(w); };
+  function straighten(w) {
+    if (!sceneWire(w)?.own) return false;
+    snapshot();
+    delete bendBox(w)[w.kind === "jumper" ? w.key : w.pin];
+    refresh();
+    return true;
+  }
   /** places and wire paths; the last ones again when only the selection or a name changed (routing takes up to a second on a full drawing) */
   let sceneKey = "";
   function sceneOf(L) {
     const design = L && ensurePlcDesign(), place = (x) => [x.uid, x.type || x.key, x.variant, x.x, x.y, x.wires];
     const key = HA.style + JSON.stringify(L ? [L.id, design.ext24, design.addons, design.jumpers, design.devices.map(place)] : [st.boardId, st.parts.map(place)]);
     if (key !== sceneKey) { scene = L ? HS.plc(L, design) : HS.board(curBoard(), st.parts); sceneKey = key; }
-    return scene;
+    return HS.applyBends(scene, bendOf);
   }
   const put = (k, html) => { if (drawn[k] !== html) { layer[k].innerHTML = html; drawn[k] = html; } };
   const levels = (problems) => ({ bad: new Set(problems.filter((x) => x.level === "error" && x.uid).map((x) => x.uid)), warn: new Set(problems.filter((x) => x.level === "warn" && x.uid).map((x) => x.uid)) });
@@ -429,9 +442,16 @@
     const ui = { ...lastUi, wiresOnly: true }, L = st.mode === "plc" ? curPlc() : null;
     sceneKey = "";
     scene = L ? HS.plc(L, ensurePlcDesign(), { quick: true }) : HS.board(curBoard(), st.parts, { quick: true });
+    HS.applyBends(scene, bendOf);
     const out = L ? HS.drawPlc(L, ensurePlcDesign(), scene, ui) : HS.drawBoard(curBoard(), st.parts, scene, ui);
     put("rails", out.rails);
     put("wires", out.wires);
+  }
+
+  /** while a wire is dragged: the same places, only the wires again */
+  function renderWires() {
+    const ui = { ...lastUi, wireSel: st.wireSel, wiresOnly: true }, L = st.mode === "plc" ? curPlc() : null;
+    put("wires", (L ? HS.drawPlc(L, ensurePlcDesign(), scene, ui) : HS.drawBoard(curBoard(), st.parts, scene, ui)).wires);
   }
 
   // ---------------- problems & firmware gate ----------------
@@ -565,7 +585,7 @@
       if (to) title = d ? `${PLC.devices[d.key].short || PLC.devices[d.key].name} ${w.pin} → ${name}` : $t`ขั้ว ${termName(T, w.key)} → ${name}`;
     }
     if (!title) return false;
-    box.innerHTML = $t`<h3>สาย ${esc(title)}</h3><button class="ds-btn sm danger" type="button" data-unwire-one>ถอดสายเส้นนี้</button>`;
+    box.innerHTML = $t`<h3>สาย ${esc(title)}</h3><button class="ds-btn sm danger" type="button" data-unwire-one>ถอดสายเส้นนี้</button>${sceneWire(w)?.own ? $t` <button class="ds-btn sm" type="button" data-straighten>จัดเส้นอัตโนมัติ</button>` : ""}`;
     return true;
   }
   function inspectBoard(box, B) {
@@ -776,6 +796,7 @@
     refresh();
     announce($t("ถอดสายแล้ว"));
   }
+  const removeSelected = () => (st.wireSel ? removeSelectedWire() : removeSelectedItem());
   function removeSelectedItem() {
     if (!st.selected) return;
     snapshot();
@@ -916,7 +937,8 @@
     refresh();
     fitView();
   });
-  $("bd-palette").addEventListener("click", (e) => { const b = e.target.closest("[data-add]"); if (b) place(b.dataset.add); });
+  // drag a part into the drawing; a tap (touch screens cannot drag it), a double click or Enter puts it on a free place
+  for (const ev of ["click", "dblclick"]) $("bd-palette").addEventListener(ev, (e) => { const b = e.target.closest("[data-add]"); if (b && (ev === "dblclick" || e.pointerType === "touch")) place(b.dataset.add); });
   $("bd-palette").addEventListener("keydown", (e) => {
     const it = e.target.closest("[data-add]"), all = [...$("bd-palette").querySelectorAll("details[open] [data-add]")], d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (it && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); place(it.dataset.add); } else if (it && d) { e.preventDefault(); all[all.indexOf(it) + d]?.focus(); }
@@ -989,7 +1011,7 @@
     }
     return best;
   }
-  /** the wire nearest to the pointer, as its data-wire text (the areas that can be clicked overlap where wires run side by side) */
+  /** the wire nearest to the pointer and its straight run there (the areas that can be clicked overlap where wires run side by side) */
   function wireAt(clientX, clientY) {
     const { x, y } = toSvg(clientX, clientY);
     let best = null;
@@ -997,10 +1019,21 @@
       if (w.kind === "feed") continue;
       for (let i = 1; i < w.pts.length; i++) {
         const [[x1, y1], [x2, y2]] = [w.pts[i - 1], w.pts[i]], d = Math.hypot(Math.max(Math.min(x1, x2) - x, 0, x - Math.max(x1, x2)), Math.max(Math.min(y1, y2) - y, 0, y - Math.max(y1, y2)));
-        if (!best || d < best.d) best = { d, id: st.mode === "board" ? `part|${w.uid}|${w.pin}` : w.kind === "jumper" ? `jumper|${w.key}` : `dev|${w.uid}|${w.pin}` };
+        if (!best || d < best.d) best = { d, wire: w, run: Math.min(i - 1, w.way.length - 2) };
       }
     }
-    return best?.id;
+    return best;
+  }
+  const wireRef = (w) => (w.kind === "jumper" ? { kind: "jumper", key: w.key } : { kind: w.kind || "part", uid: w.uid, pin: w.pin });
+  const refOf = (text) => { const [kind, x, ...rest] = text.split("|"); return kind === "jumper" ? { kind, key: [x, ...rest].join("|") } : { kind, uid: x, pin: rest.join("|") }; };
+  /** a wire is taken where the pointer is: close to one of its ends that end comes along, else the straight run under the pointer */
+  function grabWire(clientX, clientY, text) {
+    const hit = wireAt(clientX, clientY), w = hit?.wire || sceneWire(refOf(text));
+    if (!w) return null;
+    const pt = toSvg(clientX, clientY), ends = [w.pts[0], w.pts[w.pts.length - 1]].map((p) => Math.hypot(p[0] - pt.x, p[1] - pt.y) / st.view.u), end = ends[0] <= ends[1] ? 0 : 1;
+    if (ends[end] < 26 && ends[1 - end] > 40) return { kind: "grip", end, ref: wireRef(w) };
+    const run = hit?.run ?? 0, up = w.way[run][0] === w.way[run + 1][0];
+    return { kind: "wire", wire: w, ref: wireRef(w), run, up, way: w.way, off: (up ? pt.x : pt.y) - w.way[run][up ? 0 : 1], snap: stateSnap() };
   }
   const samePin = (a, b) => !!a && !!b && a.from === b.from && a.uid === b.uid && a.pin === b.pin && a.key === b.key;
   const isNc = (p) => p.from === "part" && !!itemOf(p.uid) && pinsOf(itemOf(p.uid)).find((x) => x.name === p.pin)?.type === "nc";
@@ -1022,7 +1055,7 @@
     announce($t`เลือก ${p.pin || (st.mode === "board" ? curBoard().HEADER.get(p.key)?.label : p.key)} แล้ว`);
   }
 
-  let act = null, rafId = 0;                // the gesture under way: { kind: "pin" | "item" | "pan" | "pinch", ... }
+  let act = null, rafId = 0;                // the gesture under way: { kind: "pin" | "item" | "wire" | "grip" | "pan" | "pinch", ... }
   const fingers = new Map();
   cv.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 && e.button !== 1) return;
@@ -1045,7 +1078,10 @@
       const item = itemOf(body.dataset.drag), pt = toSvg(e.clientX, e.clientY);
       Object.assign(act, { kind: "item", item, dx: pt.x - item.x, dy: pt.y - item.y, x0: item.x, y0: item.y, snap: stateSnap() });
       hooks.press?.(item);
-    } else Object.assign(act, { kind: "pan", vx: st.view.x, vy: st.view.y, wire: e.button === 0 && e.target.closest?.("[data-wire]") ? wireAt(e.clientX, e.clientY) || e.target.closest("[data-wire]").dataset.wire : null });
+    } else {
+      const line = e.button === 0 && e.target.closest?.("[data-wire]");
+      Object.assign(act, (line && grabWire(e.clientX, e.clientY, line.dataset.wire)) || { kind: "pan", vx: st.view.x, vy: st.view.y });
+    }
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* synthetic event */ }
   });
   cv.addEventListener("pointermove", (e) => {
@@ -1065,9 +1101,15 @@
       if (first && !isNc(act.pin)) { pick(act.pin); renderCanvas(); }
       rubber(e.clientX, e.clientY);
     } else if (act.kind === "grip") {
+      if (first && act.ref) st.wireSel = act.ref;
       const keep = wireEnds()[1 - act.end];
       if (first) { const sel = st.wireSel; st.pending = { ...keep }; renderCanvas(); st.pending = null; st.wireSel = sel; cv.classList.add("gripping"); }
       rubber(e.clientX, e.clientY, keep);
+    } else if (act.kind === "wire") {
+      const pt = toSvg(e.clientX, e.clientY), way = HS.shift(act.wire, act.way, act.run, (act.up ? pt.x : pt.y) - act.off);
+      if (first) { st.pending = null; st.selected = null; st.wireSel = act.ref; layer.over.innerHTML = ""; cv.classList.add(act.up ? "shift-x" : "shift-y"); }
+      if (way) { HS.lay(act.wire, way); act.done = true; }
+      renderWires();
     } else if (act.kind === "item") {
       const pt = toSvg(e.clientX, e.clientY), it = act.item;
       it.x = Math.round((pt.x - act.dx) / 10) * 10;
@@ -1087,9 +1129,15 @@
     const a = act;
     if (!a || (a.kind === "pinch" && fingers.size)) return;
     act = null;
-    cv.classList.remove("panning", "gripping");
+    cv.classList.remove("panning", "gripping", "shift-x", "shift-y");
     hooks.release?.();
-    if (a.kind === "grip") {
+    if ((a.kind === "wire" || a.ref) && !a.moved) {           // a click selects the wire
+      if (cancel) return;
+      dropSelection(); st.wireSel = a.ref; refresh();
+    } else if (a.kind === "wire") {
+      if (a.done && !cancel) { keepBend(a.wire); pushUndo(a.snap); }
+      refresh();
+    } else if (a.kind === "grip") {
       if (!cancel && !a.moved) { clickPin(a.pin); return; }
       const to = cancel ? null : pinAt(e.clientX, e.clientY, 16, (p) => !isNc(p) && !samePin(p, wireEnds()[1 - a.end]));
       if (to) moveWire(a.end, to); else refresh();
@@ -1107,34 +1155,57 @@
       refresh();
       if (!a.moved && !cancel) hooks.tap?.(a.item);
     } else if (a.kind === "pan" && !a.moved && !cancel) {
-      if (!a.wire && !st.pending && !st.selected && !st.wireSel) return;
+      if (!st.pending && !st.selected && !st.wireSel) return;
       dropSelection();
-      if (a.wire) {
-        const [kind, x, ...rest] = a.wire.split("|");
-        st.wireSel = kind === "jumper" ? { kind, key: [x, ...rest].join("|") } : { kind, uid: x, pin: rest.join("|") };
-      }
       refresh();
     }
   }
   cv.addEventListener("pointerup", (e) => endGesture(e, false));
   cv.addEventListener("pointercancel", (e) => endGesture(e, true));
-  cv.addEventListener("dblclick", (e) => { if (!pinEl(e.target)) zoomBy(1 / 1.8, e.clientX, e.clientY); });
+  cv.addEventListener("dblclick", (e) => {
+    const line = e.target.closest?.("[data-wire]");
+    if (line) straighten(refOf(line.dataset.wire)); else if (!pinEl(e.target)) zoomBy(1 / 1.8, e.clientX, e.clientY);
+  });
 
+  let clip = null;                          // Ctrl+C, Ctrl+V, Ctrl+D: the same part again, without wires
+  function paste() {
+    if (clip.page !== st.mode) return;
+    const p = place(clip.type || clip.key);
+    if (!p) return;
+    for (const k of ["mode", "lin", "k"]) if (clip[k] != null) p[k] = clip[k];
+    if (p.variant !== clip.variant) { if (st.mode === "board") p.variant = clip.variant; else curPlc().setVariant(ensurePlcDesign(), p, clip.variant); settle(p); }
+    refresh();
+  }
+  /** arrow keys move the longest straight run of the selected wire that can go that way */
+  function nudgeWire(dx, dy, step) {
+    const w = sceneWire(st.wireSel);
+    if (!w) return;
+    const runs = w.way.slice(1).map((b, i) => ({ i, up: w.way[i][0] === b[0], len: Math.abs(w.way[i][0] - b[0]) + Math.abs(w.way[i][1] - b[1]) })).filter((r) => r.up === !!dx).sort((a, b) => b.len - a.len);
+    for (const r of runs) {
+      const way = HS.shift(w, w.way, r.i, w.way[r.i][r.up ? 0 : 1] + (dx + dy) * step);
+      if (way && JSON.stringify(way) !== JSON.stringify(w.way)) { snapshot(); HS.lay(w, way); keepBend(w); refresh(); return; }
+    }
+  }
   cv.addEventListener("keydown", (e) => {
     cv.classList.remove("mouse");
     const key = e.key.toLowerCase(), cmd = e.ctrlKey || e.metaKey;
     if (e.key === "Escape") { if (!st.pending && !st.wireSel) return; e.stopPropagation(); st.pending = null; st.wireSel = null; refresh(); }
-    else if (e.key === "Delete" || e.key === "Backspace") {
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeSelected(); }
+    else if (cmd && !e.shiftKey && !e.altKey && "cvd".includes(key)) {
+      if (key === "v" ? !clip : !st.selected) return;
       e.preventDefault();
-      if (st.wireSel) removeSelectedWire();
-      else if (st.selected) removeSelectedItem();
+      if (key !== "v") clip = { ...JSON.parse(JSON.stringify(itemOf(st.selected))), page: st.mode };
+      if (key !== "c") paste();
     } else if (cmd && (key === "y" || (key === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
     else if (cmd && key === "z") { e.preventDefault(); undo(); }
     else if (cmd) return;
     else if (e.key === "0") { e.preventDefault(); fitView(); }
     else if (e.key === "+" || e.key === "=") { e.preventDefault(); zoomBy(1 / 1.2); }
     else if (e.key === "-") { e.preventDefault(); zoomBy(1.2); }
-    else if (e.key.startsWith("Arrow") && st.selected && itemOf(st.selected)) {
+    else if (e.key.startsWith("Arrow") && st.wireSel) {
+      e.preventDefault();
+      nudgeWire({ ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, { ArrowUp: -1, ArrowDown: 1 }[e.key] || 0, e.shiftKey ? 100 : 20);
+    } else if (e.key.startsWith("Arrow") && st.selected && itemOf(st.selected)) {
       e.preventDefault();
       const it = itemOf(st.selected), step = e.shiftKey ? 100 : 20, [dx, dy, th] = { ArrowLeft: [-1, 0, $t("ซ้าย")], ArrowRight: [1, 0, $t("ขวา")], ArrowUp: [0, -1, $t("ขึ้น")], ArrowDown: [0, 1, $t("ลง")] }[e.key];
       snapshot();
@@ -1207,6 +1278,7 @@
     if (e.target.closest("[data-remove]") && st.selected) removeSelectedItem();
     else if (e.target.closest("[data-auto-one]") && st.selected) autoAll(st.selected);
     else if (e.target.closest("[data-unwire-one]") && st.wireSel) removeSelectedWire();
+    else if (e.target.closest("[data-straighten]") && st.wireSel) straighten(st.wireSel);
     else if (e.target.closest("[data-cal-do]") && st.selected) {
       const p = itemOf(st.selected), v = [0, 1, 2, 3].map((i) => { const x = st.cal?.uid === p.uid ? st.cal.pts[i] : ""; return x == null || x === "" ? NaN : Number(x); });
       const r = HR.calibrate(p, [[v[0], v[1]], [v[2], v[3]]]);
@@ -1223,6 +1295,7 @@
   $("bd-arrange").addEventListener("click", () => {
     if (!items().length) return;
     snapshot();
+    for (const x of [...items(), ...(st.mode === "plc" ? [ensurePlcDesign()] : [])]) delete x.bends;
     if (st.mode === "board") HS.arrangeBoard(curBoard(), st.parts); else HS.arrangePlc(curPlc(), ensurePlcDesign());
     st.pending = null;
     refresh();
@@ -1340,7 +1413,7 @@
     const sel = $("bd-design-sel");
     if (error) {
       sel.innerHTML = $t`<option value="">(รอขึ้น migration device_designs)</option>`;
-      $("bd-design-state").textContent = $t("ตาราง device_designs ยังไม่ได้สร้างบนฐานข้อมูล (ผังในเครื่องยังบันทึกในเบราว์เซอร์อัตโนมัติ)");
+      $("bd-design-state").textContent = $t("บันทึกได้ในเบราว์เซอร์นี้เท่านั้น");
       return;
     }
     changed();
@@ -1579,7 +1652,7 @@
     const makeTags = $("bd-mktags").checked;
     const tags = designTags();
     const target = $("bd-device").value === NEW ? $("bd-dev-id").value.trim().toLowerCase() || $t("(อุปกรณ์ใหม่)") : $("bd-device").value;
-    const ok = await DS.confirm({ title: $t`บันทึกผังลง ${target}`, body: [...deviceNotes(), $t("บอร์ดที่ใช้โทเคนของอุปกรณ์นี้จะรับผังใหม่เองในรอบส่งถัดไป เอาต์พุตทุกตัวจะดับก่อนเปลี่ยนขา")].join(" · "),
+    const ok = await DS.confirm({ title: $t`บันทึกผังลง ${target}`, body: [...deviceNotes(), $t("เอาต์พุตทุกตัวจะดับก่อนเปลี่ยนขา")].join(" · "),
       changes: [{ label: $t("ชิ้นส่วน"), from: "-", to: $t`${cfg.parts.length} ชิ้น` }, { label: $t("แท็กของเครื่อง"), from: "-", to: makeTags ? $t`${tags.length} ค่า` : $t("ไม่สร้าง") },
         ...withLimits(st.parts).map((t) => ({ label: t.name || t.key, from: "-", to: [t.hi !== undefined && $t`เตือนเมื่อ ≥ ${t.hi ?? $t("ไม่ตั้ง")}`, t.lo !== undefined && $t`เตือนเมื่อ ≤ ${t.lo ?? $t("ไม่ตั้ง")}`, t.show !== undefined && $t`แสดงเป็น${LOOKS()[t.show] || t.show}`].filter(Boolean).join(" · ") }))], okText: $t("บันทึก") });
     if (!ok) return;
@@ -1630,7 +1703,7 @@
       if (!canEng()) throw new Error($t("ออกโทเคนได้เฉพาะ Engineer ขึ้นไป"));
       const dev = chosenDevice();
       if (st.token?.device !== dev.id) {
-        const ok = await DS.confirm({ title: $t`ออกโทเคนใหม่ให้ ${dev.id}?`, body: $t("บอร์ดเดิมที่ใช้โทเคนเก่าของอุปกรณ์นี้จะส่งข้อมูลไม่ได้ทันที · โทเคนใหม่ถูกส่งลงบอร์ดทางสาย USB และไม่แสดงบนหน้าจอ"), okText: $t("ออกโทเคน"), danger: true });
+        const ok = await DS.confirm({ title: $t`ออกโทเคนใหม่ให้ ${dev.id}?`, body: $t("บอร์ดเดิมของอุปกรณ์นี้จะส่งข้อมูลไม่ได้ทันที"), okText: $t("ออกโทเคน"), danger: true });
         if (!ok) throw new Error($t("ยกเลิก"));
       }
       s.token = async () => (st.token?.device === dev.id ? st.token.value : issueToken(dev));
@@ -1694,7 +1767,7 @@
       if (!o.ssid) throw new Error($t("ใส่ชื่อ Wi-Fi"));
       const id = deviceIdOf(o.name), old = st.devices.find((d) => d.gateway_id === id), machine = old?.machine_id || o.machine || id;
       const changes = [{ label: $t("อุปกรณ์"), from: old ? id : "-", to: id }, { label: $t("เครื่อง"), from: "-", to: machine }, { label: "Wi-Fi", from: "-", to: o.ssid + (o.pass ? "" : $t(" (ไม่มีรหัส)")) }];
-      if (!(await DS.confirm({ title: $t`ติดตั้งลงบอร์ด: ${id}`, body: old ? $t("บอร์ดเดิมที่ใช้โทเคนของอุปกรณ์นี้จะส่งข้อมูลไม่ได้อีก") : "", changes, okText: $t("เลือกพอร์ต USB") }))) throw new Error($t("ยกเลิก"));
+      if (!(await DS.confirm({ title: $t`ติดตั้งลงบอร์ด: ${id}`, body: old ? $t("บอร์ดเดิมของอุปกรณ์นี้จะส่งข้อมูลไม่ได้ทันที") : "", changes, okText: $t("เลือกพอร์ต USB") }))) throw new Error($t("ยกเลิก"));
       const port = await AiotFlasher.requestPort();
       bar.hidden = false; bar.value = 0; st.online = false;
       const r = await AiotFlasher.flash(port, { chip: "", log, progress: (x) => { bar.value = x; } });
@@ -1748,7 +1821,7 @@
     /** The unit is chosen: table, diagram and code open */
     finishSetup() { if (st.setup) return; st.setup = true; saveLocal(); changed(); },
     openDesign(id) { $("bd-design-sel").value = id; $("bd-design-load").click(); },
-    wireAll, remove(uid) { dropSelection(); st.selected = uid; removeSelectedItem(); },
+    wireAll, remove(uid) { dropSelection(); st.selected = uid; removeSelectedItem(); }, removeSelected,
     /** A new item with all its pins wired: { variant, name, to: terminal or pin the signal goes to, pin: which signal (else the first) } */
     add(type, { variant, name, to, pin } = {}) {
       const p = place(type);

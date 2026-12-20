@@ -99,16 +99,14 @@
     const { data } = await P.sb.auth.getUser();
     const email = data?.user?.email || "";
     $("pj-info").innerHTML = $t`
-      <h3 class="ds-sub">ยินดีต้อนรับ · คุณยังไม่ได้อยู่ในโปรเจกต์ใด</h3>
       <div class="ds-grid cols-2">
-        <div class="ds-readout"><div class="ds-label">ทางที่ 1: เข้าร่วมโปรเจกต์ที่มีอยู่</div>
-          <p style="margin:6px 0 0">ส่งอีเมล <code>${esc(email)}</code> ให้ผู้ดูแล (Admin) ของโปรเจกต์นั้น ให้เพิ่มคุณที่หน้า โปรเจกต์ › สมาชิก แล้วโหลดหน้าเว็บใหม่</p></div>
+        <div class="ds-readout" style="align-content:start;justify-content:start"><div class="ds-label">เข้าร่วมโปรเจกต์</div>
+          <p style="margin:6px 0 0">ให้ Admin ของโปรเจกต์เพิ่ม <code>${esc(email)}</code></p></div>
         <form class="ds-readout ds-grid" id="pj-ws-form">
-          <div class="ds-label">ทางที่ 2: สร้างพื้นที่งานของคุณเอง</div>
-          <div class="ds-field"><label for="pj-ws-org">ชื่อองค์กร / บริษัท / ทีม</label><input id="pj-ws-org" class="ds-input" maxlength="80" required></div>
-          <div class="ds-field"><label for="pj-ws-name">ชื่อโปรเจกต์แรก</label><input id="pj-ws-name" class="ds-input" maxlength="80" required></div>
-          <div class="ds-btn-row"><button class="ds-btn primary" type="submit">สร้างพื้นที่งาน</button></div>
-          <p class="ds-hint" style="margin:0">คุณจะเป็นผู้ดูแล (Admin) ของโปรเจกต์นี้ · ข้อมูลแยกจากโปรเจกต์อื่นทั้งหมด · สร้างได้ไม่เกิน 3 องค์กรต่อบัญชี</p>
+          <div class="ds-label">สร้างโปรเจกต์ใหม่</div>
+          <div class="ds-field"><label for="pj-ws-org">องค์กร</label><input id="pj-ws-org" class="ds-input" maxlength="80" required></div>
+          <div class="ds-field"><label for="pj-ws-name">ชื่อโปรเจกต์</label><input id="pj-ws-name" class="ds-input" maxlength="80" required></div>
+          <div class="ds-btn-row"><button class="ds-btn primary" type="submit">สร้าง</button></div>
         </form>
       </div>`;
     $("pj-ws-form").addEventListener("submit", async (e) => {
@@ -121,7 +119,7 @@
       if (error) { DS.toast($t("สร้างไม่สำเร็จ: ") + error.message, "error", 8000); return; }
       localStorage.setItem(KEY, pid);
       await load(P.sb);
-      DS.toast($t`สร้าง ${name} แล้ว · ขั้นต่อไป: เพิ่มอุปกรณ์ต่อตรงเพื่อรับโทเคน`, "ok", 7000);
+      DS.toast($t`สร้าง ${name} แล้ว`, "ok", 7000);
       window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: {} }));
       show();
     });
@@ -135,7 +133,7 @@
         <div class="ds-readout"><div class="ds-label">โปรเจกต์</div><div class="ds-v ds-v-text">${esc(p.name)} <code>${esc(p.slug)}</code></div></div>
         <div class="ds-readout"><div class="ds-label">สิทธิ์ของคุณในโปรเจกต์นี้</div><div class="ds-v ds-v-text">${esc(ROLE_TH[p.role] || p.role)}</div></div>
       </div>
-      <p class="ds-hint">เครื่อง ${P.machines.length} เครื่อง · เขตเวลา ${esc(p.timezone)} · คนที่ไม่ได้เป็นสมาชิกโปรเจกต์นี้มองไม่เห็นข้อมูลของโปรเจกต์</p>`;
+      <p class="ds-hint">เครื่อง ${P.machines.length} เครื่อง · เขตเวลา ${esc(p.timezone)}</p>`;
   }
 
   function subscribe() {
@@ -164,7 +162,7 @@
         <td class="ds-row-actions">
           <button class="ds-btn sm" type="button" data-rotate="${esc(d.gateway_id)}">ออกโทเคนใหม่</button>
           <button class="ds-btn sm ghost" type="button" data-enable="${esc(d.gateway_id)}" data-to="${d.enabled ? "0" : "1"}">${d.enabled ? $t("ปิดใช้") : $t("เปิดใช้")}</button></td></tr>`;
-    }).join("") : $t`<tr><td colspan="7"><div class="ds-empty">ยังไม่มีอุปกรณ์ในโปรเจกต์นี้ · กด + เพิ่มอุปกรณ์ต่อตรง</div></td></tr>`;
+    }).join("") : $t`<tr><td colspan="7"><div class="ds-empty">ยังไม่มีอุปกรณ์ในโปรเจกต์นี้</div></td></tr>`;
   }
 
   function fillMachineSelect() {
@@ -189,7 +187,7 @@
       machine = $("pj-dev-mid").value.trim().toLowerCase();
       const name = $("pj-dev-mname").value.trim() || machine;
       if (!MACHINE_RE.test(machine)) { DS.toast($t("รหัสเครื่อง: a-z 0-9 - _ ไม่เกิน 50 ตัว"), "error"); $("pj-dev-mid").focus(); return; }
-      const ok = await DS.confirm({ title: $t`สร้างเครื่อง ${machine} และอุปกรณ์ ${id}`, body: $t("เครื่องแบบต่อตรงไม่มี PLC: อุปกรณ์ส่งค่าด้วยชื่อแท็กเอง โทเคนแสดงครั้งเดียว"),
+      const ok = await DS.confirm({ title: $t`สร้างเครื่อง ${machine} และอุปกรณ์ ${id}`, body: $t("โทเคนแสดงครั้งเดียว"),
         changes: [{ label: $t("โปรเจกต์"), from: "-", to: P.current.name }, { label: $t("เครื่องใหม่"), from: "-", to: `${machine} (${name})` }], okText: $t("สร้าง") });
       if (!ok) return;
       const { error } = await P.sb.from("machines").insert({
@@ -198,7 +196,7 @@
       if (error) { DS.toast($t("สร้างเครื่องไม่สำเร็จ: ") + error.message, "error", 8000); return; }
       window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: { select: machine } }));
     } else {
-      const ok = await DS.confirm({ title: $t`สร้างอุปกรณ์ต่อตรง ${id}`, body: $t("โทเคนแสดงครั้งเดียว เตรียมคัดลอกไปพิมพ์ที่ Serial Monitor ของบอร์ด"),
+      const ok = await DS.confirm({ title: $t`สร้างอุปกรณ์ต่อตรง ${id}`, body: $t("โทเคนแสดงครั้งเดียว"),
         changes: [{ label: $t("เครื่อง"), from: "-", to: machine }], okText: $t("สร้างโทเคน") });
       if (!ok) return;
     }
@@ -220,7 +218,7 @@
       if (!d) return;
       const gateway = d.kind !== "direct";
       const ok = await DS.confirm({ title: $t`ออกโทเคนใหม่ให้ ${d.gateway_id}?`,
-        body: $t("โทเคนเดิมใช้ไม่ได้ทันที อุปกรณ์จะส่งข้อมูลไม่ได้จนกว่าจะพิมพ์โทเคนใหม่") + (gateway ? $t(" · Gateway PLC ใช้คีย์แบบเดิม: ออกที่หน้า ผู้ใช้ & สิทธิ์ › คีย์ของ Gateway") : ""),
+        body: $t("โทเคนเดิมใช้ไม่ได้ทันที") + (gateway ? $t(" · Gateway PLC ใช้คีย์แบบเดิม: ออกที่หน้า ผู้ใช้ & สิทธิ์ › คีย์ของ Gateway") : ""),
         changes: [{ label: $t("โทเคน"), from: $t("เดิม"), to: $t("ใหม่") }], okText: $t("ออกโทเคนใหม่"), danger: true });
       if (!ok) return;
       if (gateway) { location.hash = "#users"; return; }
@@ -231,7 +229,7 @@
     if (!b) return;
     const to = b.dataset.to === "1", id = b.dataset.enable;
     const ok = await DS.confirm({ title: $t`${to ? $t("เปิด") : $t("ปิด")}ใช้อุปกรณ์ ${id}?`,
-      body: to ? $t("อุปกรณ์ส่งข้อมูลได้อีกครั้งด้วยโทเคนเดิม") : $t("ข้อมูลจากอุปกรณ์นี้จะถูกปฏิเสธทันที ใช้เมื่ออุปกรณ์หายหรือโทเคนรั่ว"),
+      body: to ? $t("อุปกรณ์ส่งข้อมูลได้อีกครั้งด้วยโทเคนเดิม") : $t("ข้อมูลจากอุปกรณ์นี้จะถูกปฏิเสธทันที"),
       changes: [{ label: id, from: to ? $t("ปิดใช้") : $t("เปิดใช้"), to: to ? $t("เปิดใช้") : $t("ปิดใช้") }], okText: to ? $t("เปิดใช้") : $t("ปิดใช้"), danger: !to });
     if (!ok) return;
     const { error } = await P.sb.rpc("set_gateway_enabled", { p_gateway_id: id, p_enabled: to });
@@ -250,13 +248,10 @@
       <div class="ds-input-unit"><input class="ds-input ds-key-input" id="pj-token-val" readonly aria-label="โทเคนของอุปกรณ์ ${esc(id)}">
         <button class="ds-btn primary" type="button" id="pj-token-copy">คัดลอก</button></div>
       <ol class="ds-list">
-        <li>ติดตั้งเฟิร์มแวร์ AiotNode ลง ESP32 (หน้า ออกแบบอุปกรณ์ › ติดตั้งลงบอร์ด) หรือใช้ไลบรารี AiotClient</li>
-        <li>เปิด Serial Monitor (115200, Newline) แล้วพิมพ์ <code>set ssid …</code> และ <code>set pass …</code></li>
-        <li>พิมพ์ <code>set token &lt;โทเคนด้านบน&gt;</code></li>
-        <li>พิมพ์ <code>set url ${esc(url)}</code></li>
-        <li>ค่าแรกที่ส่งมาจะขึ้นในตาราง แท็กรอยืนยัน ด้านล่าง กด รับเข้า แล้วค่าจึงเริ่มถูกบันทึก</li>
+        <li>Serial Monitor 115200: <code>set ssid …</code> · <code>set pass …</code></li>
+        <li><code>set token …</code></li>
+        <li><code>set url ${esc(url)}</code></li>
       </ol>
-      <p class="ds-blocked">ระบบเก็บเฉพาะค่าแฮช ปิดกล่องนี้แล้วดูโทเคนซ้ำไม่ได้ ถ้าทำหายให้กด ออกโทเคนใหม่ · ห้ามส่งโทเคนทางแชตหรือเก็บในไฟล์ที่อัปโหลด</p>
       <div><button class="ds-btn" type="button" id="pj-token-hide">คัดลอกแล้ว ซ่อนโทเคน</button></div></div>`;
     $("pj-token-val").value = token;
     $("pj-token-copy").addEventListener("click", async () => {
@@ -287,7 +282,7 @@
             <select class="ds-select" data-type="${i}" aria-label="ชนิดค่าของ ${esc(c.tag_key)}"><option value="float32">ตัวเลข</option><option value="bool">เปิด/ปิด</option></select></div>` : "-"}</td>
         <td class="ds-row-actions">${eng ? $t`<button class="ds-btn sm primary" type="button" data-accept="${i}">รับเข้า</button>
             <button class="ds-btn sm ghost" type="button" data-dismiss="${i}">ทิ้ง</button>` : ""}</td></tr>`).join("")
-      : $t`<tr><td colspan="6"><div class="ds-empty">ไม่มีแท็กรอยืนยัน · เมื่ออุปกรณ์ส่งชื่อค่าที่ยังไม่รู้จัก จะขึ้นที่นี่</div></td></tr>`;
+      : $t`<tr><td colspan="6"><div class="ds-empty">ไม่มีแท็กรอยืนยัน</div></td></tr>`;
   }
 
   $("pj-cand-table").addEventListener("click", async (e) => {

@@ -69,7 +69,7 @@
   function blocked(kind) {
     const r = window.Role.why("command");
     if (r) return r;
-    if (!C.machine?.cmd_enabled) return $t("เครื่องนี้ยังไม่เปิดการควบคุมจากเว็บ (Engineer เปิดได้ที่ Gateway & อุปกรณ์ › แท็กและขา PLC)");
+    if (!C.machine?.cmd_enabled) return $t("เครื่องนี้ยังไม่เปิดการควบคุมจากเว็บ");
     if (C.machine?.protocol !== "slmp") return $t("การควบคุมใช้ได้เฉพาะโปรโตคอล SLMP");
     if (C.canWrite === false) return $t("Gateway ยังไม่เปิดการเขียน (พิมพ์ set write on ที่ Serial Monitor ของบอร์ด)");
     if (!gwOnline()) return $t("Gateway ขาดการติดต่อ: คำสั่งจะหมดอายุก่อนถึง PLC");
@@ -163,7 +163,7 @@
     if (why) { DS.toast(why, "error", 6000); return; }
     const ok = await DS.confirm({
       title: $t`ยืนยันสั่ง ${C.machine.machine_id}: ${label}`,
-      body: $t("คำสั่งถึง PLC ภายในราว 2–4 วินาที Ladder จะตรวจสวิตช์ Local/Remote, interlock และช่วงค่าก่อนทำตาม"),
+      body: $t("Ladder ตรวจ Local/Remote และ interlock ก่อนทำตาม"),
       changes: [change], okText: $t("ส่งคำสั่ง"),
     });
     if (!ok) return;
@@ -220,7 +220,7 @@
     const ok = await DS.confirm({
       title: $t`${want ? $t("เปิด") : $t("ปิด")}การควบคุมเครื่อง ${C.machine.machine_id} จากเว็บ?`,
       body: want ? $t("ต้องมีสวิตช์ Local/Remote ที่ตู้ และโปรแกรม Ladder ที่ตรวจพื้นที่คำสั่ง (D1000–D1049, M1000–M1002, M1100–M1131) แล้ว")
-        : $t("หลังปิด ปุ่มบนแผงควบคุมจะใช้ไม่ได้ คำสั่งที่รออยู่จะหมดอายุ"),
+        : $t("คำสั่งที่รออยู่จะหมดอายุ"),
       changes: [{ label: $t("ควบคุมจากเว็บ"), from: want ? $t("ปิด") : $t("เปิด"), to: want ? $t("เปิด") : $t("ปิด") }],
       okText: want ? $t("เปิดการควบคุม") : $t("ปิดการควบคุม"),
     });

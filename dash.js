@@ -523,7 +523,7 @@
     const m = D.machines.find((x) => x.machine_id === mid);
     if (!m?.cmd_enabled) { toast($t("เครื่องนี้ยังไม่เปิดการควบคุมจากเว็บ"), "error"); return; }
     const label = { start: $t("เดินเครื่อง"), stop: $t("หยุดเครื่อง"), reset: $t("รีเซ็ต Alarm") }[kind] || kind;
-    const ok = await DS.confirm({ title: $t`ยืนยัน${label} (${mid})?`, body: $t("ส่งคำสั่งผ่านพื้นที่คำสั่ง (M1000–M1002) หมดอายุใน 10 วินาที · E-Stop ต้องกดที่ตู้เท่านั้น"), okText: label, danger: kind === "stop" });
+    const ok = await DS.confirm({ title: $t`ยืนยัน${label} (${mid})?`, body: $t("E-Stop ต้องกดที่ตู้เท่านั้น"), okText: label, danger: kind === "stop" });
     if (!ok) return;
     const { error } = await D.sb.rpc("request_command", { p_machine_id: mid, p_kind: kind, p_tag_key: null, p_value: null });
     if (error) toast($t("ส่งคำสั่งไม่สำเร็จ: ") + error.message, "error", 6000);
@@ -540,7 +540,7 @@
   }
   async function runNodeCommand(devId, key, on) {
     if (!atLeast("operator")) { toast($t("สั่งงานได้เฉพาะ Operator ขึ้นไป"), "error"); return; }
-    const ok = await DS.confirm({ title: `${on ? $t("เปิด") : $t("ปิด")} ${key} (${devId})?`, body: $t("สั่งงานเอาต์พุตโหมดสั่งจากเว็บ (กติกา 1b: ปิดเองถ้าขาดการติดต่อ 30 วินาที)"), okText: on ? $t("เปิด") : $t("ปิด") });
+    const ok = await DS.confirm({ title: `${on ? $t("เปิด") : $t("ปิด")} ${key} (${devId})?`, body: $t("เอาต์พุตปิดเองเมื่อขาดคลาวด์ 30 วินาที"), okText: on ? $t("เปิด") : $t("ปิด") });
     if (!ok) return;
     const { error } = await D.sb.rpc("set_node_output", { p_device_id: devId, p_key: key, p_on: on });
     if (error) toast($t("สั่งงานไม่สำเร็จ: ") + error.message, "error", 6000);

@@ -161,7 +161,7 @@
     $("gw-health").hidden = ctx.machine?.protocol === "direct";
     $("gw-h").textContent = $t`การเชื่อมต่อ PLC · ${ctx.machine?.machine_id || "-"}`;
     const g = ctx.gw;
-    if (!g) { box.innerHTML = $t`<div class="ds-empty">ยังไม่มีข้อมูลจาก Gateway (บอร์ดต้องใช้เฟิร์มแวร์ 1.1.0 ขึ้นไป)</div>`; renderGatewaySeen(); return; }
+    if (!g) { box.innerHTML = $t`<div class="ds-empty">ยังไม่มีข้อมูลจาก Gateway</div>`; renderGatewaySeen(); return; }
     const yes = (v, a, b) => (v === null || v === undefined ? "-" : v ? `✓ ${a}` : `✕ ${b}`);
     const has = (k) => g[k] !== undefined && g[k] !== null;
     const rr = has("reset_reason") ? RR_TH[g.reset_reason] || [g.reset_reason, "warn"] : null;
@@ -266,7 +266,7 @@
 
   function renderIoBits() {
     const bits = ctx.tags.filter((t) => t.enabled && t.data_type === "bool");
-    if (!bits.length) { $("io-bits").innerHTML = $t`<p class="empty">ยังไม่มีขาบิต (X/Y/M) — เพิ่มได้ในหน้า ตั้งค่า</p>`; return; }
+    if (!bits.length) { $("io-bits").innerHTML = $t`<p class="empty">ยังไม่มีขาบิต (X/Y/M)</p>`; return; }
     const groups = [["X", $t("ขาเข้า X")], ["Y", $t("ขาออก Y")], ["M", $t("บิตภายใน M")]];
     $("io-bits").innerHTML = groups.map(([k, label]) => {
       const list = bits.filter((t) => t.device.startsWith(k));

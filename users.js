@@ -1,6 +1,6 @@
 /* ระบบ › ผู้ใช้ & สิทธิ์ (#users)
  *  - my account + role (RPC my_role via roles.js) and the table of what each role may do (Contract v2 §5)
- *  - admin: grant a role (RPC grant_role(p_email, p_role))
+ *  - platform owner: accounts (RPC list_accounts, decide_account: approve / reject / suspend), grant a role (RPC grant_role)
  *  - admin: gateway keys (Contract v2 §1): list public.gateways (never key_hash), create / rotate with
  *    RPC create_gateway_key (the plain key is shown ONCE here, then only its hash exists), enable / disable with
  *    RPC set_gateway_enabled, and the legacy shared key switch app_settings.allow_shared_key.
@@ -11,12 +11,6 @@
   const { esc } = window.PlcW;
   const U = { sb: null, machines: [], gateways: [], shared: null, sharedKnown: false };
   const GW_RE = /^[a-z0-9][a-z0-9_-]{2,31}$/;
-  const ROLE_DESC = {
-    viewer: $t("ดูข้อมูลได้ทุกหน้า แต่แก้ไขหรือสั่งเครื่องไม่ได้"),
-    operator: $t("ดูข้อมูล รับทราบ/ปิด Alarm และสั่งเครื่องจากแผงควบคุม (เมื่อตู้อยู่ Remote)"),
-    engineer: $t("ทำได้แบบ Operator และแก้ขา PLC ข้อมูลเครื่อง เพิ่มเครื่อง เปิด/ปิดการควบคุมจากเว็บ"),
-    admin: $t("ทำได้ทุกอย่าง รวมถึงตั้งค่าระบบ (AI, สำรองข้อมูล) คีย์ Gateway และให้สิทธิ์ผู้ใช้"),
-  };
   const MATRIX = [
     [$t("ดูภาพรวม เครื่องจักร Alarm Trend แดชบอร์ดของฉัน"), "viewer"],
     [$t("ดู Gateway & การสื่อสาร และขา PLC (อ่านอย่างเดียว)"), "viewer"],
@@ -25,9 +19,11 @@
     [$t("สั่งเดิน / หยุด / รีเซ็ต Alarm / Setpoint / เอาต์พุตเสมือน"), "operator"],
     [$t("แก้ขา PLC และข้อมูลเครื่อง · เพิ่มเครื่อง"), "engineer"],
     [$t("เปิด / ปิดการควบคุมเครื่องจากเว็บ"), "engineer"],
-    [$t("ตั้งค่าระบบ: AI, สำรองข้อมูลไป Google Drive"), "admin"],
+    [$t("สมาชิก บอต และตั้งค่าของโปรเจกต์"), "admin"],
     [$t("คีย์ Gateway (สร้าง / หมุน / ปิดใช้)"), "admin"],
-    [$t("ให้สิทธิ์ผู้ใช้"), "admin"],
+    [$t("อนุมัติ / ระงับบัญชี"), "owner"],
+    [$t("ให้สิทธิ์ผู้ใช้"), "owner"],
+    [$t("ตั้งค่าระบบ: AI, สำรองข้อมูลไป Google Drive"), "owner"],
   ];
 
   window.addEventListener("plc:context", (e) => {
@@ -35,9 +31,10 @@
     $("gk-machine").innerHTML = U.machines.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} — ${esc(m.machine_name)}</option>`).join("");
     if (window.__plcPage === "users") show();
   });
-  window.addEventListener("plc:role", () => { $("user-role").textContent = window.Role.SHORT[window.Role.role]; if (window.__plcPage === "users") show(); });
+  const shown = () => (window.Role.owner ? "owner" : window.Role.role);
+  window.addEventListener("plc:role", () => { waiting(window.Role.account?.waiting); $("user-role").textContent = window.Role.SHORT[shown()]; if (window.__plcPage === "users") show(); });
   window.addEventListener("plc:tab", (e) => { if (e.detail === "users") show(); else hideKey(); });
-  window.addEventListener("plc:logout", () => { hideKey(); U.sb = null; });
+  window.addEventListener("plc:logout", () => { hideKey(); waiting(0); $("us-acc").hidden = true; $("us-acc-table").tBodies[0].innerHTML = ""; U.sb = null; });
 
   async function show() {
     if (!U.sb) return;
@@ -46,21 +43,51 @@
     renderMatrix();
     window.Role.apply($("tab-users"));
     if (window.Role.can("gateways")) loadGateways();
+    $("us-acc").hidden = window.Role.account?.status !== "owner";
+    if (!$("us-acc").hidden) loadAccounts();
   }
+
+  // ---------------- accounts (platform owner) ----------------
+  function waiting(n) { for (const b of [$("nav-users-n"), $("acc-n")]) { b.hidden = !n; b.textContent = n || ""; b.title = n ? $t`รออนุมัติ ${n} บัญชี` : ""; } }
+  const STATUS = { owner: ["", $t("เจ้าของระบบ")], approved: ["", $t("อนุมัติแล้ว")], waiting: ["mark", $t("รออนุมัติ")], rejected: ["off", $t("ไม่อนุมัติ")], suspended: ["off", $t("ถูกระงับ")] };
+  const DECIDE = { approved: $t("อนุมัติ"), rejected: $t("ไม่อนุมัติ"), suspended: $t("ระงับ") };
+  async function loadAccounts() {
+    const { data, error } = await U.sb.rpc("list_accounts"), body = $("us-acc-table").tBodies[0];
+    if (error) { body.innerHTML = `<tr><td colspan="6"><div class="ds-empty">${esc(error.message)}</div></td></tr>`; return; }
+    U.accounts = data || [];
+    waiting(U.accounts.filter((a) => a.status === "waiting" && a.confirmed).length);
+    const btn = (a, to, cls = "") => `<button class="ds-btn sm ${cls}" type="button" data-decide="${to}" data-user="${esc(a.user_id)}">${DECIDE[to]}</button>`;
+    body.innerHTML = U.accounts.map((a) => {
+      const [cls, name] = STATUS[a.status] || ["", a.status];
+      const acts = a.status === "owner" || !a.confirmed ? "" : a.status === "waiting" ? btn(a, "approved", "primary") + btn(a, "rejected", "ghost") : a.status === "approved" ? btn(a, "suspended", "ghost") : btn(a, "approved");
+      return `<tr><td>${esc(a.email)}${a.role === "admin" && a.status !== "owner" ? ' <span class="ds-tag">Admin</span>' : ""}</td><td><span class="us-st ${a.confirmed ? cls : "off"}">${esc(a.confirmed ? name : $t("ยังไม่ยืนยันอีเมล"))}</span></td>
+        <td class="num">${when(a.created_at)}</td><td class="num">${when(a.last_sign_in_at)}</td><td class="num">${a.projects}</td><td class="ds-row-actions">${acts}</td></tr>`;
+    }).join("");
+  }
+  $("us-acc-load").addEventListener("click", loadAccounts);
+  $("us-acc-table").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-decide]"), a = b && U.accounts.find((x) => x.user_id === b.dataset.user), to = b?.dataset.decide;
+    if (!a) return;
+    if (to !== "approved" && !(await DS.confirm({ title: `${DECIDE[to]}: ${a.email}`, body: "", changes: [{ label: a.email, from: STATUS[a.status][1], to: STATUS[to][1] }], okText: DECIDE[to], danger: true }))) return;
+    b.disabled = true;
+    const { error } = await U.sb.rpc("decide_account", { p_user: a.user_id, p_status: to });
+    if (error) { b.disabled = false; DS.toast(error.message, "error", 7000); return; }
+    DS.toast(`${a.email}: ${STATUS[to][1]}`, "ok");
+    loadAccounts();
+  });
 
   function renderMe() {
     const r = window.Role.role;
     $("us-me").innerHTML = $t`
       <div class="ds-readout"><div class="ds-label">อีเมล</div><div class="ds-v ds-v-text">${esc(window.Role.email || "-")}</div></div>
-      <div class="ds-readout"><div class="ds-label">บทบาท</div><div class="ds-v ds-v-text">${esc(window.Role.th(r))}</div></div>
-      <p style="margin:0">${esc(ROLE_DESC[r])}</p>
+      <div class="ds-readout"><div class="ds-label">บทบาท</div><div class="ds-v ds-v-text">${esc(window.Role.owner ? window.Role.SHORT.owner : window.Role.th(r))}</div></div>
       ${window.Role.legacy ? $t`<div class="ds-blocked">ฐานข้อมูลยังเป็นรุ่นเดิม (ไม่มี my_role): ใช้สิทธิ์ operator เดิม และผู้ใช้ทุกคนแก้ขา PLC / ตั้งค่าได้ตาม RLS เดิม จนกว่าจะรัน migration v2</div>` : ""}
       `;
   }
 
   function renderMatrix() {
-    const me = window.Role.role;
-    const cols = window.Role.ORDER;
+    const me = shown();
+    const cols = [...window.Role.ORDER, "owner"];
     const rank = (r) => cols.indexOf(r);
     $("us-matrix").innerHTML = $t`<thead><tr><th>การใช้งาน</th>${cols.map((c) => `<th class="ds-matrix-col${c === me ? " is-me" : ""}" scope="col">${esc(window.Role.SHORT[c])}${c === me ? $t(" (คุณ)") : ""}</th>`).join("")}</tr></thead>
       <tbody>${MATRIX.map(([what, min]) => `<tr><td>${esc(what)}</td>${cols.map((c) => {
@@ -103,14 +130,14 @@
           <td class="num">${when(x.last_seen_at)}</td><td class="num">${when(x.key_set_at || x.created_at)}</td>
           <td class="ds-row-actions"><button class="ds-btn sm" type="button" data-rotate="${esc(x.gateway_id)}">หมุนคีย์</button>
             <button class="ds-btn sm ghost" type="button" data-enable="${esc(x.gateway_id)}" data-to="${x.enabled ? "0" : "1"}">${x.enabled ? $t("ปิดใช้") : $t("เปิดใช้")}</button></td></tr>`;
-      }).join("") : $t`<tr><td colspan="7"><div class="ds-empty">ยังไม่มีคีย์ของ Gateway · บอร์ดทุกตัวใช้คีย์รวมเดิม (DEVICE_KEY)</div></td></tr>`;
+      }).join("") : $t`<tr><td colspan="7"><div class="ds-empty">ยังไม่มีคีย์ของ Gateway</div></td></tr>`;
     }
     U.sharedKnown = !s.error && s.data && "allow_shared_key" in s.data;
     U.shared = U.sharedKnown ? s.data.allow_shared_key !== false : null;
     $("gk-shared").innerHTML = !U.sharedKnown ? $t("สถานะคีย์รวมเดิม (allow_shared_key) ยังอ่านไม่ได้ — ต้องรัน migration v2 ก่อน")
       : $t`<span>คีย์รวมเดิม (<code>DEVICE_KEY</code> ไม่มี <code>x-gateway-id</code>): <b>${U.shared ? $t("ยังรับอยู่") : $t("ไม่รับแล้ว")}</b> ·
          ${U.shared ? $t("เมื่อทุกบอร์ดใช้คีย์ของตัวเองแล้ว ควรเลิกรับคีย์รวม") : $t("บอร์ดที่ยังไม่ตั้ง gwid จะส่งข้อมูลไม่ได้ (401)")}</span>
-         <button class="ds-btn sm" type="button" id="gk-shared-btn" style="margin-left:auto">${U.shared ? $t("เลิกรับคีย์รวม") : $t("กลับมารับคีย์รวม")}</button>`;
+         ${window.Role.owner ? `<button class="ds-btn sm" type="button" id="gk-shared-btn" style="margin-left:auto">${U.shared ? $t("เลิกรับคีย์รวม") : $t("กลับมารับคีย์รวม")}</button>` : ""}`;
   }
 
   $("gk-new").addEventListener("click", () => {
@@ -123,9 +150,9 @@
 
   async function createKey(id, machine, label, rotate) {
     const ok = await DS.confirm(rotate
-      ? { title: $t`หมุนคีย์ของ ${id}?`, body: $t("คีย์เดิมใช้ไม่ได้ทันที บอร์ดนี้จะส่งข้อมูลไม่ได้จนกว่าจะพิมพ์คีย์ใหม่ที่ Serial Monitor (set key …)"),
+      ? { title: $t`หมุนคีย์ของ ${id}?`, body: $t("คีย์เดิมใช้ไม่ได้ทันที"),
           changes: [{ label: $t("คีย์"), from: $t("คีย์เดิม"), to: $t("คีย์ใหม่") }], okText: $t("หมุนคีย์"), danger: true }
-      : { title: $t`สร้างคีย์ของ Gateway ${id}`, body: $t("คีย์จะแสดงครั้งเดียว เตรียมคัดลอกไปพิมพ์ที่ Serial Monitor ของบอร์ด"),
+      : { title: $t`สร้างคีย์ของ Gateway ${id}`, body: $t("คีย์แสดงครั้งเดียว"),
           changes: [{ label: $t("เครื่อง"), from: "-", to: machine }], okText: $t("สร้างคีย์") });
     if (!ok) return;
     const { data, error } = await U.sb.rpc("create_gateway_key", { p_gateway_id: id, p_machine_id: machine, p_label: label || null });
@@ -150,7 +177,7 @@
     if (!b) return;
     const to = b.dataset.to === "1", id = b.dataset.enable;
     const ok = await DS.confirm({ title: $t`${to ? $t("เปิด") : $t("ปิด")}ใช้ Gateway ${id}?`,
-      body: to ? $t("บอร์ดจะส่งข้อมูลได้อีกครั้งด้วยคีย์เดิม") : $t("ข้อมูลจากบอร์ดนี้จะถูกปฏิเสธ (401) ทันที ใช้เมื่อบอร์ดหายหรือคีย์รั่ว"),
+      body: to ? $t("บอร์ดจะส่งข้อมูลได้อีกครั้งด้วยคีย์เดิม") : $t("ข้อมูลจากบอร์ดนี้จะถูกปฏิเสธทันที"),
       changes: [{ label: id, from: to ? $t("ปิดใช้") : $t("เปิดใช้"), to: to ? $t("เปิดใช้") : $t("ปิดใช้") }], okText: to ? $t("เปิดใช้") : $t("ปิดใช้"), danger: !to });
     if (!ok) return;
     const { error } = await U.sb.rpc("set_gateway_enabled", { p_gateway_id: id, p_enabled: to });
@@ -162,8 +189,8 @@
     if (e.target.id !== "gk-shared-btn" || !U.sharedKnown) return;
     const to = !U.shared;
     const ok = await DS.confirm({ title: to ? $t("กลับมารับคีย์รวมเดิม?") : $t("เลิกรับคีย์รวมเดิม?"),
-      body: to ? $t("บอร์ดที่ใช้ DEVICE_KEY ร่วมกันจะส่งข้อมูลได้อีก (ความปลอดภัยต่ำกว่าคีย์แยกต่อบอร์ด)")
-        : $t("บอร์ดหรือ Bridge ที่ยังไม่ได้ตั้ง gwid + คีย์ของตัวเอง จะส่งข้อมูลไม่ได้ทันที ตรวจตารางด้านบนว่าทุกบอร์ดส่งข้อมูลอยู่ก่อน"),
+      body: to ? $t("บอร์ดที่ใช้คีย์รวมจะส่งข้อมูลได้อีก")
+        : $t("บอร์ดที่ยังใช้คีย์รวมจะส่งข้อมูลไม่ได้ทันที"),
       changes: [{ label: $t("คีย์รวมเดิม"), from: U.shared ? $t("รับ") : $t("ไม่รับ"), to: to ? $t("รับ") : $t("ไม่รับ") }], okText: $t("ยืนยัน"), danger: !to });
     if (!ok) return;
     const { error } = await U.sb.from("app_settings").update({ allow_shared_key: to, updated_at: new Date().toISOString(), updated_by: window.Role.email || "web" }).eq("id", 1).select("id")
@@ -182,10 +209,9 @@
       <div class="ds-input-unit"><input class="ds-input ds-key-input" id="gk-key" readonly aria-label="คีย์ของ Gateway ${esc(id)}">
         <button class="ds-btn primary" type="button" id="gk-copy">คัดลอก</button></div>
       <ol class="ds-list">
-        <li>เปิด Serial Monitor ของบอร์ด (115200) แล้วพิมพ์ <code>set gwid ${esc(id)}</code></li>
-        <li>พิมพ์ <code>set key &lt;คีย์ด้านบน&gt;</code> แล้วรีสตาร์ตบอร์ด · Bridge: ตั้งตัวแปร <code>GATEWAY_ID</code> และ <code>DEVICE_KEY</code></li>
+        <li>Serial Monitor 115200: <code>set gwid ${esc(id)}</code></li>
+        <li><code>set key …</code> · Bridge: <code>GATEWAY_ID</code> · <code>DEVICE_KEY</code></li>
       </ol>
-      <p class="ds-blocked">ระบบเก็บเฉพาะค่าแฮชของคีย์ ปิดกล่องนี้แล้วดูคีย์ซ้ำไม่ได้ ถ้าทำหายให้กด หมุนคีย์ · ห้ามส่งคีย์ทางแชตหรือเก็บในไฟล์ที่อัปโหลด</p>
       <div><button class="ds-btn" type="button" id="gk-hide">คัดลอกแล้ว ซ่อนคีย์</button></div></div>`;
     $("gk-key").value = key;                                     // value property, never in HTML
     $("gk-copy").addEventListener("click", async () => {

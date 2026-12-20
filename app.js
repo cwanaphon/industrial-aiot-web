@@ -41,11 +41,11 @@
     if (!error) return;
     const m = String(error.message || "");
     if (/not confirmed/i.test(m)) {
-      $("login-msg").innerHTML = $t`ยังไม่ได้ยืนยันอีเมล · เปิดอีเมลจากระบบ (ดูในสแปมด้วย) แล้วกดลิงก์ยืนยันก่อน · <a href="#" id="login-resend">ส่งอีเมลยืนยันอีกครั้ง</a>`;
+      $("login-msg").innerHTML = $t`ยังไม่ได้ยืนยันอีเมล · <a href="#" id="login-resend">ส่งอีเมลยืนยันอีกครั้ง</a>`;
       $("login-resend").addEventListener("click", async (ev) => {
         ev.preventDefault();
         const { error: rErr } = await sb.auth.resend({ type: "signup", email: $("login-email").value.trim(), options: { emailRedirectTo: location.origin + location.pathname } });
-        $("login-msg").textContent = rErr ? $t("ส่งไม่สำเร็จ: ") + rErr.message : $t("ส่งอีเมลยืนยันอีกครั้งแล้ว · ลิงก์ใหม่ใช้ได้ ลิงก์เก่าใช้ไม่ได้แล้ว");
+        $("login-msg").textContent = rErr ? $t("ส่งไม่สำเร็จ: ") + rErr.message : $t("ส่งอีเมลยืนยันอีกครั้งแล้ว");
       });
     } else if (/invalid login credentials/i.test(m)) {
       $("login-msg").textContent = $t("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
@@ -76,10 +76,15 @@
     if (pass !== $("signup-pass2").value) return say("signup-msg", $t("รหัสผ่านสองช่องไม่ตรงกัน"));
     busy(e.target, async () => {
       const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: back } });
-      if (error) return say("signup-msg", $t("สมัครไม่สำเร็จ: ") + error.message);
+      if (error) {
+        const m = String(error.message || "");
+        return say("signup-msg", /not allowed|disabled/i.test(m) ? $t("ยังไม่เปิดรับสมัคร") : /rate limit|too many|seconds/i.test(m) ? $t("ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่")
+          : /registered|exists/i.test(m) ? $t("อีเมลนี้มีบัญชีแล้ว") : $t("สมัครไม่สำเร็จ: ") + m);
+      }
+      if (data.user?.identities?.length === 0) return say("signup-msg", $t("อีเมลนี้มีบัญชีแล้ว"));
       if (data.session) return;                                  // e-mail confirmation off: already signed in
       e.target.reset();
-      say("signup-msg", $t`ส่งอีเมลยืนยันไปที่ ${email} แล้ว · กดลิงก์ในอีเมลก่อน แล้วจึงเข้าสู่ระบบ (ถ้าไม่เห็น ดูในโฟลเดอร์สแปม)`, true);
+      say("signup-msg", $t`ส่งอีเมลยืนยันไปที่ ${email} แล้ว`, true);
     });
   });
   $("forgot-form").addEventListener("submit", (e) => {
@@ -88,7 +93,7 @@
     busy(e.target, async () => {
       const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: back });
       if (error) return say("forgot-msg", $t("ส่งไม่สำเร็จ: ") + error.message);
-      say("forgot-msg", $t`ถ้ามีบัญชีของ ${email} ระบบส่งลิงก์ตั้งรหัสผ่านใหม่ไปแล้ว · ลิงก์ใช้ได้ครั้งเดียว`, true);
+      say("forgot-msg", $t`ถ้ามีบัญชีของ ${email} ระบบส่งลิงก์ไปแล้ว`, true);
     });
   });
   $("reset-form").addEventListener("submit", (e) => {
@@ -104,17 +109,36 @@
       history.replaceState(null, "", location.pathname);
       DS.toast($t("ตั้งรหัสผ่านใหม่แล้ว"), "ok");
       const { data } = await sb.auth.getSession();
-      if (data.session && !started) { started = true; show("login-view", false); show("app-view", true); start(); }
+      if (data.session && !started) enter();
     });
   });
 
-  let started = false;
+  // an account goes in when the platform owner has approved it (RPC my_account); the database refuses everything before that
+  let started = false, waitTimer = null;
+  async function enter() {
+    started = true;
+    clearTimeout(waitTimer);
+    await window.Role.load(sb);
+    if (!started) return;                                        // signed out meanwhile
+    const blocked = window.Role.blocked;
+    show("login-view", !!blocked); show("app-view", !blocked);
+    if (!blocked) { start(); return; }
+    if ($("wait-form").hidden) authMode("wait");
+    $("wait-h").textContent = { waiting: $t("รอการอนุมัติ"), rejected: $t("ไม่ได้รับอนุมัติ"), suspended: $t("บัญชีถูกระงับ") }[blocked] || blocked;
+    $("wait-mail").textContent = window.Role.email;
+    waitTimer = setTimeout(again, 30000);
+  }
+  const again = () => { if (started && !$("wait-form").hidden) { window.Role.reset(); return enter(); } };
+  $("wait-form").addEventListener("submit", (e) => { e.preventDefault(); busy(e.target, async () => again()); });
+  $("wait-out").addEventListener("click", (e) => { e.preventDefault(); sb.auth.signOut(); });
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === "PASSWORD_RECOVERY") recovering = true;
     if (session && recovering) { show("app-view", false); show("login-view", true); authMode("reset"); return; }
-    if (session && !started) { started = true; show("login-view", false); show("app-view", true); start(); }
+    if (session && !started) enter();
     if (!session) {
-      started = false; stop(); show("app-view", false); show("login-view", true);
+      const was = !$("wait-form").hidden;
+      started = false; clearTimeout(waitTimer); stop(); show("app-view", false); show("login-view", true);
+      if (was) authMode("login");
       window.dispatchEvent(new Event("plc:logout"));
     }
   });

@@ -8,17 +8,22 @@
 /* ---------- tokens: HMI light (default for engineering desks, ISA-101 gray) ---------- */
 :root, :root[data-theme="light"] {
   color-scheme: light;
-  /* formal white: white panels on a very light gray page, hairline borders, one navy accent */
-  --ds-bg: #f3f4f6;            /* page */
+  /* the drawing sheet of the first page (entry.css): white paper, ink lines, one yellow mark */
+  --ds-mark: #ffc400;          /* the bolt: marks what is selected, always thin, never a filled area (yellow areas are alarm priority 3) */
+  --ds-mark-bg: #fff8de;       /* selected row */
+  --ds-ink: #14181d;           /* frame lines of the window */
+  --ds-dot: #e6eaee;           /* dots of the paper */
+  --ds-bg: #ffffff;            /* page */
   --ds-surface: #ffffff;       /* panels, header, menu */
-  --ds-surface-2: #f6f7f9;     /* inputs, hover rows */
+  --ds-surface-2: #f4f6f8;     /* inputs, hover rows */
   --ds-surface-3: #ffffff;     /* dialogs, drawer */
-  --ds-border: #dfe2e6;        /* separators */
-  --ds-border-strong: #8a9099; /* inputs, controls (>= 3:1 on white) */
-  --ds-text: #1b1f24;          /* 15.9:1 */
-  --ds-text-2: #4a5059;        /* 8.0:1 labels */
-  --ds-text-3: #5f6670;        /* 5.9:1 hints, units */
-  --ds-accent: #1d4f8c;        /* interaction only: links, focus, selection, primary button */
+  --ds-border: #d3d9df;        /* separators */
+  --ds-border-strong: #7f8994; /* inputs, controls (>= 3:1 on white) */
+  --ds-text: #14181d;          /* 17.8:1 */
+  --ds-text-2: #47515c;        /* 8.0:1 labels */
+  --ds-text-3: #5c6772;        /* 5.9:1 hints, units */
+  --ds-accent: #14181d;        /* interaction: links, focus, primary button = ink */
+  --ds-primary: #14181d; --ds-primary-ink: #ffffff; --ds-primary-hover: #2a313a;
   --ds-accent-ink: #ffffff;
   --ds-process: #6b7179;       /* process lines, normal analog bars */
   --ds-equip-on: #2f3338;      /* running / energised: dark fill */
@@ -32,27 +37,29 @@
 /* ---------- HMI dark (control room / night shift) ---------- */
 :root[data-theme="dark"], :root[data-theme="navy"] {
   color-scheme: dark;
-  --ds-bg: #1b1d20;
-  --ds-surface: #24272b;
-  --ds-surface-2: #2e3237;
-  --ds-surface-3: #33373d;
-  --ds-border: #3c4148;
-  --ds-border-strong: #6b7179;
-  --ds-text: #e6e8eb;
+  --ds-mark: #ffc400; --ds-mark-bg: #38341f; --ds-ink: #c9d0d8; --ds-dot: #2c3137;
+  --ds-bg: #202327;
+  --ds-surface: #202327;
+  --ds-surface-2: #2b2f34;
+  --ds-surface-3: #2b2f34;
+  --ds-border: #424a53;
+  --ds-border-strong: #78828d;
+  --ds-text: #eef2f6;
   --ds-text-2: #b3b8bf;
   --ds-text-3: #959ba3;
-  --ds-accent: #5b9be0;
-  --ds-accent-ink: #0d1520;
+  --ds-accent: #eef2f6;
+  --ds-accent-ink: #14181d;
+  --ds-primary: #ffc400; --ds-primary-ink: #14181d; --ds-primary-hover: #ffd23f;
   --ds-process: #8d939b;
   --ds-equip-on: #d0d4d9;
-  --ds-equip-off: #24272b;
+  --ds-equip-off: #202327;
   --ds-normal-band: #3f444b;
   --ds-ok-ink: #6fcf8b;
   --ds-p1-ink: #ff7070; --ds-p2-ink: #ffa463; --ds-p3-ink: #f2cf4b; --ds-p4-ink: #62d4e3;
   --ds-shadow: 0 6px 24px rgba(0, 0, 0, .5);
   --ds-backdrop: rgba(0, 0, 0, .55);
 }
-:root[data-theme="navy"] { --ds-bg: #0f1724; --ds-surface: #16202f; --ds-surface-2: #1d2a3d; --ds-surface-3: #223149; --ds-border: #2c3b52; }
+:root[data-theme="navy"] { --ds-bg: #121c2b; --ds-surface: #121c2b; --ds-surface-2: #1c293c; --ds-surface-3: #1f2d43; --ds-border: #34455f; --ds-equip-off: #121c2b; --ds-dot: #1d2a3e; --ds-mark-bg: #2f3126; }
 
 /* ---------- tokens shared by every theme ---------- */
 :root {
@@ -81,7 +88,7 @@
   /* 4 px grid */
   --ds-1: 4px; --ds-2: 8px; --ds-3: 12px; --ds-4: 16px; --ds-5: 24px; --ds-6: 32px;
   --ds-radius: 3px;        /* controls */
-  --ds-radius-panel: 4px;  /* panels: square-ish, industrial */
+  --ds-radius-panel: 0px;  /* panels: square, like a drawing sheet */
   --ds-control-h: 32px;    /* desktop control height */
   --ds-touch-h: 44px;      /* touch / gloves */
   --ds-header-h: 44px;
@@ -120,8 +127,7 @@
 .ds-nav-item { display: flex; align-items: center; gap: var(--ds-2); min-height: 30px; padding: 0 var(--ds-3); border-radius: var(--ds-radius);
   color: var(--ds-text-2); text-decoration: none; font-size: var(--ds-fs-sm); border-left: 3px solid transparent; }
 .ds-nav-item:hover { background: var(--ds-surface-2); }
-.ds-nav-item[aria-current="page"] { background: #eef3f9; color: var(--ds-accent); border-left-color: var(--ds-accent); font-weight: 600; }
-:root[data-theme="dark"] .ds-nav-item[aria-current="page"], :root[data-theme="navy"] .ds-nav-item[aria-current="page"] { background: var(--ds-surface-2); color: var(--ds-text); }
+.ds-nav-item[aria-current="page"] { background: var(--ds-mark-bg); color: var(--ds-text); border-left-color: var(--ds-mark); font-weight: 600; }
 .ds-nav-item .ds-count { margin-left: auto; }
 .ds-main { grid-area: main; padding: var(--ds-3) var(--ds-4); min-width: 0; }
 .ds-page-head { display: flex; align-items: flex-end; gap: var(--ds-3); flex-wrap: wrap; margin-bottom: var(--ds-3); }
@@ -231,7 +237,7 @@
 .ds-tabs { display: flex; gap: 0; border-bottom: 1px solid var(--ds-border); margin-bottom: var(--ds-3); overflow-x: auto; }
 .ds-tab { appearance: none; background: none; border: none; border-bottom: 3px solid transparent; padding: 0 var(--ds-3); height: 40px;
   font: inherit; color: var(--ds-text-2); cursor: pointer; white-space: nowrap; }
-.ds-tab[aria-selected="true"] { color: var(--ds-text); border-bottom-color: var(--ds-accent); font-weight: 600; }
+.ds-tab[aria-selected="true"] { color: var(--ds-text); border-bottom-color: var(--ds-mark); font-weight: 600; }
 
 /* =============================================================================
    Buttons
@@ -241,7 +247,7 @@
   font: 500 var(--ds-fs-md) var(--ds-font); cursor: pointer; white-space: nowrap; transition: background var(--ds-fast); }
 .ds-btn:hover:not(:disabled) { background: var(--ds-surface-3); }
 .ds-btn:disabled { opacity: .45; cursor: not-allowed; }
-.ds-btn.primary { background: var(--ds-accent); border-color: var(--ds-accent); color: var(--ds-accent-ink); }
+.ds-btn.primary { background: var(--ds-primary); border-color: var(--ds-primary); color: var(--ds-primary-ink); }
 .ds-btn.ghost { background: transparent; border-color: transparent; }
 .ds-btn.ghost:hover:not(:disabled) { background: var(--ds-surface-2); }
 .ds-btn.danger { color: var(--ds-p1-ink); border-color: var(--ds-p1-ink); background: transparent; }  /* destructive (delete) — not "stop" */
@@ -282,7 +288,7 @@
 .ds-table tr:hover td { background: var(--ds-surface-2); }
 .ds-table .num { text-align: right; font-family: var(--ds-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ds-table .mono { font-family: var(--ds-mono); }
-.ds-table tr.is-selected td { background: var(--ds-surface-2); box-shadow: inset 3px 0 0 var(--ds-accent); }
+.ds-table tr.is-selected td { background: var(--ds-mark-bg); box-shadow: inset 3px 0 0 var(--ds-mark); }
 .ds-table tr[data-prio="1"] td:first-child { box-shadow: inset 4px 0 0 var(--ds-p1); }
 .ds-table tr[data-prio="2"] td:first-child { box-shadow: inset 4px 0 0 var(--ds-p2); }
 .ds-table tr[data-prio="3"] td:first-child { box-shadow: inset 4px 0 0 var(--ds-p3); }
@@ -462,6 +468,9 @@
 .ds-chat-form { display: flex; gap: var(--ds-2); position: sticky; bottom: 0; background: var(--ds-surface-3); padding-top: var(--ds-2); }
 /* roles matrix */
 .ds-matrix td.ds-matrix-col, .ds-matrix th.ds-matrix-col { text-align: center; width: 110px; }
+.us-st { padding: 2px 8px; border-left: 3px solid transparent; } .us-st.mark { border-color: var(--ds-mark); background: var(--ds-mark-bg); font-weight: 600; } .us-st.off { color: var(--ds-text-3); }
+.ds-usermenu { display: flex; align-items: center; gap: 4px; } a.ds-nav-n { color: var(--ds-text); text-decoration: none; }
+.ds-nav-n { margin-left: auto; min-width: 18px; padding: 0 5px; border: 1px solid var(--ds-ink); border-radius: 9px; background: var(--ds-mark-bg); color: var(--ds-text); font-size: 11px; line-height: 16px; text-align: center; }
 .ds-matrix .is-me { background: var(--ds-surface-2); box-shadow: inset 0 2px 0 var(--ds-accent); font-weight: 700; }
 .ds-matrix tbody .is-me { box-shadow: none; }
 /* gateway key shown once */
@@ -491,7 +500,7 @@
    except menus, dialogs and the AI drawer.
    ============================================================================= */
 :root { --ds-header-h: 48px; --ds-sidebar-w: 236px; --ds-rail-w: 52px; --ds-gutter: 16px; --ds-field: var(--ds-surface-2); }
-:root, :root[data-theme="light"] { --ds-field: #ffffff; --ds-head-row: #f3f5f7; }
+:root, :root[data-theme="light"] { --ds-field: #ffffff; --ds-head-row: #f7f8fa; }
 :root[data-theme="dark"], :root[data-theme="navy"] { --ds-field: var(--ds-surface-2); --ds-head-row: var(--ds-surface-2); }
 
 /* ---- app header: brand cell lines up with the menu column ---- */
@@ -539,10 +548,10 @@
 .ds .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--ds-control-h); padding: 0 var(--ds-3);
   border-radius: var(--ds-radius); border: 1px solid var(--ds-border-strong); background: var(--ds-field); color: var(--ds-text); font: 500 var(--ds-fs-md) var(--ds-font); white-space: nowrap; }
 .ds .btn:hover:not(:disabled) { background: var(--ds-surface-2); border-color: var(--ds-border-strong); }
-.ds .btn.primary { background: var(--ds-accent); border-color: var(--ds-accent); color: var(--ds-accent-ink); }
+.ds .btn.primary { background: var(--ds-primary); border-color: var(--ds-primary); color: var(--ds-primary-ink); }
 .ds .btn.ghost { background: transparent; border-color: transparent; }
 .ds-btn { background: var(--ds-field); }
-.ds-btn.primary:hover:not(:disabled), .ds .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ds-accent) 88%, #000); }
+.ds-btn.primary:hover:not(:disabled), .ds .btn.primary:hover:not(:disabled) { background: var(--ds-primary-hover); border-color: var(--ds-primary-hover); }
 .ds input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .ds select, .ds textarea, .ds-input, .ds-select {
   background: var(--ds-field); border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius); color: var(--ds-text); }
 .ds input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .ds select { min-height: var(--ds-control-h); padding: 0 var(--ds-2); }
@@ -558,7 +567,7 @@
 /* ---- old pill tabs become underline tabs (same as .ds-tabs) ---- */
 .ds .tabs { background: none; border: none; border-bottom: 1px solid var(--ds-border); border-radius: 0; padding: 0; gap: 0; }
 .ds .tab-btn { border-radius: 0; padding: 0 var(--ds-3); height: 38px; border-bottom: 3px solid transparent; }
-.ds .tab-btn.active { background: none; box-shadow: none; border-bottom-color: var(--ds-accent); color: var(--ds-text); }
+.ds .tab-btn.active { background: none; box-shadow: none; border-bottom-color: var(--ds-mark); color: var(--ds-text); }
 
 /* phones: the menu slides in over the page (only here) */
 @media (max-width: 600px) {

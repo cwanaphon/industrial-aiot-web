@@ -88,18 +88,18 @@
         ${field("decimals", $t("ทศนิยม"), inp("decimals", "number", `min="0" max="4" ${bool ? "disabled" : ""}`))}
         ${field("min_value", $t("ต่ำสุด (แถบ / Setpoint)"), inp("min_value", "number", 'step="any"'))}
         ${field("max_value", $t("สูงสุด (แถบ / Setpoint)"), inp("max_value", "number", 'step="any"'))}
-        ${field("alarm_low", $t("เตือนเมื่อ ≤"), inp("alarm_low", "number", 'step="any"'), $t("สร้าง Alarm ระดับ ◆2"))}
-        ${field("alarm_high", $t("เตือนเมื่อ ≥"), inp("alarm_high", "number", 'step="any"'), $t("สร้าง Alarm ระดับ ◆2"))}
+        ${field("alarm_low", $t("เตือนเมื่อ ≤"), inp("alarm_low", "number", 'step="any"'))}
+        ${field("alarm_high", $t("เตือนเมื่อ ≥"), inp("alarm_high", "number", 'step="any"'))}
       </div>
       <div class="ds-form-grid">
-        ${field("role", $t("บทบาท"), `<select id="td-role" name="role" class="ds-select">${opts(T.ROLES, t.role ?? "")}</select>`, $t("ใช้คำนวณ OEE / พลังงาน / AI · 1 บทบาทต่อเครื่อง"))}
+        ${field("role", $t("บทบาท"), `<select id="td-role" name="role" class="ds-select">${opts(T.ROLES, t.role ?? "")}</select>`)}
         ${field("sort_order", $t("ลำดับ"), inp("sort_order", "number", 'step="1"'))}
       </div>
       <div class="ds-field" data-f="writable">
         <label class="ds-check"><input type="checkbox" name="writable" id="td-writable" ${t.writable ? "checked" : ""} ${inArea ? "" : "disabled"}
           aria-describedby="td-writable-help td-writable-err"> สั่งจากแดชบอร์ดได้ (แผงควบคุม)</label>
-        <span class="ds-help" id="td-writable-help">${inArea ? $t("อยู่ในพื้นที่คำสั่ง: D = Setpoint (ต้องกำหนดต่ำสุด/สูงสุด) · M11xx = เอาต์พุตเสมือน")
-          : $t("ใช้ได้เฉพาะพื้นที่คำสั่ง D1000–D1049 และ M1100–M1131 (ระบบไม่เขียนค่าที่อื่นใน PLC)")}</span>
+        <span class="ds-help" id="td-writable-help">${inArea ? $t("ต้องกำหนดต่ำสุด / สูงสุด")
+          : $t("เฉพาะ D1000–D1049 และ M1100–M1131")}</span>
         <span class="ds-error" id="td-writable-err"></span>
       </div>`;
     window.Role.apply($("tag-drawer"));
@@ -223,7 +223,7 @@
     // name the saved tag, not unsaved edits in the form
     const t = E.draft?.id ? (E.tags.find((x) => x.id === E.draft.id) || E.draft) : E.draft;
     if (!t?.id || window.Role.why("tags")) return;
-    const ok = await DS.confirm({ title: $t`ลบขา ${t.device} (${t.name_th})?`, body: $t("เครื่องจะหยุดอ่านขานี้ในรอบถัดไป ข้อมูลเก่าของขานี้ยังอยู่ในประวัติ"),
+    const ok = await DS.confirm({ title: $t`ลบขา ${t.device} (${t.name_th})?`, body: $t("ข้อมูลเก่ายังอยู่ในประวัติ"),
       changes: [{ label: $t("ขา"), from: `${t.device} ${t.name_th}`, to: $t("ลบ") }], okText: $t("ลบขา"), danger: true });
     if (!ok) return;
     const error = window.Role.rowsError(await E.sb.from("plc_tags").delete().eq("id", t.id).select("id"), "tags");

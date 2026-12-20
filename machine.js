@@ -52,7 +52,7 @@
     const box = $("mv-readouts");
     if (!box || !M.machine) return;
     const list = shown();
-    if (!list.length) { box.innerHTML = $t`<div class="ds-empty">ยังไม่มีขาที่แสดงผล — เพิ่มที่ Gateway &amp; อุปกรณ์ › แท็กและขา PLC</div>`; return; }
+    if (!list.length) { box.innerHTML = $t`<div class="ds-empty">ยังไม่มีขาที่แสดงผล · <a href="#devices">แท็กและขา PLC</a></div>`; return; }
     box.innerHTML = list.map((t) => `
       <div class="ds-readout" data-tag="${esc(t.tag_key)}">
         <div class="ds-label">${esc(t.name_th)} <code>${esc(t.device)}</code><span class="ds-rd-prio"></span></div>

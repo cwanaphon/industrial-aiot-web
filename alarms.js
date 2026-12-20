@@ -141,8 +141,7 @@
           <table class="ds-table"><thead><tr><th>ระดับ</th><th class="num">จำนวน</th><th class="num">สัดส่วน</th></tr></thead><tbody>
           ${[1, 2, 3, 4].map((p) => `<tr data-prio="${p}"><td>${DS.prio(p)} ${DS.PRIO_TH[p]}</td><td class="num">${perPrio[p] || 0}</td>
             <td class="num">${rows.length ? Math.round(((perPrio[p] || 0) / rows.length) * 100) : 0}%</td></tr>`).join("")}
-          </tbody></table>
-          <p class="ds-hint">แนวทางสัดส่วน: วิกฤต ~5% · สูง ~15% · ปานกลาง/ต่ำ ~80% ถ้าวิกฤตมากเกินไป ควรทบทวนเกณฑ์</p></div>
+          </tbody></table></div>
         <div><h3 class="ds-sub">10 อันดับที่เกิดบ่อย (bad actors)</h3>
           <table class="ds-table"><thead><tr><th>เครื่อง</th><th>ประเภท</th><th>ที่มา</th><th class="num">ครั้ง</th></tr></thead><tbody>
           ${top.length ? top.map(([k, n]) => { const [m, t, s] = k.split("|"); return `<tr><td class="mono">${esc(m)}</td><td>${esc(t)}</td><td>${esc(s)}</td><td class="num">${n}</td></tr>`; }).join("")
@@ -165,7 +164,7 @@
     if (!ids.length) return;
     const list = A.rows.filter((a) => ids.includes(a.id));
     if (!(await DS.confirm({ title: $t`ปิด Alarm ${ids.length} รายการ?`,
-      body: $t("ปิดเมื่อแก้ไขสาเหตุแล้ว Alarm ที่ปิดจะย้ายไปอยู่ในประวัติ (ถือว่ารับทราบด้วย)"),
+      body: $t("ปิดแล้วถือว่ารับทราบด้วย"),
       changes: list.slice(0, 3).map((a) => ({ label: `${a.machine_id}`, from: $t("ค้าง"), to: a.summary.slice(0, 28) })), okText: $t("ปิด Alarm") }))) return;
     const { error } = await A.sb.from("anomalies").update({ resolved: true }).in("id", ids);
     if (error) { DS.toast($t("ปิดไม่สำเร็จ: ") + error.message, "error", 6000); return; }
@@ -214,7 +213,7 @@
     $("al-d-title").textContent = `${TYPE_TH[a.event_type] || a.event_type} · ${a.machine_id}`;
     $("al-d-body").innerHTML = $t`
       <div class="ds-msg ${a.resolved ? "ok" : "info"}">${esc(a.summary)}</div>
-      ${a.event_type === "GATEWAY_OFFLINE" ? $t`<div class="ds-hint">ระบบปิด Alarm นี้เองเมื่อ Gateway ส่งข้อมูลกลับมา · ตรวจไฟเลี้ยงบอร์ด Wi-Fi และอินเทอร์เน็ต ดูรายละเอียดที่ <a href="#gateway">Gateway &amp; การสื่อสาร</a></div>` : ""}
+      ${a.event_type === "GATEWAY_OFFLINE" ? $t`<div class="ds-hint"><a href="#gateway">Gateway &amp; การสื่อสาร</a></div>` : ""}
       ${a.reasons?.length ? $t`<div><h3 class="ds-sub">เหตุผลที่ตรวจพบ</h3><ul class="ds-list">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
       ${a.event_type === "AI_ANOMALY" ? $t`<div><h3 class="ds-sub">คำวินิจฉัย AI (ใช้ประกอบการตัดสินใจ)</h3><div class="ds-pre">${a.ai_diagnosis_th ? esc(a.ai_diagnosis_th) : $t("AI กำลังวินิจฉัย…")}</div></div>` : ""}
       <table class="ds-table"><tbody>

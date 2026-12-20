@@ -253,7 +253,7 @@
     const n = keys.reduce((s, k) => s + series[k].length, 0);
     const t = (d) => d.toLocaleString(I18n.locale, { hour12: false, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     $("tr-note").textContent = $t`${TR.machine} · ${t(from)} – ${t(to)} · ${n.toLocaleString(I18n.locale)} จุด` +
-      (fallback ? $t(" · ฐานข้อมูลยังไม่มี trend_series: แสดงค่าเฉลี่ยอย่างเดียว ไม่มีแถบต่ำสุด–สูงสุด") : $t(" · เส้น = ค่าเฉลี่ย · แถบจาง = ต่ำสุด–สูงสุดในช่วงย่อย · เส้นประ = เกณฑ์เตือน"));
+      (fallback ? $t(" · ค่าเฉลี่ยอย่างเดียว") : "");
     $("tr-charts").innerHTML = keys.map((k) => panelHtml(meta(k), k, series[k])).join("");
     const withData = keys.filter((k) => series[k].length);
     $("tr-charts").querySelectorAll("canvas").forEach((cv, i) => TR.charts.push(drawOne(cv, meta(withData[i]), series[withData[i]], to - from)));

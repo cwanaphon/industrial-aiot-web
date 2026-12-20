@@ -183,7 +183,7 @@
   async function loadPlant() {
     if (!S.sb) { $("plant-grid").innerHTML = $t`<div class="ds-empty">กำลังโหลด…</div>`; return; }
     if (!S.machines.length) {
-      $("plant-grid").innerHTML = $t`<div class="ds-empty">ยังไม่มีเครื่องในโปรเจกต์นี้ · สร้างโปรเจกต์ เพิ่มอุปกรณ์ต่อตรง และดูโทเคนได้ที่ <a href="#project">ตั้งค่า › โปรเจกต์ &amp; ทะเบียนอุปกรณ์</a></div>`;
+      $("plant-grid").innerHTML = $t`<div class="ds-empty">ยังไม่มีเครื่องในโปรเจกต์นี้ · <a href="#project">ตั้งค่า › โปรเจกต์ &amp; ทะเบียนอุปกรณ์</a></div>`;
       return;
     }
     const ids = S.machines.map((m) => m.machine_id);

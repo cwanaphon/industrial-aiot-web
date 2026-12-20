@@ -123,7 +123,7 @@
     $("nc-proj").textContent = window.Project?.name || "-";
     if (!sb() || !window.Project?.id) { host.innerHTML = $t`<div class="ds-empty">ล็อกอินและเลือกโปรเจกต์ก่อน</div>`; return; }
     if (S.missingCols) { host.innerHTML = $t`<div class="ds-empty">ฐานข้อมูลยังไม่มีส่วนควบคุม ESP32 (migration 20261218120000_node_control)</div>`; return; }
-    if (!S.devices.length) { host.innerHTML = $t`<div class="ds-empty">โปรเจกต์นี้ยังไม่มีอุปกรณ์ต่อตรง (ESP32) · เพิ่มได้ที่ Gateway &amp; อุปกรณ์ › Input / Output</div>`; return; }
+    if (!S.devices.length) { host.innerHTML = $t`<div class="ds-empty">ยังไม่มีอุปกรณ์ในโปรเจกต์นี้</div>`; return; }
     if (document.activeElement?.closest?.("#nc-list") && document.querySelector("dialog[open]")) return;   // a confirm is open
     host.innerHTML = S.devices.map(card).join("");
   }
@@ -143,7 +143,7 @@
     const cur = S.latest.get(d?.machine_id)?.tag_values?.[key];
     const ok = await DS.confirm({
       title: $t`ยืนยันสั่ง ${dev}: ${key} → ${on ? $t("เปิด") : $t("ปิด")}`,
-      body: $t("บอร์ดรับคำสั่งภายในราว 3 วินาที ถ้าบอร์ดหลุดจากคลาวด์เกิน 30 วินาที เอาต์พุตจะปิดเอง"),
+      body: $t("เอาต์พุตปิดเองเมื่อขาดคลาวด์ 30 วินาที"),
       changes: [{ label: key, from: cur === undefined ? "-" : cur ? $t("เปิด (ON)") : $t("ปิด (OFF)"), to: on ? $t("เปิด (ON)") : $t("ปิด (OFF)") }],
       okText: $t("ส่งคำสั่ง"),
     });
@@ -159,7 +159,7 @@
     const d = S.devices.find((x) => x.gateway_id === dev);
     const ok = await DS.confirm(version ? {
       title: $t`อัปเดตเฟิร์มแวร์ ${dev} เป็น ${version} ผ่านคลาวด์?`,
-      body: $t("บอร์ดจะดาวน์โหลดในรอบส่งถัดไป ปิดเอาต์พุตทั้งหมดระหว่างอัปเดต ตรวจขนาดและ SHA-256 แล้วรีสตาร์ต · ถ้ารุ่นใหม่ต่อคลาวด์ไม่ได้ใน 3 นาที บอร์ดย้อนกลับรุ่นเดิมเอง"),
+      body: $t("เอาต์พุตทุกตัวดับระหว่างอัปเดต แล้วบอร์ดรีสตาร์ต"),
       changes: [{ label: $t("เฟิร์มแวร์"), from: d?.fw_version || $t("ไม่ทราบ"), to: version }], okText: $t("อัปเดต"),
     } : { title: $t`ยกเลิกการอัปเดตของ ${dev}?`, body: $t("ถ้าบอร์ดเริ่มดาวน์โหลดไปแล้ว การติดตั้งรอบนั้นจะทำต่อจนจบ"), okText: $t("ยกเลิกการอัปเดต") });
     if (!ok) return;
@@ -173,8 +173,8 @@
     el.checked = !want;
     const ok = await DS.confirm({
       title: $t`${want ? $t("เปิด") : $t("ปิด")}การควบคุมเครื่อง ${machine} จากเว็บ?`,
-      body: want ? $t("เปิดแล้ว operator สั่งเปิด/ปิดเอาต์พุตที่ตั้งโหมด \"สั่งจากเว็บ\" ของบอร์ดนี้ได้ (เฉพาะเปิด/ปิด ทุกคำสั่งลงบันทึกการใช้งาน)")
-        : $t("หลังปิด ปุ่มสั่งเอาต์พุตใช้ไม่ได้ ค่าที่สั่งไว้ล่าสุดยังคงอยู่จนกว่าจะเปลี่ยนผัง"),
+      body: want ? $t("Operator จะสั่งเอาต์พุตของบอร์ดนี้จากเว็บได้")
+        : $t("ค่าที่สั่งไว้ล่าสุดยังคงอยู่"),
       changes: [{ label: $t("ควบคุมจากเว็บ"), from: want ? $t("ปิด") : $t("เปิด"), to: want ? $t("เปิด") : $t("ปิด") }],
       okText: want ? $t("เปิดการควบคุม") : $t("ปิดการควบคุม"),
     });

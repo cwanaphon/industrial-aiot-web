@@ -75,6 +75,13 @@
       <button type="submit" class="btn primary">บันทึกรหัสผ่านใหม่</button>
       <p id="reset-msg" class="msg" role="alert"></p>
     </form>
+
+    <form id="wait-form" class="auth-form" data-auth-mode="wait" hidden>
+      <h1 id="wait-h" role="status">รอการอนุมัติ</h1>
+      <p id="wait-mail" class="en-mail"></p>
+      <button type="submit" class="btn primary">ตรวจอีกครั้ง</button>
+      <p class="auth-links"><a href="#" id="wait-out">ออกจากระบบ</a></p>
+    </form>
     </div>
     <footer class="en-title">
       <div><small>ระบบ</small><b>Industrial AIoT Platform</b></div>
@@ -93,6 +100,7 @@
       <div class="fr-menus" id="fr-menus" role="menubar" aria-label="เมนูโปรแกรม"></div>
       <div class="fr-title" id="fr-title" aria-hidden="true"></div>
       <div class="ds-usermenu">
+        <a class="ds-nav-n" id="acc-n" href="#users" hidden></a>
         <button class="ds-btn ghost sm" id="user-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="user-pop"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 13.5c.7-2.6 2.6-4 5-4s4.3 1.4 5 4"/></svg><span id="user-name">บัญชี</span> <span class="ds-tag" id="user-role">-</span></button>
         <div class="ds-pop" id="user-pop" hidden>
           <div class="ds-pop-sec" id="user-theme">
@@ -186,7 +194,7 @@
       <div class="fr-branch">
         <a class="ds-nav-item" href="#project" data-page="project" id="nav-project" hidden title="โปรเจกต์ &amp; ทะเบียนอุปกรณ์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5V13h12V5.5H8L6.5 3.5H2z"/></svg><span class="ds-nav-label">โปรเจกต์ &amp; ทะเบียนอุปกรณ์</span></a>
         <a class="ds-nav-item" href="#projset" data-page="projset" id="nav-projset" hidden title="ตั้งค่าโปรเจกต์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.5V8l2.5 1.5"/></svg><span class="ds-nav-label">ตั้งค่าโปรเจกต์</span></a>
-        <a class="ds-nav-item" href="#users" data-page="users" title="ผู้ใช้ &amp; สิทธิ์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="6" r="2.3"/><path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4"/><path d="M10.5 3.9a2.2 2.2 0 0 1 0 4.2M12 9.9c1 .5 1.7 1.6 2 3.1"/></svg><span class="ds-nav-label">ผู้ใช้ &amp; สิทธิ์</span></a>
+        <a class="ds-nav-item" href="#users" data-page="users" title="ผู้ใช้ &amp; สิทธิ์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="6" r="2.3"/><path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4"/><path d="M10.5 3.9a2.2 2.2 0 0 1 0 4.2M12 9.9c1 .5 1.7 1.6 2 3.1"/></svg><span class="ds-nav-label">ผู้ใช้ &amp; สิทธิ์</span><b class="ds-nav-n" id="nav-users-n" hidden></b></a>
         <a class="ds-nav-item" href="#audit" data-page="audit" id="nav-audit" hidden title="บันทึกการใช้งาน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h9v11h-9z"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg><span class="ds-nav-label">บันทึกการใช้งาน</span></a>
         <a class="ds-nav-item" href="#system" data-page="system" title="ตั้งค่าระบบ"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10"/><circle cx="6" cy="4" r="1.4"/><circle cx="10.5" cy="8" r="1.4"/><circle cx="5" cy="12" r="1.4"/></svg><span class="ds-nav-label">ตั้งค่าระบบ</span></a>
         <a class="ds-nav-item" href="#account" data-page="account" title="บัญชีของฉัน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 13.5c.7-2.6 2.6-4 5-4s4.3 1.4 5 4"/></svg><span class="ds-nav-label">บัญชีของฉัน</span></a>
@@ -756,7 +764,7 @@
       <form id="pj-dev-form" class="ds-grid" hidden>
         <div class="ds-form-grid">
           <div class="ds-field"><label for="pj-dev-id">รหัสอุปกรณ์</label><input id="pj-dev-id" class="ds-input" required maxlength="32" autocomplete="off">
-            <span class="ds-help">a-z 0-9 - _ ยาว 3–32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข</span></div>
+            </div>
           <div class="ds-field"><label for="pj-dev-machine">เครื่องที่อุปกรณ์ส่งค่าให้</label><select id="pj-dev-machine" class="ds-select"></select></div>
           <div class="ds-field"><label for="pj-dev-label">ป้ายชื่อ (ไม่บังคับ)</label><input id="pj-dev-label" class="ds-input" maxlength="60"></div>
         </div>
@@ -816,7 +824,7 @@
       <div class="ds-readout"><div class="ds-label">OEE (%)</div><div class="ds-v" id="rp-k-oee">–</div><div class="ds-hint" id="rp-k-oee-sub">–</div></div>
       <div class="ds-readout"><div class="ds-label">ชิ้นงานดี</div><div class="ds-v" id="rp-k-good">–</div><div class="ds-hint" id="rp-k-ng">–</div></div>
       <div class="ds-readout"><div class="ds-label">พลังงาน (kWh)</div><div class="ds-v" id="rp-k-kwh">–</div><div class="ds-hint">ค่าประมาณ</div></div>
-      <div class="ds-readout"><div class="ds-label">ค่าไฟ (บาท)</div><div class="ds-v" id="rp-k-cost">–</div><div class="ds-hint">ตามค่าไฟของโปรเจกต์</div></div>
+      <div class="ds-readout"><div class="ds-label">ค่าไฟ (บาท)</div><div class="ds-v" id="rp-k-cost">–</div></div>
       <div class="ds-readout"><div class="ds-label">คาร์บอน (kgCO₂e)</div><div class="ds-v" id="rp-k-co2">–</div><div class="ds-hint">ค่าประมาณ</div></div>
       <div class="ds-readout"><div class="ds-label">Alarm</div><div class="ds-v" id="rp-k-alarm">–</div><div class="ds-hint">ครั้ง</div></div>
     </div>
@@ -871,7 +879,7 @@
         <div class="ds-panel-head"><h2 id="ps-shift-h">กะทำงาน</h2><div class="ds-panel-tools"><button class="ds-btn" id="ps-shift-add" type="button">+ เพิ่มกะ</button></div></div>
         <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table" id="ps-shifts">
           <thead><tr><th>ชื่อกะ</th><th>วัน</th><th>เริ่ม</th><th>จบ</th><th>ความยาว</th><th>ใช้</th><th><span class="ds-sr">การทำงาน</span></th></tr></thead><tbody></tbody></table>
-          <div class="ds-empty" id="ps-shift-empty">ไม่มีกะ · OEE คิดจากทุกช่วงเวลา</div></div>
+          <div class="ds-empty" id="ps-shift-empty">ไม่มีกะ</div></div>
       </section>
       <section class="ds-panel" aria-labelledby="ps-hol-h">
         <div class="ds-panel-head"><h2 id="ps-hol-h">วันหยุด</h2><div class="ds-panel-tools"><button class="ds-btn" id="ps-hol-add" type="button">+ เพิ่มวันหยุด</button></div></div>
@@ -893,17 +901,23 @@
 </div>
 
 <div id="tab-users" class="tab-page" hidden>
+  <section class="ds-panel" id="us-acc" aria-labelledby="us-acc-h" hidden style="margin-bottom:12px">
+    <div class="ds-panel-head"><h2 id="us-acc-h">บัญชี</h2><div class="ds-panel-tools"><button class="ds-btn sm" id="us-acc-load" type="button">โหลดใหม่</button></div></div>
+    <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table" id="us-acc-table">
+      <thead><tr><th>อีเมล</th><th>สถานะ</th><th class="num">สมัครเมื่อ</th><th class="num">เข้าใช้ล่าสุด</th><th class="num">โปรเจกต์</th><th><span class="ds-sr">คำสั่ง</span></th></tr></thead>
+      <tbody></tbody></table></div>
+  </section>
   <div class="ds-grid cols-2">
     <section class="ds-panel" aria-labelledby="us-me-h">
       <div class="ds-panel-head"><h2 id="us-me-h">บัญชีของฉัน</h2></div>
       <div class="ds-panel-body ds-grid" id="us-me"></div>
     </section>
     <section class="ds-panel" aria-labelledby="us-grant-h">
-      <div class="ds-panel-head"><h2 id="us-grant-h">ให้สิทธิ์ผู้ใช้</h2><span class="ds-tag">Admin</span></div>
+      <div class="ds-panel-head"><h2 id="us-grant-h">ให้สิทธิ์ผู้ใช้</h2><span class="ds-tag">เจ้าของระบบ</span></div>
       <form class="ds-panel-body ds-grid" id="us-grant">
         <fieldset class="ds-grid ds-fieldset" data-perm="users" data-perm-note="us-grant-note">
           <div class="ds-form-grid">
-            <div class="ds-field"><label for="us-email">อีเมลผู้ใช้ (ต้องมีบัญชีแล้ว)</label><input id="us-email" class="ds-input" type="email" required autocomplete="off"></div>
+            <div class="ds-field"><label for="us-email">อีเมล</label><input id="us-email" class="ds-input" type="email" required autocomplete="off"></div>
             <div class="ds-field"><label for="us-role">บทบาท</label><select id="us-role" class="ds-select">
               <option value="viewer">ผู้ชม (Viewer)</option><option value="operator">Operator</option><option value="engineer">Engineer</option><option value="admin">Admin</option></select></div>
           </div>
@@ -926,8 +940,8 @@
       <div id="gk-once" hidden></div>
       <form id="gk-form" class="ds-grid" hidden>
         <div class="ds-form-grid">
-          <div class="ds-field"><label for="gk-id">รหัส Gateway</label><input id="gk-id" class="ds-input" required maxlength="32" autocomplete="off" aria-describedby="gk-id-help gk-id-err">
-            <span class="ds-help" id="gk-id-help">a-z 0-9 - _ ยาว 3–32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข</span><span class="ds-error" id="gk-id-err"></span></div>
+          <div class="ds-field"><label for="gk-id">รหัส Gateway</label><input id="gk-id" class="ds-input" required maxlength="32" autocomplete="off" title="a-z 0-9 - _" aria-describedby="gk-id-err">
+            <span class="ds-error" id="gk-id-err"></span></div>
           <div class="ds-field"><label for="gk-machine">เครื่องที่บอร์ดนี้ส่งข้อมูลให้</label><select id="gk-machine" class="ds-select"></select></div>
           <div class="ds-field"><label for="gk-label">ป้ายชื่อ (ไม่บังคับ)</label><input id="gk-label" class="ds-input" maxlength="60"></div>
         </div>
@@ -1017,25 +1031,24 @@
           <div class="ds-field"><label>กระแสปกติ (A) <input name="normal_current_a" class="ds-input num" type="number" step="0.1"></label></div>
           <div class="ds-field"><label>เกณฑ์อุณหภูมิ (°C) <input name="temp_limit_c" class="ds-input num" type="number" step="0.1" required></label></div>
           <div class="ds-field"><label>อุณหภูมิปกติ (°C) <input name="normal_temp_c" class="ds-input num" type="number" step="0.1"></label></div>
-          <div class="ds-field"><label>ค่าไฟ (บาท/kWh) <input name="electricity_rate_thb" class="ds-input num" type="number" step="0.01" min="0"></label><span class="ds-help">ว่าง = ใช้ค่าของโปรเจกต์</span></div>
-          <div class="ds-field"><label>EF (kgCO₂e/kWh) <input name="emission_factor" class="ds-input num" type="number" step="0.0001" min="0"></label><span class="ds-help">ว่าง = ใช้ค่าของโปรเจกต์</span></div>
+          <div class="ds-field"><label>ค่าไฟ (บาท/kWh) <input name="electricity_rate_thb" class="ds-input num" type="number" title="ว่าง = ใช้ค่าของโปรเจกต์" step="0.01" min="0"></label></div>
+          <div class="ds-field"><label>EF (kgCO₂e/kWh) <input name="emission_factor" class="ds-input num" type="number" title="ว่าง = ใช้ค่าของโปรเจกต์" step="0.0001" min="0"></label></div>
         </div>
         <div class="ds-form-grid" id="mf-uns-fields">
           <div class="ds-field"><label>Site <input name="site" class="ds-input" maxlength="32" pattern="[a-z0-9][a-z0-9_\-]{0,31}"></label></div>
           <div class="ds-field"><label>Area <input name="area" class="ds-input" maxlength="32" pattern="[a-z0-9][a-z0-9_\-]{0,31}"></label></div>
           <div class="ds-field"><label>Line <input name="line" class="ds-input" maxlength="32" pattern="[a-z0-9][a-z0-9_\-]{0,31}"></label></div>
-          <div class="ds-field"><span class="ds-field-label">ที่อยู่ UNS</span><code class="ds-uns" id="mf-uns">-</code><span class="ds-help">site/area/line/เครื่อง · a-z 0-9 - _</span></div>
+          <div class="ds-field"><span class="ds-field-label">ที่อยู่ UNS</span><code class="ds-uns" id="mf-uns">-</code></div>
         </div>
-        <label class="ds-check"><input type="checkbox" id="mf-cmd"> เปิดการควบคุมเครื่องนี้จากเว็บ (ต้องมีสวิตช์ Local/Remote และ Ladder ตรวจพื้นที่คำสั่ง)</label>
+        <label class="ds-check"><input type="checkbox" id="mf-cmd"> เปิดการควบคุมเครื่องนี้จากเว็บ</label>
         <details class="adv">
-          <summary>ขั้นสูง: แผนที่ Modbus TCP (ใช้เฉพาะเมื่อเลือก Modbus TCP)</summary>
+          <summary>Modbus TCP</summary>
           <div class="ds-form-grid">
             <div class="ds-field"><label>X0 = Input เลข <input name="mb_x_base" class="ds-input num" type="number" min="0" required></label></div>
             <div class="ds-field"><label>Y0 = Coil เลข <input name="mb_y_base" class="ds-input num" type="number" min="0" required></label></div>
             <div class="ds-field"><label>M0 = Coil เลข <input name="mb_m_base" class="ds-input num" type="number" min="0" required></label></div>
             <div class="ds-field"><label>D0 = Register เลข <input name="mb_d_base" class="ds-input num" type="number" min="0" required></label></div>
           </div>
-          <p class="ds-hint">ต้องตรงกับ GX Works3 › Module Parameter › Ethernet Port › MODBUS/TCP Device Assignment ค่าเริ่มต้น: X0=0, Y0=0, M0=8192, D0=0</p>
         </details>
       </fieldset>
       <p id="mf-msg" class="ds-hint" role="status" style="padding:0 12px 12px"></p>
@@ -1403,7 +1416,7 @@
 </aside>
 
   <footer class="muted small foot">
-    <span id="foot-rt">Realtime: -</span> · พลังงานคำนวณจากกระแสที่ PLC ประมาณ (D6) ใช้อัตรา <span id="foot-rate">-</span> บาท/kWh และ EF <span id="foot-ef">-</span> kgCO₂e/kWh
+    <span id="foot-rt">Realtime: -</span> · <span id="foot-rate">-</span> บาท/kWh · EF <span id="foot-ef">-</span> kgCO₂e/kWh
   </footer>
   </main>
     <section class="fr-out" id="fr-out" aria-labelledby="fr-out-h" hidden>

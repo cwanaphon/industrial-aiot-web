@@ -213,7 +213,7 @@
     }
     const r = route({ obstacles, wires: todo, grid: 20, margin: 14, stub: 22 }, opt?.quick);
     const bad = new Set(r.failed);
-    const wires = todo.map((w) => { const m = meta.get(w.id); return { ...m, pts: m.end ? [...r.paths[w.id], m.end] : r.paths[w.id], failed: bad.has(w.id) }; });
+    const wires = todo.map((w) => { const m = meta.get(w.id); return { ...m, from: w.from, to: w.to, auto: r.paths[w.id], pts: m.end ? [...r.paths[w.id], m.end] : r.paths[w.id], failed: bad.has(w.id), noWay: bad.has(w.id) }; });
     return { lay, parts: items, wires, failed: r.failed, shared: r.shared, bounds: boundsOf([lay.rect, ...[...items.values()].map((i) => i.rect)], wires, 50) };
   }
 
@@ -339,7 +339,7 @@
     if (psu) for (const p of psu.g.pins) { const k = { "+V": "@+24V", "−V": "@0V" }[p.name] || "@" + p.name; feed(`psu|${k}`, k, { x: psu.x + p.x, y: psu.y + p.y, dir: p.dir, owner: "psu" }, ways.get(`psu|${k}`)); }
     const r = route({ obstacles, wires: todo, grid: 28, margin: 18, stub: 28 }, opt?.quick);
     const bad = new Set(r.failed);
-    const wires = todo.map((w) => ({ ...meta.get(w.id), pts: r.paths[w.id], failed: bad.has(w.id) }));
+    const wires = todo.map((w) => ({ ...meta.get(w.id), from: w.from, to: w.to, auto: r.paths[w.id], pts: r.paths[w.id], failed: bad.has(w.id), noWay: bad.has(w.id) }));
     return { geo: base.g, body: base.body, adapters: base.adapters, terms: base.terms, strips, psu, devices: items, wires, failed: r.failed, shared: r.shared, base, bounds: boundsOf(obstacles, wires, 90) };
   }
 
@@ -519,6 +519,60 @@
     return { unit, rails, wires, tags, items, model: M.id };
   }
 
+  // =====================================================================================
+  // wires moved by hand: a bend is { to: the key the wire goes to, pts: the corners between its two ends }
+  // =====================================================================================
+  const UD = (dir) => dir === "T" || dir === "B", AHEAD = { T: -1, L: -1, B: 1, R: 1 }, STUB = 20;
+  /** corners only: no point twice, none in the middle of a straight run */
+  function corners(pts) {
+    const out = [];
+    for (const p of pts) {
+      const a = out[out.length - 1], b = out[out.length - 2];
+      if (a && a[0] === p[0] && a[1] === p[1]) continue;
+      if (b && ((b[0] === a[0] && a[0] === p[0]) || (b[1] === a[1] && a[1] === p[1]))) out.pop();
+      out.push([p[0], p[1]]);
+    }
+    return out;
+  }
+  /** is this run of corners a wire that leaves both ends the way their pins point? */
+  function fits(w, pts) {
+    const n = pts.length - 1, ahead = (end, next) => { const i = UD(end.dir) ? 1 : 0; return pts[next][1 - i] === pts[next ? (next === 1 ? 0 : n) : n][1 - i] && (pts[next][i] - (next === 1 ? pts[0] : pts[n])[i]) * AHEAD[end.dir] >= 8; };
+    return n >= 1 && pts.every((p, i) => !i || p[0] === pts[i - 1][0] || p[1] === pts[i - 1][1]) && ahead(w.from, 1) && ahead(w.to, n - 1);
+  }
+  /** the way of a wire through its own corners; the first and last one follow the pins. null = it no longer fits: the routed way is used */
+  function bent(w, bend) {
+    const key = w.target ?? w.key;
+    if (!bend || bend.to !== key || !Array.isArray(bend.pts) || !bend.pts.length) return null;
+    const m = bend.pts.map((p) => [+p[0], +p[1]]), s = w.auto[0], e = w.auto[w.auto.length - 1];
+    m[0][UD(w.from.dir) ? 0 : 1] = s[UD(w.from.dir) ? 0 : 1];
+    m[m.length - 1][UD(w.to.dir) ? 0 : 1] = e[UD(w.to.dir) ? 0 : 1];
+    const pts = corners([s, ...m, e]);
+    return fits(w, pts) ? pts : null;
+  }
+  const lay = (w, pts) => { w.way = pts; w.pts = w.end ? [...pts, w.end] : pts; return w; };
+  /** puts the wires moved by hand on their own way; of(wire) -> its bend */
+  function applyBends(sc, of) {
+    for (const w of sc.wires) { const own = w.kind === "feed" ? null : bent(w, of(w)); lay(w, own || w.auto); w.own = !!own; w.failed = !own && w.noWay; }
+    return sc;
+  }
+  /** moves straight run i of a wire to `at` (x of a vertical run, y of a horizontal one); the runs at the pins keep a short piece */
+  function shift(w, way, i, at) {
+    let pts = way.map((p) => [...p]);
+    const n = pts.length - 1, stub = (p, end, len) => { const q = [...p], k = min(STUB, len / 3); q[UD(end.dir) ? 1 : 0] += AHEAD[end.dir] * k; return q; };
+    const len = abs(pts[i][0] - pts[i + 1][0]) + abs(pts[i][1] - pts[i + 1][1]), a = [], b = [];
+    if (i === 0) { const q = stub(pts[0], w.from, len); a.push(pts[0], q, [...q]); }
+    if (i === n - 1) { const q = stub(pts[n], w.to, len); b.push([...q], q, pts[n]); }
+    const up = pts[i][0] === pts[i + 1][0], c = up ? 0 : 1;
+    const run = [i === 0 ? a.pop() : pts[i], i === n - 1 ? b.shift() : pts[i + 1]];
+    let to = round(at / 10) * 10;
+    if (i === 1 && UD(w.from.dir) !== up) to = AHEAD[w.from.dir] > 0 ? max(to, pts[0][c] + 10) : min(to, pts[0][c] - 10);
+    if (i === n - 2 && UD(w.to.dir) !== up) to = AHEAD[w.to.dir] > 0 ? max(to, pts[n][c] + 10) : min(to, pts[n][c] - 10);
+    run[0][c] = run[1][c] = to;
+    pts = corners([...(i === 0 ? a : pts.slice(0, i)), ...run, ...(i === n - 1 ? b : pts.slice(i + 2))]);
+    return fits(w, pts) ? pts : null;
+  }
+  const bendOf = (w) => ({ to: w.target ?? w.key, pts: w.way.slice(1, -1).map((p) => p.map(round)) });
+
   const partRect = (B, p) => partItem(B, p).rect, devRect = (L, design, d) => devItem(L, design, d).rect;   // drawing + name, absolute
-  window.HwScene = { partRect, devRect, drawBoard, drawPlc, roundPath, boardUnit, board, plc, boardLay, sideOf, spotPart, spotDevice, settlePart, settleDevice, arrangeBoard, arrangePlc, followBoard, followPlc, frame, tlen, hit, PG, BG };
+  window.HwScene = { applyBends, shift, bendOf, lay, partRect, devRect, drawBoard, drawPlc, roundPath, boardUnit, board, plc, boardLay, sideOf, spotPart, spotDevice, settlePart, settleDevice, arrangeBoard, arrangePlc, followBoard, followPlc, frame, tlen, hit, PG, BG };
 })();

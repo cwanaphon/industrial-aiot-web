@@ -1,6 +1,8 @@
-/* Roles (Contract v2 §5): viewer < operator < engineer < admin, read from RPC my_role().
+/* Roles (Contract v2 §5): viewer < operator < engineer < admin, read from RPC my_role(), and the one owner of the platform.
  *   await Role.load(sb)            -> role text (cached per session)
  *   Role.role / Role.th(role)      -> "engineer" / "Engineer (วิศวกร)"
+ *   Role.account / Role.blocked    -> { status: owner|approved|waiting|rejected|suspended, waiting } (RPC my_account) / status when it may not go in
+ *   Role.owner                     -> bool      the platform owner: accounts, platform roles, system settings, backups
  *   Role.can(action)               -> bool      actions: ack, command, tags, machine, settings, gateways, users
  *   Role.why(action)               -> "" or the Thai reason the action is not allowed (show it, never disable silently)
  *   Role.rowsError(res, action)    -> error for an update/delete that RLS turned into 0 rows (call it with .select())
@@ -14,19 +16,20 @@ window.Role = (() => {
   "use strict";
   const ORDER = ["viewer", "operator", "engineer", "admin"];
   const TH = { viewer: $t("ผู้ชม (Viewer)"), operator: $t("Operator (พนักงานควบคุมเครื่อง)"), engineer: $t("Engineer (วิศวกร)"), admin: $t("Admin (ผู้ดูแลระบบ)") };
-  const SHORT = { viewer: $t("ผู้ชม"), operator: "Operator", engineer: "Engineer", admin: "Admin" };
+  const SHORT = { viewer: $t("ผู้ชม"), operator: "Operator", engineer: "Engineer", admin: "Admin", owner: $t("เจ้าของระบบ") };
   // minimum role per action (same table as docs/UX_Information_Architecture.md §5 and Contract v2 §5)
-  const NEED = { ack: "operator", command: "operator", tags: "engineer", machine: "engineer", settings: "admin", gateways: "admin", users: "admin" };
+  const NEED = { ack: "operator", command: "operator", tags: "engineer", machine: "engineer", settings: "owner", gateways: "admin", users: "owner" };
   const LEGACY_OPEN = new Set(["tags", "machine", "settings"]);      // old RLS: any signed-in user
 
-  const R = { role: "viewer", legacy: false, email: "", loaded: null, sb: null };
+  const R = { role: "viewer", legacy: false, email: "", account: null, loaded: null, sb: null };
   const rank = (r) => Math.max(0, ORDER.indexOf(r));
 
   async function load(sb) {
     if (R.loaded && R.sb === sb) return R.loaded;
     R.sb = sb;
     R.loaded = (async () => {
-      const [{ data: u }, mr] = await Promise.all([sb.auth.getUser(), sb.rpc("my_role")]);
+      const [{ data: u }, mr, ac] = await Promise.all([sb.auth.getUser(), sb.rpc("my_role"), sb.rpc("my_account")]);
+      R.account = ac.error ? null : ac.data;                     // older database: no approval, admins are the owners
       R.email = u?.user?.email || "";
       if (!mr.error && ORDER.includes(mr.data)) { R.role = mr.data; R.legacy = false; }
       else {
@@ -41,12 +44,13 @@ window.Role = (() => {
     })();
     return R.loaded;
   }
-  function reset() { Object.assign(R, { role: "viewer", legacy: false, email: "", loaded: null, sb: null }); delete document.documentElement.dataset.role; }
+  function reset() { Object.assign(R, { role: "viewer", legacy: false, email: "", account: null, loaded: null, sb: null }); delete document.documentElement.dataset.role; }
   window.addEventListener("plc:logout", reset);
 
-  const atLeast = (r) => rank(R.role) >= rank(r);
+  const isOwner = () => (R.account?.status ? R.account.status === "owner" : R.role === "admin" && !R.legacy);
+  const atLeast = (r) => (r === "owner" ? isOwner() : rank(R.role) >= rank(r));
   const can = (action) => (R.legacy && LEGACY_OPEN.has(action)) || atLeast(NEED[action] || "admin");
-  const why = (action) => (can(action) ? "" : $t`ต้องเป็น ${SHORT[NEED[action] || "admin"]} ขึ้นไป (บัญชีนี้: ${SHORT[R.role]})`);
+  const why = (action) => (can(action) ? "" : NEED[action] === "owner" ? $t("เฉพาะเจ้าของระบบ") : $t`ต้องเป็น ${SHORT[NEED[action] || "admin"]} ขึ้นไป (บัญชีนี้: ${SHORT[R.role]})`);
 
   // RLS does not raise on a forbidden UPDATE/DELETE: it matches 0 rows. Ask for the rows back (.select()) and check.
   function rowsError(res, action) {
@@ -60,15 +64,17 @@ window.Role = (() => {
       const reason = why(el.dataset.perm);
       if (el.hasAttribute("data-perm-hide")) { el.hidden = !!reason; return; }
       if ("disabled" in el) el.disabled = !!reason;
-      if (reason) el.title = reason; else if (el.title.startsWith($t("ต้องเป็น "))) el.title = "";
+      if (reason) { el.title = reason; el.dataset.permWhy = ""; } else if ("permWhy" in el.dataset) { el.title = ""; delete el.dataset.permWhy; }
       const note = el.dataset.permNote && document.getElementById(el.dataset.permNote);
-      if (note) { note.hidden = !reason; note.textContent = reason ? $t`อ่านอย่างเดียว: ${reason}` : ""; }
+      if (note) { note.hidden = !reason; note.textContent = reason; }
     });
   }
 
   return {
-    load, apply, can, why, atLeast, rowsError, ORDER, NEED, TH, SHORT,
-    get role() { return R.role; }, get legacy() { return R.legacy; }, get email() { return R.email; },
+    load, reset, apply, can, why, atLeast, rowsError, ORDER, NEED, TH, SHORT,
+    get role() { return R.role; }, get owner() { return isOwner(); }, get account() { return R.account; },
+    get blocked() { const s = R.account?.status; return s && s !== "owner" && s !== "approved" ? s : ""; },
+    get legacy() { return R.legacy; }, get email() { return R.email; },
     th: (r) => TH[r] || r,
   };
 })();

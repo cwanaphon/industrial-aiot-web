@@ -58,7 +58,7 @@
     logout: { label: $t("ออกจากระบบ"), run: () => press("btn-logout") },
     undo: { label: $t("ย้อนกลับ"), key: "Ctrl+Z", icon: I.undo, why: () => onDesign() || (B().st.undo.length ? "" : $t("ยังไม่มีอะไรให้ย้อน")), run: () => B().undo() },
     redo: { label: $t("ทำซ้ำ"), key: "Ctrl+Y", icon: I.redo, why: () => onDesign() || (B().st.redo.length ? "" : $t("ยังไม่มีอะไรให้ทำซ้ำ")), run: () => B().redo() },
-    remove: { label: $t("ลบรายการที่เลือก"), key: "Delete", why: () => onDesign() || (B().st.selected && B().itemOf(B().st.selected) ? "" : $t("ยังไม่ได้เลือกรายการ")), run: () => B().remove(B().st.selected) },
+    remove: { label: $t("ลบรายการที่เลือก"), key: "Delete", why: () => onDesign() || (B().st.wireSel || (B().st.selected && B().itemOf(B().st.selected)) ? "" : $t("ยังไม่ได้เลือกรายการ")), run: () => B().removeSelected() },
     arrange: { label: $t("จัดวางผังใหม่"), key: "R", why: onDesign, run: () => press("bd-arrange") },
     unwire: { label: $t("ถอดสายทั้งหมด"), why: onDesign, run: () => press("bd-unwire") },
     clear: { label: $t("ล้างผัง"), why: onDesign, run: () => press("bd-clear") },
@@ -481,7 +481,7 @@
     const m = window.Shell.machine, p = PAGES[page()];
     $("fr-where").textContent = [window.Project?.name, m?.machine_id].filter(Boolean).join(" › ");
     $("fr-title").textContent = [window.Project?.name, p.tab || p.title].filter(Boolean).join(" — ");
-    $("fr-role").textContent = window.Project?.sb ? window.Role?.SHORT[window.Role.role] || "" : "";
+    $("fr-role").textContent = window.Project?.sb ? window.Role?.SHORT[window.Role.owner ? "owner" : window.Role.role] || "" : "";
   }
   const banner = $("alarm-banner");
   new MutationObserver(() => {

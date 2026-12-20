@@ -419,7 +419,7 @@ window.HwRules = (() => {
       for (const p of parts) {
         const def = PARTS[p.type], v = variantOf(p);
         const gpioOf = (name) => { const h = HEADER.get(wiresOf(p)[name]); return h ? h.gpio : undefined; };
-        const view = { x: Math.round(p.x || 0), y: Math.round(p.y || 0), unit: p.unit, wires: { ...wiresOf(p) }, tags: p.tags.map(({ hi, lo, show, ...t }) => t) };   // alarm limits belong to the tag table
+        const view = { x: Math.round(p.x || 0), y: Math.round(p.y || 0), unit: p.unit, wires: { ...wiresOf(p) }, ...(p.bends && Object.keys(p.bends).length ? { bends: p.bends } : {}), tags: p.tags.map(({ hi, lo, show, ...t }) => t) };   // alarm limits belong to the tag table
         const fp = fwParts(p.type);
         if (fp.length > 1 || fp[0].pins) {
           const first = list.length;
@@ -457,7 +457,7 @@ window.HwRules = (() => {
         if (!def) continue;
         const variant = x.view?.src?.variant ?? x.variant;
         const p = { uid: "p" + (++seq), type, variant: def.variants[variant] ? variant : def.defaultVariant,
-          x: x.view?.x ?? 40, y: x.view?.y ?? 40, ...(x.view?.unit ? { unit: x.view.unit } : {}), mode: x.mode || def.defaultMode || null,
+          x: x.view?.x ?? 40, y: x.view?.y ?? 40, ...(x.view?.unit ? { unit: x.view.unit } : {}), ...(x.view?.bends ? { bends: x.view.bends } : {}), mode: x.mode || def.defaultMode || null,
           tags: Array.isArray(x.view?.tags) ? x.view.tags.map((t) => ({ ...t })) : def.tags.map((t, i) => ({ ...t, key: x.keys?.[i] || t.key })),
           wires: {} };
         if (Array.isArray(x.lin) && String(x.lin) !== String(linOf(p))) p.lin = x.lin.map(Number);   // the user's calibration
