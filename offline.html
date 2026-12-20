@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14181d">
+  <title>No internet — Industrial AIoT Platform</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fff; color: #14181d; font: 15px/1.6 "Sarabun", "Leelawadee UI", Tahoma, sans-serif; }
+    main { padding: 32px; text-align: center; }
+    svg { display: block; margin: 0 auto 20px; }
+    h1 { margin: 0 0 20px; font-size: 20px; font-weight: 600; }
+    button { height: 40px; padding: 0 22px; border: 0; border-radius: 2px; background: #14181d; color: #fff; font: inherit; cursor: pointer; }
+    button:focus-visible { outline: 2px solid #14181d; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <svg width="64" height="64" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#14181d"/><path d="M296 56 120 288h120l-32 168 184-240H268z" transform="translate(35.84 35.84) scale(0.86)" fill="#ffc400"/></svg>
+    <h1 id="t">No internet</h1><button id="b" type="button">Try again</button>
+  </main>
+  <script>
+    // this page stands alone (it is all that works without a connection), so its two texts are here and not in i18n_en.js
+    try { if (localStorage.getItem("plc.lang") === "th") { document.documentElement.lang = "th"; document.getElementById("t").textContent = "ไม่มีอินเทอร์เน็ต"; document.getElementById("b").textContent = "ลองใหม่"; } } catch { /* no storage */ }
+    document.getElementById("b").addEventListener("click", () => location.reload()); addEventListener("online", () => location.reload());
+  </script>
+</body>
+</html>

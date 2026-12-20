@@ -12,9 +12,9 @@
   const { esc, fmt } = W;
 
   const C = { sb: null, machine: null, tags: [], row: null, canWrite: null, gwAt: null, history: [], channel: null };
-  const KIND_TH = { start: "เดินเครื่อง", stop: "หยุดเครื่อง", reset: "รีเซ็ต Alarm", setpoint: "ตั้งค่า", output: "สั่งเอาต์พุต" };
-  const STATUS_TH = { pending: "⏳ รอส่ง", sent: "➜ ถึง Gateway", done: "✓ สำเร็จ", failed: "✕ ไม่สำเร็จ", expired: "⌛ หมดอายุ" };
-  const STATE_TH = { 0: "หยุด", 1: "กำลังผลิต", 2: "ว่าง", 3: "Alarm" };
+  const KIND_TH = { start: $t("เดินเครื่อง"), stop: $t("หยุดเครื่อง"), reset: $t("รีเซ็ต Alarm"), setpoint: $t("ตั้งค่า"), output: $t("สั่งเอาต์พุต") };
+  const STATUS_TH = { pending: $t("⏳ รอส่ง"), sent: $t("➜ ถึง Gateway"), done: $t("✓ สำเร็จ"), failed: $t("✕ ไม่สำเร็จ"), expired: $t("⌛ หมดอายุ") };
+  const STATE_TH = { 0: $t("หยุด"), 1: $t("กำลังผลิต"), 2: $t("ว่าง"), 3: "Alarm" };
   const SP_RE = /^D10[0-4]\d$/, OUT_RE = /^M11([0-2]\d|3[01])$/;
 
   window.addEventListener("plc:context", async (e) => {
@@ -69,11 +69,11 @@
   function blocked(kind) {
     const r = window.Role.why("command");
     if (r) return r;
-    if (!C.machine?.cmd_enabled) return "เครื่องนี้ยังไม่เปิดการควบคุมจากเว็บ (Engineer เปิดได้ที่ วิศวกรรม › อุปกรณ์ & ขา PLC)";
-    if (C.machine?.protocol !== "slmp") return "การควบคุมใช้ได้เฉพาะโปรโตคอล SLMP";
-    if (C.canWrite === false) return "Gateway ยังไม่เปิดการเขียน (พิมพ์ set write on ที่ Serial Monitor ของบอร์ด)";
-    if (!gwOnline()) return "Gateway ขาดการติดต่อ: คำสั่งจะหมดอายุก่อนถึง PLC";
-    if (kind !== "stop" && remoteState() === false) return "ตู้อยู่โหมด Local: สั่งจากเว็บได้เฉพาะหยุดเครื่อง";
+    if (!C.machine?.cmd_enabled) return $t("เครื่องนี้ยังไม่เปิดการควบคุมจากเว็บ (Engineer เปิดได้ที่ Gateway & อุปกรณ์ › แท็กและขา PLC)");
+    if (C.machine?.protocol !== "slmp") return $t("การควบคุมใช้ได้เฉพาะโปรโตคอล SLMP");
+    if (C.canWrite === false) return $t("Gateway ยังไม่เปิดการเขียน (พิมพ์ set write on ที่ Serial Monitor ของบอร์ด)");
+    if (!gwOnline()) return $t("Gateway ขาดการติดต่อ: คำสั่งจะหมดอายุก่อนถึง PLC");
+    if (kind !== "stop" && remoteState() === false) return $t("ตู้อยู่โหมด Local: สั่งจากเว็บได้เฉพาะหยุดเครื่อง");
     return "";
   }
 
@@ -82,7 +82,7 @@
     if (!$("faceplate") || !C.machine) return;
     const sps = C.tags.filter((t) => t.enabled && t.writable && SP_RE.test(t.device));
     $("fp-sp-sec").hidden = !sps.length;
-    $("fp-setpoints").innerHTML = sps.map((t) => `
+    $("fp-setpoints").innerHTML = sps.map((t) => $t`
       <form class="ds-fp-item" data-tag="${esc(t.tag_key)}">
         <div class="ds-readout sm"><div class="ds-label">${esc(t.name_th)} <code>${esc(t.device)}</code></div>
           <div class="ds-v"><span data-cur="${esc(t.tag_key)}">-</span> <small>${esc(t.unit || "")}</small></div></div>
@@ -96,7 +96,7 @@
       </form>`).join("");
     const outs = C.tags.filter((t) => t.enabled && t.writable && OUT_RE.test(t.device));
     $("fp-out-sec").hidden = !outs.length;
-    $("fp-outputs").innerHTML = outs.map((t) => `
+    $("fp-outputs").innerHTML = outs.map((t) => $t`
       <div class="ds-fp-out" data-tag="${esc(t.tag_key)}">
         <span class="ds-bit" data-bit="${esc(t.tag_key)}"><i aria-hidden="true"></i><b>${esc(t.device)}</b> ${esc(t.name_th)} <em data-cur="${esc(t.tag_key)}">-</em></span>
         <span class="ds-btn-row"><button class="ds-btn sm" type="button" data-out="1" data-kind="output">เปิด</button><button class="ds-btn sm" type="button" data-out="0" data-kind="output">ปิด</button></span>
@@ -116,14 +116,14 @@
     const r = remoteState();
     const mode = $("fp-mode");
     mode.className = "ds-mode" + (r === null ? "" : r ? " remote" : " local");
-    mode.textContent = r === null ? "ไม่ทราบโหมด" : r ? "REMOTE" : "LOCAL";
-    mode.title = r === null ? 'ยังไม่ได้ตั้งขาบทบาท "สวิตช์ Local/Remote" (เช่น X10)' : r ? "ตู้อยู่ Remote: รับคำสั่งจากเว็บ" : "ตู้อยู่ Local: ควบคุมที่ตู้เท่านั้น";
+    mode.textContent = r === null ? $t("ไม่ทราบโหมด") : r ? "REMOTE" : "LOCAL";
+    mode.title = r === null ? $t('ยังไม่ได้ตั้งขาบทบาท "สวิตช์ Local/Remote" (เช่น X10)') : r ? $t("ตู้อยู่ Remote: รับคำสั่งจากเว็บ") : $t("ตู้อยู่ Local: ควบคุมที่ตู้เท่านั้น");
     const row = C.row;
     const stale = !row || Date.now() - new Date(row.recorded_at).getTime() > 15000;
-    const [cls, txt] = !row ? ["unknown", "ไม่มีข้อมูล"] : stale ? ["offline", "ขาดการติดต่อ"]
-      : [{ 0: "stop", 1: "run", 2: "idle", 3: "alarm" }[row.machine_status] || "unknown", STATE_TH[row.machine_status] || "ไม่ทราบ"];
-    $("fp-status").innerHTML = `<h4>สถานะ</h4><div class="ds-btn-row"><span class="ds-state ${cls}">${txt}</span>
-      <span class="ds-hint">${r === null ? "โหมดตู้: ไม่ทราบ" : r ? "โหมดตู้: Remote (รับคำสั่งจากเว็บ)" : "โหมดตู้: Local (ควบคุมที่ตู้)"}</span></div>`;
+    const [cls, txt] = !row ? ["unknown", $t("ไม่มีข้อมูล")] : stale ? ["offline", $t("ขาดการติดต่อ")]
+      : [{ 0: "stop", 1: "run", 2: "idle", 3: "alarm" }[row.machine_status] || "unknown", STATE_TH[row.machine_status] || $t("ไม่ทราบ")];
+    $("fp-status").innerHTML = $t`<h4>สถานะ</h4><div class="ds-btn-row"><span class="ds-state ${cls}">${txt}</span>
+      <span class="ds-hint">${r === null ? $t("โหมดตู้: ไม่ทราบ") : r ? $t("โหมดตู้: Remote (รับคำสั่งจากเว็บ)") : $t("โหมดตู้: Local (ควบคุมที่ตู้)")}</span></div>`;
     renderBlocked();
   }
 
@@ -139,21 +139,21 @@
     const why = blocked("start"), whyStop = blocked("stop");
     const el = $("fp-why");
     el.hidden = !why;
-    el.textContent = why ? (whyStop ? `ใช้ไม่ได้: ${why}` : `ใช้ไม่ได้ (ยกเว้นหยุดเครื่อง): ${why}`) : "";
+    el.textContent = why ? (whyStop ? $t`ใช้ไม่ได้: ${why}` : $t`ใช้ไม่ได้ (ยกเว้นหยุดเครื่อง): ${why}`) : "";
   }
 
   function renderHistory() {
     const body = $("ctl-history")?.tBodies[0];
     if (!body) return;
-    if (!C.history.length) { body.innerHTML = `<tr><td colspan="3"><span class="ds-hint">ยังไม่มีคำสั่ง</span></td></tr>`; return; }
+    if (!C.history.length) { body.innerHTML = $t`<tr><td colspan="3"><span class="ds-hint">ยังไม่มีคำสั่ง</span></td></tr>`; return; }
     body.innerHTML = C.history.map((c) => {
       const t = C.tags.find((x) => x.tag_key === c.tag_key);
       const what = c.kind === "setpoint" ? `${esc(t?.name_th || c.device)} = ${fmt(c.value, t?.decimals || 0)} ${esc(t?.unit || "")}`
-        : c.kind === "output" ? `${esc(t?.name_th || c.device)} → ${Number(c.value) ? "เปิด" : "ปิด"}` : KIND_TH[c.kind] || esc(c.kind);
+        : c.kind === "output" ? `${esc(t?.name_th || c.device)} → ${Number(c.value) ? $t("เปิด") : $t("ปิด")}` : KIND_TH[c.kind] || esc(c.kind);
       return `<tr title="${esc(`${c.requested_email || ""} ${c.reason || ""}`.trim())}">
-        <td class="num">${esc(new Date(c.created_at).toLocaleTimeString("th-TH", { hour12: false }))}</td>
+        <td class="num">${esc(new Date(c.created_at).toLocaleTimeString(I18n.locale, { hour12: false }))}</td>
         <td>${what}<div class="ds-hint"><code>${esc(c.device)}</code> · ${esc((c.requested_email || "-").split("@")[0])}</div></td>
-        <td>${STATUS_TH[c.status] || esc(c.status)}${c.reason && (c.status === "failed" || c.status === "expired") ? `<div class="ds-hint">${esc(c.reason)}</div>` : ""}</td></tr>`;
+        <td>${STATUS_TH[c.status] || esc(c.status)}${c.reason && (c.status === "failed" || c.status === "expired") ? `<div class="ds-hint">${esc(I18n.say(c.reason))}</div>` : ""}</td></tr>`;
     }).join("");
   }
 
@@ -162,27 +162,27 @@
     const why = blocked(kind);
     if (why) { DS.toast(why, "error", 6000); return; }
     const ok = await DS.confirm({
-      title: `ยืนยันสั่ง ${C.machine.machine_id}: ${label}`,
-      body: "คำสั่งถึง PLC ภายในราว 2–4 วินาที Ladder จะตรวจสวิตช์ Local/Remote, interlock และช่วงค่าก่อนทำตาม",
-      changes: [change], okText: "ส่งคำสั่ง",
+      title: $t`ยืนยันสั่ง ${C.machine.machine_id}: ${label}`,
+      body: $t("คำสั่งถึง PLC ภายในราว 2–4 วินาที Ladder จะตรวจสวิตช์ Local/Remote, interlock และช่วงค่าก่อนทำตาม"),
+      changes: [change], okText: $t("ส่งคำสั่ง"),
     });
     if (!ok) return;
     const { error } = await C.sb.rpc("request_command", {
       p_machine_id: C.machine.machine_id, p_kind: kind, p_tag_key: tagKey ?? null, p_value: value ?? null,
     });
-    if (error) { DS.toast("สั่งไม่สำเร็จ: " + error.message, "error", 7000); return; }
-    DS.toast(`ส่งคำสั่ง "${label}" แล้ว ดูผลที่ คำสั่งล่าสุด`, "ok");
+    if (error) { DS.toast($t("สั่งไม่สำเร็จ: ") + error.message, "error", 7000); return; }
+    DS.toast($t`ส่งคำสั่ง "${label}" แล้ว ดูผลที่ คำสั่งล่าสุด`, "ok");
     await loadHistory(); renderHistory();
   }
 
-  const stateNow = () => (C.row ? STATE_TH[C.row.machine_status] || "ไม่ทราบ" : "ไม่มีข้อมูล");
+  const stateNow = () => (C.row ? STATE_TH[C.row.machine_status] || $t("ไม่ทราบ") : $t("ไม่มีข้อมูล"));
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.("#faceplate [data-cmd]");
     if (b) {
       const k = b.dataset.cmd;
-      const to = { start: "สั่งเดิน", stop: "สั่งหยุด", reset: "ล้าง Alarm" }[k];
-      const from = k === "reset" ? (C.row?.alarm_code ? `Alarm ${C.row.alarm_code}` : "ไม่มี Alarm") : stateNow();
-      send(k, null, null, KIND_TH[k], { label: k === "reset" ? "Alarm" : "สถานะเครื่อง", from, to });
+      const to = { start: $t("สั่งเดิน"), stop: $t("สั่งหยุด"), reset: $t("ล้าง Alarm") }[k];
+      const from = k === "reset" ? (C.row?.alarm_code ? `Alarm ${C.row.alarm_code}` : $t("ไม่มี Alarm")) : stateNow();
+      send(k, null, null, KIND_TH[k], { label: k === "reset" ? "Alarm" : $t("สถานะเครื่อง"), from, to });
     }
     const o = e.target.closest?.("#faceplate [data-out]");
     if (o) {
@@ -190,8 +190,8 @@
       const t = C.tags.find((x) => x.tag_key === tag);
       const cur = values()[tag];
       const on = o.dataset.out === "1";
-      send("output", tag, on ? 1 : 0, `${t?.name_th || tag} → ${on ? "เปิด" : "ปิด"}`,
-        { label: `${t?.name_th || tag} (${t?.device || ""})`, from: cur === undefined ? "-" : cur ? "เปิด (ON)" : "ปิด (OFF)", to: on ? "เปิด (ON)" : "ปิด (OFF)" });
+      send("output", tag, on ? 1 : 0, `${t?.name_th || tag} → ${on ? $t("เปิด") : $t("ปิด")}`,
+        { label: `${t?.name_th || tag} (${t?.device || ""})`, from: cur === undefined ? "-" : cur ? $t("เปิด (ON)") : $t("ปิด (OFF)"), to: on ? $t("เปิด (ON)") : $t("ปิด (OFF)") });
     }
   });
   document.addEventListener("submit", (e) => {
@@ -201,9 +201,9 @@
     const t = C.tags.find((x) => x.tag_key === f.dataset.tag);
     const input = f.elements.v;
     const v = input.value === "" ? NaN : Number(input.value);
-    const bad = !Number.isFinite(v) ? "ใส่ค่าที่จะตั้งก่อน"
+    const bad = !Number.isFinite(v) ? $t("ใส่ค่าที่จะตั้งก่อน")
       : (t.min_value !== null && v < Number(t.min_value)) || (t.max_value !== null && v > Number(t.max_value))
-        ? `ค่าต้องอยู่ระหว่าง ${fmt(t.min_value, t.decimals || 0)} ถึง ${fmt(t.max_value, t.decimals || 0)} ${t.unit || ""}` : "";
+        ? $t`ค่าต้องอยู่ระหว่าง ${fmt(t.min_value, t.decimals || 0)} ถึง ${fmt(t.max_value, t.decimals || 0)} ${t.unit || ""}` : "";
     input.setAttribute("aria-invalid", bad ? "true" : "false");
     if (bad) { DS.toast(bad, "error", 5000); input.focus(); return; }
     const cur = values()[t.tag_key];
@@ -218,18 +218,18 @@
     const want = el.checked;
     el.checked = !want;
     const ok = await DS.confirm({
-      title: `${want ? "เปิด" : "ปิด"}การควบคุมเครื่อง ${C.machine.machine_id} จากเว็บ?`,
-      body: want ? "ต้องมีสวิตช์ Local/Remote ที่ตู้ และโปรแกรม Ladder ที่ตรวจพื้นที่คำสั่ง (D1000–D1049, M1000–M1002, M1100–M1131) แล้ว"
-        : "หลังปิด ปุ่มบนแผงควบคุมจะใช้ไม่ได้ คำสั่งที่รออยู่จะหมดอายุ",
-      changes: [{ label: "ควบคุมจากเว็บ", from: want ? "ปิด" : "เปิด", to: want ? "เปิด" : "ปิด" }],
-      okText: want ? "เปิดการควบคุม" : "ปิดการควบคุม",
+      title: $t`${want ? $t("เปิด") : $t("ปิด")}การควบคุมเครื่อง ${C.machine.machine_id} จากเว็บ?`,
+      body: want ? $t("ต้องมีสวิตช์ Local/Remote ที่ตู้ และโปรแกรม Ladder ที่ตรวจพื้นที่คำสั่ง (D1000–D1049, M1000–M1002, M1100–M1131) แล้ว")
+        : $t("หลังปิด ปุ่มบนแผงควบคุมจะใช้ไม่ได้ คำสั่งที่รออยู่จะหมดอายุ"),
+      changes: [{ label: $t("ควบคุมจากเว็บ"), from: want ? $t("ปิด") : $t("เปิด"), to: want ? $t("เปิด") : $t("ปิด") }],
+      okText: want ? $t("เปิดการควบคุม") : $t("ปิดการควบคุม"),
     });
     if (!ok) return;
     const { error } = await C.sb.rpc("set_machine_control", { p_machine_id: C.machine.machine_id, p_enabled: want });
-    if (error) { DS.toast("เปลี่ยนไม่สำเร็จ: " + error.message, "error", 7000); return; }
+    if (error) { DS.toast($t("เปลี่ยนไม่สำเร็จ: ") + error.message, "error", 7000); return; }
     el.checked = want;
     C.machine.cmd_enabled = want;
-    DS.toast(`${want ? "เปิด" : "ปิด"}การควบคุมจากเว็บแล้ว`, "ok");
+    DS.toast($t`${want ? $t("เปิด") : $t("ปิด")}การควบคุมจากเว็บแล้ว`, "ok");
     renderBlocked();
   });
   window.addEventListener("plc:context", () => { const el = $("mf-cmd"); if (el && C.machine) el.checked = !!C.machine.cmd_enabled; });

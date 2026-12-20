@@ -13,15 +13,15 @@
   const { esc, num, fmt } = W;
 
   const IO_TYPES = {
-    input: "ขาเข้า (X)", output: "ขาออก (Y)", internal: "บิตภายใน (M/L/B…)", register: "รีจิสเตอร์ (D/W/R…)",
-    analog: "อนาล็อก", timer: "ไทม์เมอร์ (T)", counter: "ตัวนับ (C)", system: "พิเศษ (SM/SD)",
+    input: $t("ขาเข้า (X)"), output: $t("ขาออก (Y)"), internal: $t("บิตภายใน (M/L/B…)"), register: $t("รีจิสเตอร์ (D/W/R…)"),
+    analog: $t("อนาล็อก"), timer: $t("ไทม์เมอร์ (T)"), counter: $t("ตัวนับ (C)"), system: $t("พิเศษ (SM/SD)"),
   };
   const DATA_TYPES = ["bool", "int16", "uint16", "int32", "uint32", "float32"];
-  const DISPLAYS = { number: "ตัวเลข", gauge: "เกจ", lamp: "หลอดไฟ", chart: "กราฟ", hidden: "ซ่อน" };
+  const DISPLAYS = { number: $t("ตัวเลข"), gauge: $t("เกจ"), lamp: $t("หลอดไฟ"), chart: $t("กราฟ"), hidden: $t("ซ่อน") };
   const ROLES = {
-    "": "-", status: "สถานะเครื่อง (0-3)", good_count: "ตัวนับชิ้นดี", ng_count: "ตัวนับชิ้นเสีย",
-    cycle_time_ms: "รอบเวลา (ms)", alarm_code: "รหัส Alarm", motor_current_a: "กระแสมอเตอร์ (A)",
-    power_watt: "กำลังไฟ (W)", motor_temp_c: "อุณหภูมิมอเตอร์ (°C)", remote_mode: "สวิตช์ Local/Remote (1=Remote)",
+    "": "-", status: $t("สถานะเครื่อง (0-3)"), good_count: $t("ตัวนับชิ้นดี"), ng_count: $t("ตัวนับชิ้นเสีย"),
+    cycle_time_ms: $t("รอบเวลา (ms)"), alarm_code: $t("รหัส Alarm"), motor_current_a: $t("กระแสมอเตอร์ (A)"),
+    power_watt: $t("กำลังไฟ (W)"), motor_temp_c: $t("อุณหภูมิมอเตอร์ (°C)"), remote_mode: $t("สวิตช์ Local/Remote (1=Remote)"),
   };
   const CMD_AREA_RE = /^(D10[0-4]\d|M11([0-2]\d|3[01]))$/;
   // Every device SLMP can read (same rule as the database check). T/ST/C are typed as in GX Works3 and
@@ -40,14 +40,40 @@
   const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
   window.PlcTags = { IO_TYPES, DATA_TYPES, DISPLAYS, ROLES, CMD_AREA_RE, DEVICE_RE, BIT_RE, MODBUS_RE, KEY_RE, isBitDevice, resolveAlias };
 
-  // FX5U front photo: LED boxes in % of the image (calibrated in tools/engineering_suite/plc_models.js)
-  const LED_IN = Array.from({ length: 16 }, (_, i) => ({ dev: "X" + i.toString(8), x: 74.4 + (i % 8) * 2.2, y: i < 8 ? 39.2 : 43.4, w: 2.05, h: 3.1 }));
-  const LED_OUT = Array.from({ length: 16 }, (_, i) => ({ dev: "Y" + i.toString(8), x: 74.4 + (i % 8) * 2.2, y: i < 8 ? 74.0 : 78.2, w: 2.05, h: 3.1 }));
+  // FX5U-32M front, drawn here as SVG (no photo): LED positions in viewBox 0 0 640 300
+  const LED_COL = (i) => 448 + (i % 8) * 18;
+  const LED_IN = Array.from({ length: 16 }, (_, i) => ({ dev: "X" + i.toString(8), x: LED_COL(i), y: i < 8 ? 92 : 106 }));
+  const LED_OUT = Array.from({ length: 16 }, (_, i) => ({ dev: "Y" + i.toString(8), x: LED_COL(i), y: i < 8 ? 190 : 204 }));
   const LED_STATUS = [
-    { id: "PWR", x: 74.8, y: 53.3, w: 2.3, h: 1.6 },
-    { id: "ERR", x: 74.8, y: 57.1, w: 2.3, h: 1.6 },
-    { id: "P.RUN", x: 74.8, y: 60.9, w: 2.3, h: 1.6 },
+    { id: "PWR", x: 448, y: 136 }, { id: "ERR", x: 448, y: 150 }, { id: "P.RUN", x: 448, y: 164 }, { id: "BAT", x: 520, y: 136 },
   ];
+  function fx5uFront(leds) {
+    const screws = (y) => Array.from({ length: 19 }, (_, k) => { const x = 36 + k * 31.5;
+      return `<rect x="${x - 11}" y="${y - 11}" width="22" height="22" rx="2" class="fx-term"/><circle cx="${x}" cy="${y}" r="6.5" class="fx-screw"/><path d="M${x - 4} ${y}h8" class="fx-slot"/>`; }).join("");
+    const nums = (y) => Array.from({ length: 8 }, (_, k) => `<text x="${LED_COL(k) + 6}" y="${y}" class="fx-led-n">${k}</text>`).join("");
+    return $t`<svg viewBox="0 0 640 300" class="fx5u" role="img" aria-label="หน้าเครื่อง FX5U-32M พร้อมไฟสถานะ">
+      <rect x="1" y="1" width="638" height="298" rx="6" class="fx-body"/>
+      <rect x="10" y="8" width="620" height="44" rx="3" class="fx-block"/>${screws(30)}
+      <rect x="10" y="248" width="620" height="44" rx="3" class="fx-block"/>${screws(270)}
+      <rect x="10" y="58" width="620" height="184" rx="2" class="fx-face"/>
+      <rect x="24" y="72" width="150" height="58" rx="3" class="fx-cover"/><text x="34" y="90" class="fx-lbl">CARD</text>
+      <rect x="34" y="98" width="56" height="8" rx="1" class="fx-slot-sd"/>
+      <text x="108" y="90" class="fx-lbl">RUN</text><text x="108" y="120" class="fx-lbl">STOP/RESET</text>
+      <rect x="140" y="95" width="10" height="20" rx="2" class="fx-switch"/><rect x="140" y="95" width="10" height="9" rx="2" class="fx-knob"/>
+      <rect x="24" y="142" width="74" height="62" rx="3" class="fx-port"/><rect x="38" y="156" width="46" height="36" rx="2" class="fx-rj45"/>
+      <path d="M52 192v-8h18v8" class="fx-rj45-tab"/><text x="24" y="220" class="fx-lbl">LAN</text>
+      <rect x="110" y="142" width="64" height="62" rx="3" class="fx-port"/>
+      ${[0, 1, 2, 3, 4].map((k) => `<circle cx="${124 + k * 9}" cy="173" r="3" class="fx-screw"/>`).join("")}<text x="110" y="220" class="fx-lbl">RS-485</text>
+      <text x="210" y="222" class="fx-model">FX5U-32M</text>
+      <rect x="420" y="66" width="198" height="168" rx="3" class="fx-window"/>
+      <text x="428" y="84" class="fx-win-lbl">IN</text>${nums(84)}
+      <text x="428" y="99" class="fx-win-lbl">0</text><text x="428" y="113" class="fx-win-lbl">1</text>
+      ${LED_STATUS.map((l) => `<text x="${l.x + 18}" y="${l.y + 6}" class="fx-win-lbl">${l.id}</text>`).join("")}
+      <text x="428" y="182" class="fx-win-lbl">OUT</text>${nums(182)}
+      <text x="428" y="197" class="fx-win-lbl">0</text><text x="428" y="211" class="fx-win-lbl">1</text>
+      ${leds}
+    </svg>`;
+  }
 
   const ctx = {
     sb: null, machine: null, source: "", minutes: 60,
@@ -88,12 +114,12 @@
 
   // ---------------- gateway health (table gateway_status, sent by the WT32-ETH01 / bridge) ----------------
   const END_TH = {
-    timeout: "PLC ไม่ตอบ (สายหลุดหรือ PLC ไม่ได้เปิด SLMP)",
-    connect: "ต่อ PLC ไม่ได้ (ตรวจ IP/พอร์ต และ SLMP Connection ใน GX Works3)",
-    C059: "PLC ไม่รับคำสั่ง (ตั้ง SLMP เป็น Binary หรือยัง)",
-    C056: "เลขอุปกรณ์เกินขอบเขตของ PLC (ตรวจขาบนเว็บ)",
-    C051: "จำนวนที่อ่านเกินขอบเขต (ตรวจขาบนเว็บ)",
-    C05C: "รูปแบบคำขอไม่ถูกต้อง",
+    timeout: $t("PLC ไม่ตอบ (สายหลุดหรือ PLC ไม่ได้เปิด SLMP)"),
+    connect: $t("ต่อ PLC ไม่ได้ (ตรวจ IP/พอร์ต และ SLMP Connection ใน GX Works3)"),
+    C059: $t("PLC ไม่รับคำสั่ง (ตั้ง SLMP เป็น Binary หรือยัง)"),
+    C056: $t("เลขอุปกรณ์เกินขอบเขตของ PLC (ตรวจขาบนเว็บ)"),
+    C051: $t("จำนวนที่อ่านเกินขอบเขต (ตรวจขาบนเว็บ)"),
+    C05C: $t("รูปแบบคำขอไม่ถูกต้อง"),
   };
   async function loadGateway() {
     const { data, error } = await ctx.sb.from("gateway_status").select("*").eq("machine_id", ctx.machine.machine_id).maybeSingle();
@@ -101,24 +127,24 @@
     renderGateway();
   }
   const gwAge = () => (ctx.gw ? Math.max(0, Math.round((Date.now() - new Date(ctx.gw.updated_at).getTime()) / 1000)) : null);
-  const ago = (s) => (s < 60 ? `${s} วินาทีที่แล้ว` : s < 3600 ? `${Math.floor(s / 60)} นาทีที่แล้ว` : `${Math.floor(s / 3600)} ชม. ที่แล้ว`);
+  const ago = (s) => (s < 60 ? $t`${s} วินาทีที่แล้ว` : s < 3600 ? $t`${Math.floor(s / 60)} นาทีที่แล้ว` : $t`${Math.floor(s / 3600)} ชม. ที่แล้ว`);
   function rssiText(d) {
     if (d === null || d === undefined) return "-";
-    const q = d >= -60 ? "ดีมาก" : d >= -70 ? "ดี" : d >= -80 ? "พอใช้" : "อ่อน";
+    const q = d >= -60 ? $t("ดีมาก") : d >= -70 ? $t("ดี") : d >= -80 ? $t("พอใช้") : $t("อ่อน");
     return `${d} dBm (${q})`;
   }
   function uptimeText(s) {
     if (s === null || s === undefined) return "-";
     const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-    return d ? `${d} วัน ${h} ชม.` : h ? `${h} ชม. ${m} นาที` : `${m} นาที`;
+    return d ? $t`${d} วัน ${h} ชม.` : h ? $t`${h} ชม. ${m} นาที` : $t`${m} นาที`;
   }
   // reset reason of the last boot (gw.rr) -> Thai; bad = the board crashed or lost power
   const RR_TH = {
-    POWERON: ["เปิดเครื่องปกติ", ""], SW: ["รีสตาร์ตจากโปรแกรม (เช่น หลังตั้งค่าหรืออัปเดต)", ""],
-    PANIC: ["โปรแกรมขัดข้อง (crash) แล้วรีสตาร์ตเอง", "bad"], INT_WDT: ["Watchdog รีเซ็ต: interrupt ค้าง", "bad"],
-    TASK_WDT: ["Watchdog รีเซ็ต: งานค้างนานเกินไป", "bad"], WDT: ["Watchdog รีเซ็ต", "bad"],
-    BROWNOUT: ["ไฟตก: แรงดันไฟเลี้ยงไม่พอ ตรวจแหล่งจ่าย 5 V", "bad"], DEEPSLEEP: ["ตื่นจากโหมดประหยัดพลังงาน", ""],
-    EXT: ["รีเซ็ตจากขา EN / ปุ่มรีเซ็ต", ""], SDIO: ["รีเซ็ตผ่าน SDIO", ""], UNKNOWN: ["ไม่ทราบสาเหตุ", "warn"],
+    POWERON: [$t("เปิดเครื่องปกติ"), ""], SW: [$t("รีสตาร์ตจากโปรแกรม (เช่น หลังตั้งค่าหรืออัปเดต)"), ""],
+    PANIC: [$t("โปรแกรมขัดข้อง (crash) แล้วรีสตาร์ตเอง"), "bad"], INT_WDT: [$t("Watchdog รีเซ็ต: interrupt ค้าง"), "bad"],
+    TASK_WDT: [$t("Watchdog รีเซ็ต: งานค้างนานเกินไป"), "bad"], WDT: [$t("Watchdog รีเซ็ต"), "bad"],
+    BROWNOUT: [$t("ไฟตก: แรงดันไฟเลี้ยงไม่พอ ตรวจแหล่งจ่าย 5 V"), "bad"], DEEPSLEEP: [$t("ตื่นจากโหมดประหยัดพลังงาน"), ""],
+    EXT: [$t("รีเซ็ตจากขา EN / ปุ่มรีเซ็ต"), ""], SDIO: [$t("รีเซ็ตผ่าน SDIO"), ""], UNKNOWN: [$t("ไม่ทราบสาเหตุ"), "warn"],
   };
   function renderGatewaySeen() {
     const el = $("gw-seen");
@@ -126,33 +152,36 @@
     const age = gwAge();
     if (age === null) { el.textContent = "-"; return; }
     const online = age <= 15;
-    el.innerHTML = `<span class="ds-state ${online ? "run" : "offline"}">${online ? "ออนไลน์" : "ขาดการติดต่อ"}</span> ข้อมูลล่าสุด ${ago(age)}`;
+    el.innerHTML = $t`<span class="ds-state ${online ? "run" : "offline"}">${online ? $t("ออนไลน์") : $t("ขาดการติดต่อ")}</span> ข้อมูลล่าสุด ${ago(age)}`;
   }
   function renderGateway() {
     const box = $("gw-panel");
     if (!box) return;
+    // ESP32 direct machines have no PLC link: their row in the table above says everything
+    $("gw-health").hidden = ctx.machine?.protocol === "direct";
+    $("gw-h").textContent = $t`การเชื่อมต่อ PLC · ${ctx.machine?.machine_id || "-"}`;
     const g = ctx.gw;
-    if (!g) { box.innerHTML = `<div class="ds-empty">ยังไม่มีข้อมูลจาก Gateway (บอร์ดต้องใช้เฟิร์มแวร์ 1.1.0 ขึ้นไป)</div>`; renderGatewaySeen(); return; }
+    if (!g) { box.innerHTML = $t`<div class="ds-empty">ยังไม่มีข้อมูลจาก Gateway (บอร์ดต้องใช้เฟิร์มแวร์ 1.1.0 ขึ้นไป)</div>`; renderGatewaySeen(); return; }
     const yes = (v, a, b) => (v === null || v === undefined ? "-" : v ? `✓ ${a}` : `✕ ${b}`);
     const has = (k) => g[k] !== undefined && g[k] !== null;
     const rr = has("reset_reason") ? RR_TH[g.reset_reason] || [g.reset_reason, "warn"] : null;
     const items = [
-      ["PLC", yes(g.plc_ok, "อ่านได้ครบ", "อ่านไม่ได้"), g.plc_ok === false ? "bad" : ""],
-      ["สาย LAN (ฝั่ง PLC)", yes(g.lan_up, "เชื่อมอยู่", "หลุด"), g.lan_up === false ? "bad" : ""],
-      ["สัญญาณ Wi-Fi", rssiText(g.rssi_dbm), g.rssi_dbm !== null && g.rssi_dbm < -80 ? "warn" : ""],
-      ["อ่านพลาดสะสม", g.read_errors === null ? "-" : `${fmt(g.read_errors)} ครั้ง`, ""],
-      ["ปัญหาล่าสุด", g.last_end_code ? `<code>${esc(g.last_end_code)}</code> ${esc(END_TH[g.last_end_code] || "ดูคู่มือ SLMP end code")}` : "-", g.last_end_code ? "warn" : ""],
-      ["ข้อมูลค้างส่ง (หน่วยความจำ)", g.buffered_bytes ? `${fmt(g.buffered_bytes)} ไบต์` : "ไม่มี", g.buffered_bytes ? "warn" : ""],
-      ["ทำงานต่อเนื่อง", uptimeText(g.uptime_s), ""],
-      ["เฟิร์มแวร์", esc(g.fw || "-") + (g.source ? ` · ${esc(g.source.toUpperCase())}` : ""), ""],
-      ["หน่วยความจำว่าง", g.heap_free ? `${fmt(Math.round(g.heap_free / 1024))} KB` : "-", ""],
+      ["PLC", yes(g.plc_ok, $t("อ่านได้ครบ"), $t("อ่านไม่ได้")), g.plc_ok === false ? "bad" : ""],
+      [$t("สาย LAN (ฝั่ง PLC)"), yes(g.lan_up, $t("เชื่อมอยู่"), $t("หลุด")), g.lan_up === false ? "bad" : ""],
+      [$t("สัญญาณ Wi-Fi"), rssiText(g.rssi_dbm), g.rssi_dbm !== null && g.rssi_dbm < -80 ? "warn" : ""],
+      [$t("อ่านพลาดสะสม"), g.read_errors === null ? "-" : $t`${fmt(g.read_errors)} ครั้ง`, ""],
+      [$t("ปัญหาล่าสุด"), g.last_end_code ? `<code>${esc(g.last_end_code)}</code> ${esc(END_TH[g.last_end_code] || $t("ดูคู่มือ SLMP end code"))}` : "-", g.last_end_code ? "warn" : ""],
+      [$t("ข้อมูลค้างส่ง (หน่วยความจำ)"), g.buffered_bytes ? $t`${fmt(g.buffered_bytes)} ไบต์` : $t("ไม่มี"), g.buffered_bytes ? "warn" : ""],
+      [$t("ทำงานต่อเนื่อง"), uptimeText(g.uptime_s), ""],
+      [$t("เฟิร์มแวร์"), esc(g.fw || "-") + (g.source ? ` · ${esc(g.source.toUpperCase())}` : ""), ""],
+      [$t("หน่วยความจำว่าง"), g.heap_free ? `${fmt(Math.round(g.heap_free / 1024))} KB` : "-", ""],
       // v2 health (firmware 2.x / bridge): hidden when the gateway does not send them
-      rr && ["บูตครั้งล่าสุดเพราะ", `${esc(rr[0])} <code>${esc(g.reset_reason)}</code>`, rr[1]],
-      has("boot_count") && ["จำนวนครั้งที่บูต", `${fmt(g.boot_count)} ครั้ง`, ""],
-      has("tls_verified") && ["การเข้ารหัส HTTPS", g.tls_verified ? "✓ ตรวจใบรับรองแล้ว" : "✕ ไม่ตรวจใบรับรอง (setInsecure)", g.tls_verified ? "" : "warn"],
-      has("queue_depth") && ["คิวรอส่ง (อ่าน → ส่ง)", `${fmt(g.queue_depth)} รายการ`, g.queue_depth > 20 ? "warn" : ""],
-      has("stack_min") && ["สแตกเหลือน้อยสุด", `${fmt(g.stack_min)} ไบต์`, g.stack_min < 1024 ? "warn" : ""],
-      has("ota_enabled") && ["อัปเดตผ่าน LAN (OTA) / หน้าเว็บบอร์ด", g.ota_enabled ? "เปิด (ต้องใช้รหัสผ่าน)" : "ปิด", ""],
+      rr && [$t("บูตครั้งล่าสุดเพราะ"), `${esc(rr[0])} <code>${esc(g.reset_reason)}</code>`, rr[1]],
+      has("boot_count") && [$t("จำนวนครั้งที่บูต"), $t`${fmt(g.boot_count)} ครั้ง`, ""],
+      has("tls_verified") && [$t("การเข้ารหัส HTTPS"), g.tls_verified ? $t("✓ ตรวจใบรับรองแล้ว") : $t("✕ ไม่ตรวจใบรับรอง (setInsecure)"), g.tls_verified ? "" : "warn"],
+      has("queue_depth") && [$t("คิวรอส่ง (อ่าน → ส่ง)"), $t`${fmt(g.queue_depth)} รายการ`, g.queue_depth > 20 ? "warn" : ""],
+      has("stack_min") && [$t("สแตกเหลือน้อยสุด"), $t`${fmt(g.stack_min)} ไบต์`, g.stack_min < 1024 ? "warn" : ""],
+      has("ota_enabled") && [$t("อัปเดตผ่าน LAN (OTA) / หน้าเว็บบอร์ด"), g.ota_enabled ? $t("เปิด (ต้องใช้รหัสผ่าน)") : $t("ปิด"), ""],
     ].filter(Boolean);
     box.innerHTML = items.map(([k, v, c]) => `<div class="ds-readout sm ds-gw-item ${c ? "is-" + c : ""}"><div class="ds-label">${c ? "⚠ " : ""}${k}</div><div class="ds-gw-v">${v}</div></div>`).join("");
     renderGatewaySeen();
@@ -161,7 +190,7 @@
   async function loadTags() {
     const { data, error } = await ctx.sb.from("plc_tags").select("*").eq("machine_id", ctx.machine.machine_id)
       .order("sort_order").order("id");
-    if (error) { DS.toast("อ่านขา PLC ไม่ได้: " + error.message, "error", 8000); ctx.tags = []; return; }
+    if (error) { DS.toast($t("อ่านขา PLC ไม่ได้: ") + error.message, "error", 8000); ctx.tags = []; return; }
     ctx.tags = data || [];
     window.dispatchEvent(new CustomEvent("plc:tags", { detail: ctx.tags }));
   }
@@ -185,7 +214,13 @@
   // ---------------- PLC view ----------------
   function renderPlcView() {
     if (!ctx.machine) return;
-    $("plc-model").textContent = ctx.machine.plc_model || "FX5U";
+    const model = ctx.machine.plc_model || (ctx.machine.protocol === "direct" ? "" : "FX5U");
+    ctx.isFx = /FX5U/i.test(model);
+    $("plc-model").textContent = model;
+    // the drawn front panel is an FX5U: other devices (ESP32 direct, other PLCs) show I/O bits only
+    const fig = $("plc-photo").closest(".plc-figure");
+    fig.hidden = !ctx.isFx;
+    fig.parentElement.classList.toggle("no-figure", !ctx.isFx);
     renderLeds();
     renderIoBits();
     renderWidgets();
@@ -197,42 +232,42 @@
 
   function renderAge() {
     const el = $("plc-age");
-    if (!ctx.latest) { el.textContent = "ยังไม่มีข้อมูล"; el.className = "stale"; return; }
+    if (!ctx.latest) { el.textContent = $t("ยังไม่มีข้อมูล"); el.className = "stale"; return; }
     const s = Math.max(0, Math.round((Date.now() - new Date(ctx.latest.recorded_at).getTime()) / 1000));
-    el.textContent = s < 60 ? `อัปเดต ${s} วินาทีที่แล้ว` : `อัปเดต ${new Date(ctx.latest.recorded_at).toLocaleString("th-TH", { hour12: false })}`;
+    el.textContent = s < 60 ? $t`อัปเดต ${s} วินาทีที่แล้ว` : $t`อัปเดต ${new Date(ctx.latest.recorded_at).toLocaleString(I18n.locale, { hour12: false })}`;
     el.className = s > 15 ? "stale" : "";
-    const pwr = document.querySelector('.plc-led[data-led="PWR"]');
-    if (pwr) pwr.className = "plc-led status " + (s <= 15 ? "on good" : "off");
+    const pwr = document.querySelector('.fx-led[data-led="PWR"]');
+    if (pwr) pwr.setAttribute("class", "fx-led status " + (s <= 15 ? "on good" : "off"));
   }
 
   function tagForDevice(dev) { return ctx.tags.find((t) => t.enabled && t.device === dev); }
 
   function renderLeds() {
+    if (!ctx.isFx) return;
     const fresh = ctx.latest && (Date.now() - new Date(ctx.latest.recorded_at).getTime()) < 15000;
     const status = ctx.latest ? Number(ctx.latest.machine_status) : null;
     const alarm = ctx.latest ? Number(ctx.latest.alarm_code) : 0;
-    const box = (l) => `left:${l.x}%;top:${l.y}%;width:${l.w}%;height:${l.h}%`;
+    const led = (l, st, title, extra = "") => `<rect x="${l.x}" y="${l.y}" width="12" height="7" rx="1" class="fx-led ${st}"${extra}><title>${esc(title)}</title></rect>`;
     const io = (l, kind) => {
       const t = tagForDevice(l.dev);
       const v = t ? ctx.values[t.tag_key] : undefined;
       const st = !t || v === undefined ? "none" : v ? "on " + kind : "off";
-      const title = `${l.dev}${t ? " · " + t.name_th : " · ยังไม่ได้ตั้งขานี้"}${v === undefined ? "" : v ? " · ON" : " · OFF"}`;
-      return `<span class="plc-led ${st}" style="${box(l)}" title="${esc(title)}" aria-label="${esc(title)}"></span>`;
+      return led(l, st, `${l.dev}${t ? " · " + t.name_th : $t(" · ยังไม่ได้ตั้งขานี้")}${v === undefined ? "" : v ? " · ON" : " · OFF"}`);
     };
     const stLed = (l) => {
       let st = "off";
       if (l.id === "PWR" && fresh) st = "on good";
       if (l.id === "P.RUN" && fresh && status !== null && status !== 0) st = "on good";
       if (l.id === "ERR" && fresh && alarm) st = "on bad";
-      return `<span class="plc-led status ${st}" data-led="${l.id}" style="${box(l)}" title="${l.id}"></span>`;
+      return led(l, "status " + st, l.id, ` data-led="${l.id}"`);
     };
-    $("plc-leds").innerHTML = LED_IN.map((l) => io(l, "in")).join("") + LED_OUT.map((l) => io(l, "out")).join("") + LED_STATUS.map(stLed).join("");
+    $("plc-photo").innerHTML = fx5uFront(LED_IN.map((l) => io(l, "in")).join("") + LED_OUT.map((l) => io(l, "out")).join("") + LED_STATUS.map(stLed).join(""));
   }
 
   function renderIoBits() {
     const bits = ctx.tags.filter((t) => t.enabled && t.data_type === "bool");
-    if (!bits.length) { $("io-bits").innerHTML = `<p class="empty">ยังไม่มีขาบิต (X/Y/M) — เพิ่มได้ในหน้า ตั้งค่า</p>`; return; }
-    const groups = [["X", "ขาเข้า X"], ["Y", "ขาออก Y"], ["M", "บิตภายใน M"]];
+    if (!bits.length) { $("io-bits").innerHTML = $t`<p class="empty">ยังไม่มีขาบิต (X/Y/M) — เพิ่มได้ในหน้า ตั้งค่า</p>`; return; }
+    const groups = [["X", $t("ขาเข้า X")], ["Y", $t("ขาออก Y")], ["M", $t("บิตภายใน M")]];
     $("io-bits").innerHTML = groups.map(([k, label]) => {
       const list = bits.filter((t) => t.device.startsWith(k));
       if (!list.length) return "";
@@ -251,7 +286,7 @@
     Object.values(ctx.charts).forEach((c) => c.destroy());
     ctx.charts = {};
     const list = ctx.tags.filter((t) => t.enabled && t.display !== "hidden");
-    if (!list.length) { $("widget-grid").innerHTML = `<p class="empty">ยังไม่มีขาที่ตั้งให้แสดงผล</p>`; return; }
+    if (!list.length) { $("widget-grid").innerHTML = $t`<p class="empty">ยังไม่มีขาที่ตั้งให้แสดงผล</p>`; return; }
     $("widget-grid").innerHTML = list.map((t) =>
       `<div class="widget wt-${t.display}" data-tag="${esc(t.tag_key)}">${widgetInner(t)}</div>`).join("");
     list.filter((t) => t.display === "chart").forEach(initTagChart);
@@ -307,17 +342,17 @@
   // ---------------- live table ----------------
   function renderTable() {
     const body = $("live-table").tBodies[0];
-    if (!ctx.tags.length) { body.innerHTML = `<tr><td colspan="8" class="empty">ยังไม่มีขา PLC — เพิ่มในหน้า ตั้งค่า</td></tr>`; return; }
+    if (!ctx.tags.length) { body.innerHTML = $t`<tr><td colspan="8" class="empty">ยังไม่มีขา PLC — เพิ่มในหน้า ตั้งค่า</td></tr>`; return; }
     body.innerHTML = ctx.tags.map((t) => {
       const st = tagState(t);
       const lim = [t.alarm_low !== null && t.alarm_low !== undefined ? `≤ ${fmt(t.alarm_low, t.decimals)}` : "", t.alarm_high !== null && t.alarm_high !== undefined ? `≥ ${fmt(t.alarm_high, t.decimals)}` : ""].filter(Boolean).join(" · ");
       return `<tr class="${t.enabled ? "" : "disabled"} ${st === "high" || st === "low" ? "alarm" : ""}">
         <td><code>${esc(t.device)}</code></td><td>${esc(t.name_th)}</td><td>${esc(IO_TYPES[t.io_type] || t.io_type)}</td>
         <td>${esc(t.data_type.toUpperCase())}</td>
-        <td class="num">${st === "high" || st === "low" ? "⚠ " : ""}${t.enabled ? valueText(t) : "ปิดใช้"}</td><td>${esc(t.unit)}</td>
+        <td class="num">${st === "high" || st === "low" ? "⚠ " : ""}${t.enabled ? valueText(t) : $t("ปิดใช้")}</td><td>${esc(t.unit)}</td>
         <td>${lim || "-"}</td><td>${t.role ? esc(ROLES[t.role]) : "-"}</td></tr>`;
     }).join("");
-    $("tbl-time").textContent = ctx.latest ? "ข้อมูลเวลา " + new Date(ctx.latest.recorded_at).toLocaleTimeString("th-TH", { hour12: false }) : "ยังไม่มีข้อมูล";
+    $("tbl-time").textContent = ctx.latest ? $t("ข้อมูลเวลา ") + new Date(ctx.latest.recorded_at).toLocaleTimeString(I18n.locale, { hour12: false }) : $t("ยังไม่มีข้อมูล");
   }
 
   // ---------------- settings: machine ----------------
@@ -352,15 +387,15 @@
     if (hasUns()) {
       for (const k of UNS_FIELDS) {
         const v = f.elements[k].value.trim().toLowerCase();
-        if (!UNS_RE.test(v)) { $("mf-msg").textContent = `${k}: ใช้ได้เฉพาะ a-z 0-9 - _ ไม่เกิน 32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข`; f.elements[k].focus(); return; }
+        if (!UNS_RE.test(v)) { $("mf-msg").textContent = $t`${k}: ใช้ได้เฉพาะ a-z 0-9 - _ ไม่เกิน 32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข`; f.elements[k].focus(); return; }
         patch[k] = v;
       }
     }
     const btn = e.submitter; if (btn) btn.disabled = true;
     const error = window.Role.rowsError(await ctx.sb.from("machines").update(patch).eq("machine_id", ctx.machine.machine_id).select("machine_id"), "machine");
     if (btn) btn.disabled = false;
-    $("mf-msg").textContent = error ? "บันทึกไม่สำเร็จ: " + error.message : "";
-    if (!error) DS.toast(`บันทึกเครื่อง ${ctx.machine.machine_id} แล้ว`, "ok");
+    $("mf-msg").textContent = error ? $t("บันทึกไม่สำเร็จ: ") + error.message : "";
+    if (!error) DS.toast($t`บันทึกเครื่อง ${ctx.machine.machine_id} แล้ว`, "ok");
     if (!error) window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: { select: ctx.machine.machine_id } }));
   });
 
@@ -370,15 +405,16 @@
     const id = f.elements.machine_id.value.trim().toLowerCase();
     const name = f.elements.machine_name.value.trim();
     const msg = $("am-msg");
-    if (!/^[a-z0-9_-]{1,50}$/.test(id)) { msg.textContent = "รหัสเครื่องใช้ได้เฉพาะ a-z 0-9 - _"; return; }
-    const { error } = await ctx.sb.from("machines").insert({ machine_id: id, machine_name: name, plc_model: ctx.machine?.plc_model || "FX5U" });
-    if (error) { msg.textContent = "เพิ่มไม่สำเร็จ: " + error.message; return; }
+    if (!/^[a-z0-9_-]{1,50}$/.test(id)) { msg.textContent = $t("รหัสเครื่องใช้ได้เฉพาะ a-z 0-9 - _"); return; }
+    const { error } = await ctx.sb.from("machines").insert({ machine_id: id, machine_name: name, plc_model: ctx.machine?.plc_model || "FX5U",
+      ...(window.Project?.id ? { project_id: window.Project.id } : {}) });
+    if (error) { msg.textContent = $t("เพิ่มไม่สำเร็จ: ") + error.message; return; }
     if (f.elements.copy_tags.checked && ctx.tags.length) {
       const copy = ctx.tags.map(({ id: _id, updated_at: _u, machine_id: _m, ...t }) => ({ ...t, machine_id: id }));
       const { error: tErr } = await ctx.sb.from("plc_tags").insert(copy);
-      if (tErr) { msg.textContent = "เพิ่มเครื่องแล้ว แต่คัดลอกขาไม่สำเร็จ: " + tErr.message; }
+      if (tErr) { msg.textContent = $t("เพิ่มเครื่องแล้ว แต่คัดลอกขาไม่สำเร็จ: ") + tErr.message; }
     }
-    if (!msg.textContent.startsWith("เพิ่มเครื่องแล้ว")) msg.textContent = `เพิ่ม ${id} แล้ว ✓`;
+    if (!msg.textContent.startsWith($t("เพิ่มเครื่องแล้ว"))) msg.textContent = $t`เพิ่ม ${id} แล้ว ✓`;
     f.reset();
     window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: { select: id } }));
   });

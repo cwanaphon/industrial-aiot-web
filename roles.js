@@ -13,8 +13,8 @@
 window.Role = (() => {
   "use strict";
   const ORDER = ["viewer", "operator", "engineer", "admin"];
-  const TH = { viewer: "ผู้ชม (Viewer)", operator: "Operator (พนักงานควบคุมเครื่อง)", engineer: "Engineer (วิศวกร)", admin: "Admin (ผู้ดูแลระบบ)" };
-  const SHORT = { viewer: "ผู้ชม", operator: "Operator", engineer: "Engineer", admin: "Admin" };
+  const TH = { viewer: $t("ผู้ชม (Viewer)"), operator: $t("Operator (พนักงานควบคุมเครื่อง)"), engineer: $t("Engineer (วิศวกร)"), admin: $t("Admin (ผู้ดูแลระบบ)") };
+  const SHORT = { viewer: $t("ผู้ชม"), operator: "Operator", engineer: "Engineer", admin: "Admin" };
   // minimum role per action (same table as docs/UX_Information_Architecture.md §5 and Contract v2 §5)
   const NEED = { ack: "operator", command: "operator", tags: "engineer", machine: "engineer", settings: "admin", gateways: "admin", users: "admin" };
   const LEGACY_OPEN = new Set(["tags", "machine", "settings"]);      // old RLS: any signed-in user
@@ -46,13 +46,13 @@ window.Role = (() => {
 
   const atLeast = (r) => rank(R.role) >= rank(r);
   const can = (action) => (R.legacy && LEGACY_OPEN.has(action)) || atLeast(NEED[action] || "admin");
-  const why = (action) => (can(action) ? "" : `ต้องเป็น ${SHORT[NEED[action] || "admin"]} ขึ้นไป (บัญชีนี้: ${SHORT[R.role]})`);
+  const why = (action) => (can(action) ? "" : $t`ต้องเป็น ${SHORT[NEED[action] || "admin"]} ขึ้นไป (บัญชีนี้: ${SHORT[R.role]})`);
 
   // RLS does not raise on a forbidden UPDATE/DELETE: it matches 0 rows. Ask for the rows back (.select()) and check.
   function rowsError(res, action) {
     if (res.error) return res.error;
     if (Array.isArray(res.data) && res.data.length) return null;
-    return { message: why(action) || "ไม่มีสิทธิ์แก้ข้อมูลนี้ หรือไม่พบข้อมูล (โหลดหน้าใหม่แล้วลองอีกครั้ง)" };
+    return { message: why(action) || $t("ไม่มีสิทธิ์แก้ข้อมูลนี้ หรือไม่พบข้อมูล (โหลดหน้าใหม่แล้วลองอีกครั้ง)") };
   }
 
   function apply(root = document) {
@@ -60,9 +60,9 @@ window.Role = (() => {
       const reason = why(el.dataset.perm);
       if (el.hasAttribute("data-perm-hide")) { el.hidden = !!reason; return; }
       if ("disabled" in el) el.disabled = !!reason;
-      if (reason) el.title = reason; else if (el.title.startsWith("ต้องเป็น ")) el.title = "";
+      if (reason) el.title = reason; else if (el.title.startsWith($t("ต้องเป็น "))) el.title = "";
       const note = el.dataset.permNote && document.getElementById(el.dataset.permNote);
-      if (note) { note.hidden = !reason; note.textContent = reason ? `อ่านอย่างเดียว: ${reason}` : ""; }
+      if (note) { note.hidden = !reason; note.textContent = reason ? $t`อ่านอย่างเดียว: ${reason}` : ""; }
     });
   }
 

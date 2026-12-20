@@ -1,4 +1,4 @@
-/* PLC Cloud Monitor — static dashboard (GitHub Pages) on Supabase
+/* Industrial AIoT Platform — static dashboard (GitHub Pages) on Supabase
  * Reads: machines, telemetry (realtime), RPC dashboard_summary / telemetry_series (KPI + 4 charts of the machine page).
  * Machine readouts: machine.js · faceplate (command area only): control.js · AI drawer: copilot.js · alarms: alarms.js.
  * The PLC view + settings page live in plc.js; they get data through window events:
@@ -15,7 +15,9 @@
     && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.startsWith("YOUR-");
   if (!configured || !window.supabase) { show("setup-view", true); return; }
 
-  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  // a password-reset link lands here with "type=recovery" in the hash: read it before supabase-js consumes the hash
+  let recovering = /(^|[#&])type=recovery(&|$)/.test(location.hash);
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { global: { fetch: I18n.speak } });
 
   const state = {
     machines: [], machine: null, source: "", minutes: 60,
@@ -23,7 +25,7 @@
   };
 
   // ---------------- helpers ----------------
-  const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(Number(v)) ? "-" : Number(v).toLocaleString("th-TH", { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(Number(v)) ? "-" : Number(v).toLocaleString(I18n.locale, { minimumFractionDigits: d, maximumFractionDigits: d }));
   const pct = (v) => (v === null || v === undefined ? "-" : `${fmt(v, 1)} <small>%</small>`);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -36,12 +38,80 @@
     const btn = e.submitter; if (btn) btn.disabled = true;
     const { error } = await sb.auth.signInWithPassword({ email: $("login-email").value.trim(), password: $("login-pass").value });
     if (btn) btn.disabled = false;
-    if (error) $("login-msg").textContent = "เข้าสู่ระบบไม่สำเร็จ: " + error.message;
+    if (!error) return;
+    const m = String(error.message || "");
+    if (/not confirmed/i.test(m)) {
+      $("login-msg").innerHTML = $t`ยังไม่ได้ยืนยันอีเมล · เปิดอีเมลจากระบบ (ดูในสแปมด้วย) แล้วกดลิงก์ยืนยันก่อน · <a href="#" id="login-resend">ส่งอีเมลยืนยันอีกครั้ง</a>`;
+      $("login-resend").addEventListener("click", async (ev) => {
+        ev.preventDefault();
+        const { error: rErr } = await sb.auth.resend({ type: "signup", email: $("login-email").value.trim(), options: { emailRedirectTo: location.origin + location.pathname } });
+        $("login-msg").textContent = rErr ? $t("ส่งไม่สำเร็จ: ") + rErr.message : $t("ส่งอีเมลยืนยันอีกครั้งแล้ว · ลิงก์ใหม่ใช้ได้ ลิงก์เก่าใช้ไม่ได้แล้ว");
+      });
+    } else if (/invalid login credentials/i.test(m)) {
+      $("login-msg").textContent = $t("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+    } else if (/rate limit|too many/i.test(m)) {
+      $("login-msg").textContent = $t("ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่");
+    } else {
+      $("login-msg").textContent = $t("เข้าสู่ระบบไม่สำเร็จ: ") + m;
+    }
   });
   $("btn-logout").addEventListener("click", () => sb.auth.signOut());
 
+  // ---------------- sign up / forgot / reset (self sign-up, 17 Dec 2026) ----------------
+  const back = location.origin + location.pathname;          // where the e-mail links return (must be in Supabase Auth › URL Configuration)
+  function authMode(mode) {
+    document.querySelectorAll("[data-auth-mode]").forEach((f) => { f.hidden = f.dataset.authMode !== mode; });
+    document.querySelectorAll("#login-view .msg").forEach((m) => { m.textContent = ""; m.classList.remove("ok"); });
+    const first = document.querySelector(`[data-auth-mode="${mode}"] input`);
+    if (first) first.focus();
+  }
+  document.querySelectorAll("[data-auth]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); authMode(a.dataset.auth); }));
+  const say = (id, text, ok) => { $(id).textContent = text; $(id).classList.toggle("ok", !!ok); };
+  const busy = async (form, fn) => { const b = form.querySelector("button[type=submit]"); b.disabled = true; try { await fn(); } finally { b.disabled = false; } };
+
+  $("signup-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const email = $("signup-email").value.trim(), pass = $("signup-pass").value;
+    if (pass.length < 8) return say("signup-msg", $t("รหัสผ่านต้องยาวอย่างน้อย 8 ตัว"));
+    if (pass !== $("signup-pass2").value) return say("signup-msg", $t("รหัสผ่านสองช่องไม่ตรงกัน"));
+    busy(e.target, async () => {
+      const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: back } });
+      if (error) return say("signup-msg", $t("สมัครไม่สำเร็จ: ") + error.message);
+      if (data.session) return;                                  // e-mail confirmation off: already signed in
+      e.target.reset();
+      say("signup-msg", $t`ส่งอีเมลยืนยันไปที่ ${email} แล้ว · กดลิงก์ในอีเมลก่อน แล้วจึงเข้าสู่ระบบ (ถ้าไม่เห็น ดูในโฟลเดอร์สแปม)`, true);
+    });
+  });
+  $("forgot-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const email = $("forgot-email").value.trim();
+    busy(e.target, async () => {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: back });
+      if (error) return say("forgot-msg", $t("ส่งไม่สำเร็จ: ") + error.message);
+      say("forgot-msg", $t`ถ้ามีบัญชีของ ${email} ระบบส่งลิงก์ตั้งรหัสผ่านใหม่ไปแล้ว · ลิงก์ใช้ได้ครั้งเดียว`, true);
+    });
+  });
+  $("reset-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const pass = $("reset-pass").value;
+    if (pass.length < 8) return say("reset-msg", $t("รหัสผ่านต้องยาวอย่างน้อย 8 ตัว"));
+    if (pass !== $("reset-pass2").value) return say("reset-msg", $t("รหัสผ่านสองช่องไม่ตรงกัน"));
+    busy(e.target, async () => {
+      const { error } = await sb.auth.updateUser({ password: pass });
+      if (error) return say("reset-msg", $t("บันทึกไม่สำเร็จ: ") + error.message);
+      recovering = false;
+      e.target.reset();
+      history.replaceState(null, "", location.pathname);
+      DS.toast($t("ตั้งรหัสผ่านใหม่แล้ว"), "ok");
+      const { data } = await sb.auth.getSession();
+      if (data.session && !started) { started = true; show("login-view", false); show("app-view", true); start(); }
+    });
+  });
+
   let started = false;
-  sb.auth.onAuthStateChange((_ev, session) => {
+  sb.auth.onAuthStateChange((ev, session) => {
+    if (ev === "PASSWORD_RECOVERY") recovering = true;
+    if (session && recovering) { show("app-view", false); show("login-view", true); authMode("reset"); return; }
     if (session && !started) { started = true; show("login-view", false); show("app-view", true); start(); }
     if (!session) {
       started = false; stop(); show("app-view", false); show("login-view", true);
@@ -51,22 +121,26 @@
 
   // ---------------- startup ----------------
   async function loadMachines(selectId) {
-    const { data: machines, error } = await sb.from("machines").select("*").order("machine_id");
-    if (error) { DS.toast("อ่านรายชื่อเครื่องไม่ได้: " + error.message, "error", 8000); return false; }
+    let q = sb.from("machines").select("*");
+    if (window.Project?.id) q = q.eq("project_id", window.Project.id);   // v3: machines of the chosen project
+    const { data: machines, error } = await q.order("machine_id");
+    if (error) { DS.toast($t("อ่านรายชื่อเครื่องไม่ได้: ") + error.message, "error", 8000); return false; }
     state.machines = machines || [];
     const sel = $("f-machine");
     const keep = selectId || sel.value;
     sel.innerHTML = state.machines.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} — ${esc(m.machine_name)}</option>`).join("");
-    const want = [keep, cfg.DEFAULT_MACHINE].find((id) => id && state.machines.some((m) => m.machine_id === id)) || state.machines[0]?.machine_id;
+    const want = state.machines.find((m) => m.machine_id === keep)?.machine_id || state.machines[0]?.machine_id;
     if (want) sel.value = want;
     return true;
   }
 
   async function start() {
     await window.Role.load(sb);
+    if (window.Project) await window.Project.load(sb);   // v3 projects; null on a v2 database
     if (!(await loadMachines())) return;
     initCharts();
     await selectMachine();
+    if (window.Project?.enabled && !window.Project.id) location.hash = "#project";   // new account: no project yet
   }
 
   window.addEventListener("plc:machines-changed", async (e) => {
@@ -83,7 +157,10 @@
     state.machine = state.machines.find((m) => m.machine_id === $("f-machine").value) || null;
     state.source = $("f-source").value;
     state.minutes = Number($("f-window").value);
-    if (!state.machine) return;
+    if (!state.machine) {                                      // no machine yet (new account / new project)
+      window.dispatchEvent(new CustomEvent("plc:empty", { detail: { sb } }));
+      return;
+    }
     state.latest = null;
     window.dispatchEvent(new CustomEvent("plc:context", { detail: { sb, machine: state.machine, machines: state.machines, source: state.source, minutes: state.minutes } }));
     setThresholds();
@@ -104,7 +181,7 @@
         if (state.source && row.source !== state.source) return;
         if (!state.latest || row.recorded_at >= state.latest.recorded_at) renderLatest(row);
       })
-      .subscribe((status) => { $("foot-rt").textContent = "Realtime: " + (status === "SUBSCRIBED" ? "เชื่อมต่อแล้ว" : status); });
+      .subscribe((status) => { $("foot-rt").textContent = "Realtime: " + (status === "SUBSCRIBED" ? $t("เชื่อมต่อแล้ว") : status); });
   }
 
   // ---------------- summary / KPI ----------------
@@ -113,17 +190,17 @@
     if (error) { console.error(error); return; }
     const o = data.oee || {}, e = data.energy || {}, t = data.time_s || {};
     $("k-oee").innerHTML = pct(o.oee_pct);
-    $("k-window").textContent = `${$("f-window").selectedOptions[0].text} · ${Number(data.samples || 0).toLocaleString("th-TH")} จุดข้อมูล`;
+    $("k-window").textContent = $t`${$("f-window").selectedOptions[0].text} · ${Number(data.samples || 0).toLocaleString(I18n.locale)} จุดข้อมูล${data.shift?.used ? $t` · OEE เฉพาะในกะ (${fmt((data.shift.planned_s || 0) / 3600, 1)} ชม.)` : ""}`;
     $("k-a").innerHTML = pct(o.availability_pct);
-    $("k-a-sub").textContent = `เดิน ${fmt((t.run || 0) / 60, 1)} / ว่าง ${fmt((t.idle || 0) / 60, 1)} / Alarm ${fmt((t.alarm || 0) / 60, 1)} นาที`;
+    $("k-a-sub").textContent = $t`เดิน ${fmt((t.run || 0) / 60, 1)} / ว่าง ${fmt((t.idle || 0) / 60, 1)} / Alarm ${fmt((t.alarm || 0) / 60, 1)}${data.shift?.used ? $t` / หยุด ${fmt((t.stop || 0) / 60, 1)}` : ""} นาที`;
     $("k-p").innerHTML = pct(o.performance_pct);
-    $("k-p-sub").textContent = `เฉลี่ย ${fmt(o.avg_cycle_ms, 0)} ms (อุดมคติ ${fmt(o.ideal_cycle_ms, 0)})`;
+    $("k-p-sub").textContent = $t`เฉลี่ย ${fmt(o.avg_cycle_ms, 0)} ms (อุดมคติ ${fmt(o.ideal_cycle_ms, 0)})`;
     $("k-q").innerHTML = pct(o.quality_pct);
-    $("k-q-sub").textContent = `ดี ${fmt(o.good, 0)} · เสีย ${fmt(o.ng, 0)} ชิ้น`;
+    $("k-q-sub").textContent = $t`ดี ${fmt(o.good, 0)} · เสีย ${fmt(o.ng, 0)} ชิ้น`;
     $("k-kwh").innerHTML = `${fmt(e.energy_kwh, 3)} <small>kWh</small>`;
-    $("k-kwh-sub").textContent = `ตอนว่าง ${fmt(e.idle_kwh, 3)} kWh`;
-    $("k-cost").innerHTML = `${fmt(e.cost_thb, 2)} <small>บาท</small>`;
-    $("k-cost-sub").textContent = `สูญเปล่าตอนว่าง ฿${fmt(e.idle_cost_thb, 2)}`;
+    $("k-kwh-sub").textContent = $t`ตอนว่าง ${fmt(e.idle_kwh, 3)} kWh`;
+    $("k-cost").innerHTML = $t`${fmt(e.cost_thb, 2)} <small>บาท</small>`;
+    $("k-cost-sub").textContent = $t`สูญเปล่าตอนว่าง ฿${fmt(e.idle_cost_thb, 2)}`;
     $("k-co2").innerHTML = `${fmt(e.co2_kg, 3)} <small>kg</small>`;
     $("foot-rate").textContent = fmt(e.rate_thb_per_kwh, 2);
     $("foot-ef").textContent = fmt(e.emission_factor, 4);
@@ -160,7 +237,7 @@
           animation: false, maintainAspectRatio: false, parsing: false, normalized: true,
           interaction: { mode: "nearest", axis: "x", intersect: false },
           scales: {
-            x: { type: "linear", grid: { color: grid }, ticks: { maxTicksLimit: 6, callback: (v) => new Date(v).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false }) } },
+            x: { type: "linear", grid: { color: grid }, ticks: { maxTicksLimit: 6, callback: (v) => new Date(v).toLocaleTimeString(I18n.locale, { hour: "2-digit", minute: "2-digit", hour12: false }) } },
             y: { grid: { color: grid }, ticks: { maxTicksLimit: 5 }, grace: "5%" },
           },
           plugins: {
@@ -168,7 +245,7 @@
             tooltip: {
               filter: (item) => item.datasetIndex === 0,
               callbacks: {
-                title: (items) => items.length ? new Date(items[0].parsed.x).toLocaleTimeString("th-TH", { hour12: false }) : "",
+                title: (items) => items.length ? new Date(items[0].parsed.x).toLocaleTimeString(I18n.locale, { hour12: false }) : "",
                 label: (item) => " " + fmt(item.parsed.y, c.digits),
               },
             },
@@ -223,37 +300,5 @@
   }
   window.functionError = functionError;
 
-  // ---------------- CSV export (paged, raw telemetry) ----------------
-  $("btn-csv").addEventListener("click", async (e) => {
-    const btn = e.currentTarget;
-    btn.disabled = true; btn.textContent = "กำลังดึงข้อมูล...";
-    try {
-      const since = new Date(Date.now() - state.minutes * 60000).toISOString();
-      const cols = ["recorded_at", "received_at", "machine_id", "source", "machine_status", "good_count", "ng_count", "cycle_time_ms", "alarm_code", "motor_current_a", "power_watt", "motor_temp_c", "is_buffered", "tag_values"];
-      const rows = [];
-      for (let from = 0; from < 50000; from += 1000) {
-        let q = sb.from("telemetry").select(cols.join(",")).eq("machine_id", state.machine.machine_id).gte("recorded_at", since)
-          .order("recorded_at").order("id").range(from, from + 999);
-        if (state.source) q = q.eq("source", state.source);
-        const { data, error } = await q;
-        if (error) throw error;
-        rows.push(...data);
-        if (data.length < 1000) break;
-      }
-      const csv = [cols.join(",")].concat(rows.map((r) => cols.map((c) => {
-        const v = r[c]; const s = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
-        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      }).join(","))).join("\n");
-      const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `${state.machine.machine_id}_${state.source || "all"}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.csv`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    } catch (err) {
-      DS.toast("ดาวน์โหลดไม่สำเร็จ: " + (err.message || err), "error", 6000);
-    } finally {
-      btn.disabled = false; btn.textContent = "ส่งออก CSV";
-    }
-  });
+  $("btn-csv").addEventListener("click", () => window.Export.open({ kind: "values", machines: [state.machine.machine_id], minutes: state.minutes, source: state.source || "" }));
 })();

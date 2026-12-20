@@ -1,0 +1,33 @@
+{
+  "name": "AiotNode",
+  "version": "0.4.0",
+  "chip": "ESP32-S3",
+  "board": "esp32:esp32:esp32s3:FlashMode=dio,CDCOnBoot=cdc,PartitionScheme=min_spiffs",
+  "parts": [
+    {
+      "path": "bootloader.bin",
+      "offset": 0,
+      "size": 18720,
+      "sha256": "cacaf553a169634fed975073648158426db68668f6155d3264414649497c9114"
+    },
+    {
+      "path": "partitions.bin",
+      "offset": 32768,
+      "size": 3072,
+      "sha256": "0a8b5720e7b77ff11f1462458c3a509dee79224e5279898f26d6a2e3ae0517b7"
+    },
+    {
+      "path": "boot_app0.bin",
+      "offset": 57344,
+      "size": 8192,
+      "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0"
+    },
+    {
+      "path": "aiot_node.bin",
+      "offset": 65536,
+      "size": 1123280,
+      "sha256": "86f739340f5dc817b32c4cd48cdd0f81f064d03f0010e7ca8649d6b67ea5779e"
+    }
+  ],
+  "sources_sha256": "92fe561682194bc4ff64a112b4b797c12f9e74590be8f6d2a7fb02f6a28bb92a"
+}

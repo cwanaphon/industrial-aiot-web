@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ระบบเฝ้าดูเครื่องจักร PLC ผ่านคลาวด์</title>
+  <title>Industrial AIoT Platform</title>
   <script>
     // apply the saved theme before the page paints (saved per user in user_prefs, cached here)
-    (function () { try { var t = localStorage.getItem("plc-theme") || "dark";
+    (function () { try { var t = localStorage.getItem("plc-theme") || "light";
       if (t === "auto") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
   </script>
@@ -15,6 +15,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ds.css">
+  <link rel="stylesheet" href="frame.css">
+  <link rel="stylesheet" href="entry.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/app-icon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#14181d">
+  <script src="i18n.js"></script>
+  <script src="i18n_en.js"></script>
   <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
@@ -29,74 +36,169 @@
   </div>
 </section>
 
-<section id="login-view" class="center-view" hidden>
-  <form id="login-form" class="card narrow">
-    <h1>เข้าสู่ระบบ</h1>
-    <p class="muted">ระบบเฝ้าดูเครื่องจักร Mitsubishi FX5U ผ่านคลาวด์</p>
-    <label>อีเมล <input id="login-email" type="email" autocomplete="username" required></label>
-    <label>รหัสผ่าน <input id="login-pass" type="password" autocomplete="current-password" required></label>
-    <button type="submit" class="btn primary">เข้าสู่ระบบ</button>
-    <p id="login-msg" class="msg" role="alert"></p>
-  </form>
+<section id="login-view" class="en" hidden>
+  <div class="en-sheet">
+    <div class="en-draw" aria-hidden="true"><div class="en-zx"><i>1</i><i>2</i><i>3</i><i>4</i></div><div class="en-zy"><i>A</i><i>B</i><i>C</i><i>D</i></div><svg data-line preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="en-form">
+    <div class="en-name"><span class="bolt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.25 1.75 3.75 9H7.5l-1 5.25L12.25 6.75H8.4z"/></svg></span>Industrial AIoT Platform</div>
+    <form id="login-form" class="auth-form" data-auth-mode="login">
+      <h1>เข้าสู่ระบบ</h1>
+      <label>อีเมล <input id="login-email" type="email" autocomplete="username" required></label>
+      <label>รหัสผ่าน <input id="login-pass" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="btn primary">เข้าสู่ระบบ</button>
+      <p id="login-msg" class="msg" role="alert"></p>
+      <p class="auth-links"><a href="#" data-auth="forgot">ลืมรหัสผ่าน?</a><span>ยังไม่มีบัญชี? <a href="#" data-auth="signup">สมัครสมาชิก</a></span></p>
+    </form>
+
+    <form id="signup-form" class="auth-form" data-auth-mode="signup" hidden>
+      <h1>สมัครสมาชิก</h1>
+      <label>อีเมล <input id="signup-email" type="email" autocomplete="email" required></label>
+      <label>รหัสผ่าน (อย่างน้อย 8 ตัว) <input id="signup-pass" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>ยืนยันรหัสผ่าน <input id="signup-pass2" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit" class="btn primary">สมัครสมาชิก</button>
+      <p id="signup-msg" class="msg" role="alert"></p>
+      <p class="auth-links"><span>มีบัญชีแล้ว? <a href="#" data-auth="login">เข้าสู่ระบบ</a></span></p>
+    </form>
+
+    <form id="forgot-form" class="auth-form" data-auth-mode="forgot" hidden>
+      <h1>ลืมรหัสผ่าน</h1>
+      <label>อีเมลที่ใช้สมัคร <input id="forgot-email" type="email" autocomplete="email" required></label>
+      <button type="submit" class="btn primary">ส่งลิงก์ตั้งรหัสผ่านใหม่</button>
+      <p id="forgot-msg" class="msg" role="alert"></p>
+      <p class="auth-links"><a href="#" data-auth="login">กลับไปเข้าสู่ระบบ</a></p>
+    </form>
+
+    <form id="reset-form" class="auth-form" data-auth-mode="reset" hidden>
+      <h1>ตั้งรหัสผ่านใหม่</h1>
+      <label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว) <input id="reset-pass" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>ยืนยันรหัสผ่านใหม่ <input id="reset-pass2" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit" class="btn primary">บันทึกรหัสผ่านใหม่</button>
+      <p id="reset-msg" class="msg" role="alert"></p>
+    </form>
+    </div>
+    <footer class="en-title">
+      <div><small>ระบบ</small><b>Industrial AIoT Platform</b></div>
+      <div><small>ภาษา</small><div class="en-lang" role="group" aria-label="Language"><button type="button" data-lang="en">English</button><button type="button" data-lang="th">ไทย</button></div></div>
+      <div><small>ข้อมูล</small><a href="home.html">เกี่ยวกับระบบ</a></div>
+    </footer>
+  </div>
 </section>
 
 <!-- ============ Dashboard ============ -->
 <div id="app-view" class="ds-app" hidden>
-  <header class="ds-header">
-    <button class="ds-btn ghost ds-menu-btn" id="menu-btn" type="button" aria-label="เปิดเมนู" aria-expanded="false" aria-controls="sidebar">☰</button>
-    <div class="ds-brand">▣ <span class="ds-brand-name">PLC Cloud Monitor</span></div>
-    <a class="ds-alarm-banner is-clear" id="alarm-banner" href="#alarms" aria-label="สรุป Alarm ไปหน้า Alarm">
-      <span class="ds-alarm-counts" id="alarm-counts"></span>
-      <span class="ds-alarm-text" id="alarm-text">ไม่มี Alarm ค้าง</span>
-    </a>
-    <div class="ds-header-tools">
-      <label class="ds-header-machine"><span class="ds-sr">เครื่อง</span><select id="f-machine" class="ds-select" aria-label="เลือกเครื่อง"></select></label>
-      <span class="ds-conn" id="conn">-</span>
-      <span class="ds-clock" id="clock"></span>
-      <button class="ds-btn" id="ai-btn" type="button" aria-controls="ai-drawer">AI</button>
+  <header class="ds-header fr-head">
+    <div class="fr-menubar">
+      <button class="ds-btn ghost ds-menu-btn" id="menu-btn" type="button" aria-label="เปิดโปรเจกต์" aria-expanded="false" aria-controls="sidebar">☰</button>
+      <div class="ds-brand" title="Industrial AIoT Platform"><span class="ds-brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.25 1.75 3.75 9H7.5l-1 5.25L12.25 6.75H8.4z"/></svg></span></div>
+      <div class="fr-menus" id="fr-menus" role="menubar" aria-label="เมนูโปรแกรม"></div>
+      <div class="fr-title" id="fr-title" aria-hidden="true"></div>
       <div class="ds-usermenu">
-        <button class="ds-btn ghost" id="user-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="user-pop">👤 <span id="user-name">บัญชี</span> <span class="ds-tag" id="user-role">-</span> ▾</button>
+        <button class="ds-btn ghost sm" id="user-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="user-pop"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 13.5c.7-2.6 2.6-4 5-4s4.3 1.4 5 4"/></svg><span id="user-name">บัญชี</span> <span class="ds-tag" id="user-role">-</span></button>
         <div class="ds-pop" id="user-pop" hidden>
           <div class="ds-pop-sec" id="user-theme">
 <div class="card">
       <div class="card-head"><h2>การแสดงผลของฉัน</h2><span class="muted small" id="me-email">-</span></div>
       <div class="theme-pick" role="radiogroup" aria-label="ธีมสี">
-        <label class="theme-opt"><input type="radio" name="theme" value="light"><span class="sw sw-light"></span>สว่าง (HMI เทา)</label>
+        <label class="theme-opt"><input type="radio" name="theme" value="light"><span class="sw sw-light"></span>ขาว (ทางการ)</label>
         <label class="theme-opt"><input type="radio" name="theme" value="dark"><span class="sw sw-dark"></span>มืด (ห้องควบคุม)</label>
         <label class="theme-opt"><input type="radio" name="theme" value="navy"><span class="sw sw-navy"></span>น้ำเงินเข้ม</label>
         <label class="theme-opt"><input type="radio" name="theme" value="auto"><span class="sw sw-auto"></span>ตามเครื่อง</label>
       </div>
-      <p class="muted small">ธีมและแดชบอร์ดเก็บแยกตามบัญชีผู้ใช้</p>
+      <div class="card-head"><h2>ภาษา</h2></div><div class="en-lang" role="group" aria-label="Language"><button type="button" data-lang="en">English</button><button type="button" data-lang="th">ไทย</button></div>
       <p id="theme-msg" class="msg" role="status"></p>
     </div>
           </div>
-          <div class="ds-pop-sec"><button id="btn-logout" class="ds-btn" type="button">ออกจากระบบ</button></div>
+          <div class="ds-pop-sec ds-pop-actions">
+            <a href="#account" class="ds-btn" id="user-account-link">บัญชีของฉัน</a>
+            <button id="btn-logout" class="ds-btn" type="button">ออกจากระบบ</button>
+          </div>
         </div>
       </div>
     </div>
+    <div class="fr-toolbar">
+      <div class="fr-tools" id="fr-tools" role="toolbar" aria-label="แถบเครื่องมือ"></div>
+      <div class="ds-header-tools">
+        <label class="ds-header-machine" id="project-pick" hidden><span class="ds-sr">โปรเจกต์</span><select id="f-project" class="ds-select" aria-label="เลือกโปรเจกต์"></select></label>
+        <label class="ds-header-machine"><span class="ds-sr">เครื่อง</span><select id="f-machine" class="ds-select" aria-label="เลือกเครื่อง"></select></label>
+      </div>
+      <a class="ds-alarm-banner is-clear" id="alarm-banner" href="#alarms" aria-label="สรุป Alarm ไปหน้า Alarm">
+        <span class="ds-alarm-counts" id="alarm-counts"></span>
+        <span class="ds-alarm-text" id="alarm-text">ไม่มี Alarm ค้าง</span>
+      </a>
+      <button class="ds-btn sm" id="ai-btn" type="button" aria-controls="ai-drawer">AI</button>
+    </div>
   </header>
 
-  <nav class="ds-sidebar" id="sidebar" aria-label="เมนูหลัก">
-    <div class="ds-nav-group"><div class="ds-nav-title">ติดตาม</div>
-      <a class="ds-nav-item" href="#plant" data-page="plant">ภาพรวมโรงงาน</a>
-      <a class="ds-nav-item" href="#machine/overview" data-page="machine">เครื่องจักร</a>
-      <a class="ds-nav-item" href="#alarms" data-page="alarms">Alarm <span class="ds-count" id="nav-alarm-count"></span></a>
+  <nav class="ds-sidebar" id="sidebar" aria-label="โปรเจกต์">
+    <div class="fr-dock-head"><h2 id="fr-tree-title">โปรเจกต์</h2></div>
+    <div class="fr-find"><input id="fr-find" class="ds-input" type="search" aria-label="ค้นหาในโปรเจกต์" autocomplete="off"></div>
+    <div class="fr-tree" id="fr-tree">
+    <div class="ds-nav-group" data-group="plant">
+      <button class="ds-nav-title" type="button" aria-expanded="true" title="โรงงาน"><svg class="ds-ico fr-tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg><span>โรงงาน</span></button>
+      <div class="fr-branch">
+        <a class="ds-nav-item" href="#plant" data-page="plant" title="ภาพรวมโรงงาน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg><span class="ds-nav-label">ภาพรวมโรงงาน</span></a>
+        <a class="ds-nav-item" href="#machine/overview" data-page="machine" title="เครื่องจักร"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M5 6h6M5 9h3"/><circle cx="11" cy="10" r="1"/></svg><span class="ds-nav-label">เครื่องจักร</span></a>
+        <div class="fr-nodes" id="fr-machines"></div>
+      </div>
     </div>
-    <div class="ds-nav-group"><div class="ds-nav-title">วิเคราะห์</div>
-      <a class="ds-nav-item" href="#trend" data-page="trend">Trend</a>
-      <a class="ds-nav-item" href="#machine/overview" data-page="report-soon" aria-disabled="true" title="ตอนนี้ดู OEE/พลังงานได้ที่ เครื่องจักร › ภาพรวมเครื่อง">รายงาน <span class="ds-soon">เร็ว ๆ นี้</span></a>
-      <a class="ds-nav-item" href="#dash" data-page="dash">แดชบอร์ดของฉัน</a>
+    <div class="ds-nav-group" data-group="design">
+      <button class="ds-nav-title" type="button" aria-expanded="true" title="ออกแบบอุปกรณ์"><svg class="ds-ico fr-tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg><span>ออกแบบอุปกรณ์</span></button>
+      <div class="fr-branch">
+        <a class="ds-nav-item" href="#setup" data-page="setup" title="ตั้งค่าอุปกรณ์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10v9H3zM8 5.5v5M5.5 8h5"/></svg><span class="ds-nav-label">ตั้งค่าอุปกรณ์</span></a>
+        <a class="ds-nav-item" data-need-setup data-board-only href="#pins" data-page="pins" title="ตั้งขา"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2v12M11 2v12M5 4H2M5 8H2M5 12H2M11 4h3M11 8h3M11 12h3"/></svg><span class="ds-nav-label">ตั้งขา</span></a>
+        <a class="ds-nav-item" data-need-setup href="#io" data-page="io" title="Input / Output"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M2 6.3h12M2 9.6h12M7 3v10"/></svg><span class="ds-nav-label">Input / Output</span></a>
+        <a class="ds-nav-item" data-need-setup href="#builder" data-page="builder" title="ออกแบบอุปกรณ์ (ผังวงจร)"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1"/><path d="M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/></svg><span class="ds-nav-label">ผังวงจร</span></a>
+        <a class="ds-nav-item" data-need-setup href="#code" data-page="code" title="โค้ด"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/></svg><span class="ds-nav-label">โค้ด</span></a>
+      </div>
     </div>
-    <div class="ds-nav-group"><div class="ds-nav-title">วิศวกรรม</div>
-      <a class="ds-nav-item" href="#devices" data-page="devices">อุปกรณ์ &amp; ขา PLC</a>
-      <a class="ds-nav-item" href="#gateway" data-page="gateway">Gateway &amp; การสื่อสาร</a>
+    <div class="ds-nav-group" data-group="boards">
+      <button class="ds-nav-title" type="button" aria-expanded="true" title="บอร์ด IoT"><svg class="ds-ico fr-tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg><span>บอร์ด IoT</span></button>
+      <div class="fr-branch">
+        <a class="ds-nav-item" href="#nodectl" data-page="nodectl" title="สั่งงานอุปกรณ์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="5" width="12" height="6" rx="3"/><circle cx="11" cy="8" r="1.6"/></svg><span class="ds-nav-label">สั่งงานอุปกรณ์</span></a>
+        <div class="fr-nodes" id="fr-devices"></div>
+      </div>
     </div>
-    <div class="ds-nav-group"><div class="ds-nav-title">ระบบ</div>
-      <a class="ds-nav-item" href="#system" data-page="system">ตั้งค่าระบบ</a>
-      <a class="ds-nav-item" href="#users" data-page="users">ผู้ใช้ &amp; สิทธิ์</a>
+    <div class="ds-nav-group" data-group="plc">
+      <button class="ds-nav-title" type="button" aria-expanded="true" title="PLC และ Gateway"><svg class="ds-ico fr-tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg><span>PLC และ Gateway</span></button>
+      <div class="fr-branch">
+        <a class="ds-nav-item" href="#gateway" data-page="gateway" title="สถานะ Gateway"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="9" width="12" height="4" rx="1"/><path d="M5 11h.01M8 11h.01"/><path d="M8 9V5M5.5 3.5a3.5 3.5 0 0 1 5 0"/></svg><span class="ds-nav-label">สถานะ Gateway</span></a>
+        <a class="ds-nav-item" href="#devices" data-page="devices" title="แท็กและขา PLC"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8"/><circle cx="3" cy="4" r=".8"/><circle cx="3" cy="8" r=".8"/><circle cx="3" cy="12" r=".8"/></svg><span class="ds-nav-label">แท็กและขา PLC</span></a>
+        <div class="fr-nodes" id="fr-gateways"></div>
+      </div>
     </div>
+    <div class="ds-nav-group" data-group="alarm">
+      <button class="ds-nav-title" type="button" aria-expanded="true" title="Alarm และ Workflow"><svg class="ds-ico fr-tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg><span>Alarm และ Workflow</span></button>
+      <div class="fr-branch">
+        <a class="ds-nav-item" href="#alarms" data-page="alarms" title="Alarm"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5c-2.2 0-3.6 1.7-3.6 3.8v2.9L3 11h10l-1.4-1.8V6.3C11.6 4.2 10.2 2.5 8 2.5zM6.6 12.8a1.5 1.5 0 0 0 2.8 0"/></svg><span class="ds-nav-label">Alarm</span><span class="ds-count" id="nav-alarm-count"></span></a>
+        <a class="ds-nav-item" href="#workflows" data-page="workflows" title="แจ้งเตือน &amp; Workflow"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h4v3H3zM9 9h4v3H9zM7 5.5h3v3.5M11 4v2M5 10v2"/></svg><span class="ds-nav-label">แจ้งเตือน &amp; Workflow</span></a>
+      </div>
+    </div>
+    <div class="ds-nav-group" data-group="analyse">
+      <button class="ds-nav-title" type="button" aria-expanded="true" title="วิเคราะห์"><svg class="ds-ico fr-tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg><span>วิเคราะห์</span></button>
+      <div class="fr-branch">
+        <a class="ds-nav-item" href="#dash" data-page="dash" title="แดชบอร์ดของฉัน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 6h12M7 6v8"/></svg><span class="ds-nav-label">แดชบอร์ดของฉัน</span></a>
+        <a class="ds-nav-item" href="#trend" data-page="trend" title="Trend"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13h12"/><path d="M2.5 11l3.2-4 2.6 2.4L13.5 4"/></svg><span class="ds-nav-label">Trend</span></a>
+        <a class="ds-nav-item" href="#report" data-page="report" title="รายงาน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h5.5L12 4.5V14H4z"/><path d="M6 7h4M6 9.5h4M6 12h2.5"/></svg><span class="ds-nav-label">รายงาน</span></a>
+      </div>
+    </div>
+    <div class="ds-nav-group" data-group="setup">
+      <button class="ds-nav-title" type="button" aria-expanded="true" title="ตั้งค่า"><svg class="ds-ico fr-tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg><span>ตั้งค่า</span></button>
+      <div class="fr-branch">
+        <a class="ds-nav-item" href="#project" data-page="project" id="nav-project" hidden title="โปรเจกต์ &amp; ทะเบียนอุปกรณ์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5V13h12V5.5H8L6.5 3.5H2z"/></svg><span class="ds-nav-label">โปรเจกต์ &amp; ทะเบียนอุปกรณ์</span></a>
+        <a class="ds-nav-item" href="#projset" data-page="projset" id="nav-projset" hidden title="ตั้งค่าโปรเจกต์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.5V8l2.5 1.5"/></svg><span class="ds-nav-label">ตั้งค่าโปรเจกต์</span></a>
+        <a class="ds-nav-item" href="#users" data-page="users" title="ผู้ใช้ &amp; สิทธิ์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="6" r="2.3"/><path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4"/><path d="M10.5 3.9a2.2 2.2 0 0 1 0 4.2M12 9.9c1 .5 1.7 1.6 2 3.1"/></svg><span class="ds-nav-label">ผู้ใช้ &amp; สิทธิ์</span></a>
+        <a class="ds-nav-item" href="#audit" data-page="audit" id="nav-audit" hidden title="บันทึกการใช้งาน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h9v11h-9z"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg><span class="ds-nav-label">บันทึกการใช้งาน</span></a>
+        <a class="ds-nav-item" href="#system" data-page="system" title="ตั้งค่าระบบ"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10"/><circle cx="6" cy="4" r="1.4"/><circle cx="10.5" cy="8" r="1.4"/><circle cx="5" cy="12" r="1.4"/></svg><span class="ds-nav-label">ตั้งค่าระบบ</span></a>
+        <a class="ds-nav-item" href="#account" data-page="account" title="บัญชีของฉัน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 13.5c.7-2.6 2.6-4 5-4s4.3 1.4 5 4"/></svg><span class="ds-nav-label">บัญชีของฉัน</span></a>
+      </div>
+    </div>
+      <p class="fr-none" id="fr-none" hidden>ไม่พบ</p>
+    </div>
+    <div class="fr-split" id="fr-split" role="separator" aria-orientation="vertical" aria-label="ความกว้างช่องโปรเจกต์" tabindex="0"></div>
   </nav>
 
+  <div class="fr-center">
+    <div class="fr-tabs" id="fr-tabs" role="tablist" aria-label="หน้าที่เปิดอยู่"></div>
   <main class="ds-main" id="main">
     <div class="ds-page-head">
       <div><div class="ds-breadcrumb" id="crumb">-</div><h1 id="page-title">-</h1></div>
@@ -117,7 +219,7 @@
             <option value="1440">24 ชั่วโมง</option>
           </select>
         </label>
-        <button id="btn-csv" class="ds-btn" type="button">ส่งออก CSV</button>
+        <button id="btn-csv" class="ds-btn" type="button">ส่งออก</button>
       </div>
     </div>
     <div class="ds-tabs" id="machine-tabs" role="tablist" aria-label="หน้าย่อยของเครื่อง" hidden>
@@ -127,9 +229,9 @@
     </div>
 
 <!-- ============ ภาพรวมโรงงาน (L1) ============ -->
+<div id="bot-bar" class="bot-bar" role="region" aria-label="คำขอจากบอต" aria-live="polite" hidden></div>
 <div id="tab-plant" class="tab-page" hidden>
   <div id="plant-grid"></div>
-  <p class="ds-hint" style="margin-top:12px">กดการ์ดเพื่อเปิดหน้าเครื่อง · ข้อมูลสดผ่าน Realtime</p>
 </div>
 
 <div id="tab-overview" class="tab-page">
@@ -183,8 +285,7 @@
       <div class="ds-faceplate-sec"><h4>คำสั่งล่าสุด</h4>
         <table class="ds-table" id="ctl-history"><thead><tr><th>เวลา</th><th>คำสั่ง</th><th>ผล</th></tr></thead><tbody></tbody></table>
       </div>
-      <div class="ds-faceplate-sec ds-estop-note">คำสั่งถึง PLC ภายในราว 2–4 วินาที และหมดอายุใน 10 วินาที · Ladder ตัดสินใจขั้นสุดท้าย (สวิตช์ Local/Remote, interlock, ช่วงค่า) ·
-        <strong>หยุดฉุกเฉิน (E-Stop) ต้องกดที่ตู้เท่านั้น</strong></div>
+      <div class="ds-faceplate-sec ds-estop-note"><strong>หยุดฉุกเฉิน (E-Stop) ต้องกดที่ตู้เท่านั้น</strong></div>
     </aside>
   </div>
 </div>
@@ -222,80 +323,138 @@
     </div>
     <div class="ds-panel-body" id="al-stats" hidden></div>
   </div>
-  <p class="ds-hint" style="margin-top:8px">ระดับ: ▲1 วิกฤต (Alarm จาก PLC / เกินเกณฑ์เครื่อง) · ◆2 สูง (ค่าขาเกินเกณฑ์ที่ตั้งเอง) · ■3 ปานกลาง (AI ตรวจพบความผิดปกติ) · ●4 ต่ำ / ระบบ (Gateway ขาดการติดต่อ) ·
-    รับทราบ = เห็นแล้วกำลังจัดการ · ปิด = แก้ไขเสร็จแล้ว (ปิดแล้วถือว่ารับทราบด้วย)</p>
 </div>
 
 <!-- Alarm detail -->
 <aside class="ds-drawer" id="al-drawer" aria-hidden="true" aria-labelledby="al-d-title" role="dialog">
   <div class="ds-drawer-head"><span id="al-d-prio"></span><h2 id="al-d-title">รายละเอียด Alarm</h2>
-    <button class="ds-btn ghost" data-ds-close type="button" aria-label="ปิด" style="margin-left:auto">✕</button></div>
+    <button class="ds-btn ghost" data-ds-close type="button" aria-label="ปิดหน้าต่าง" style="margin-left:auto">✕</button></div>
   <div class="ds-drawer-body" id="al-d-body"></div>
   <div class="ds-drawer-foot"><button class="ds-btn" id="al-d-ack" type="button">รับทราบ</button><button class="ds-btn primary" id="al-d-close" type="button">ปิด Alarm</button></div>
 </aside>
 
-<!-- ============ My dashboards (per user) ============ -->
+<!-- ============ Custom dashboards (Phase 3: 12-col drag-drop + templates + kiosk) ============ -->
 <div id="tab-dash" class="tab-page" hidden>
-  <section class="grid">
-    <div class="card dash-bar">
-      <label>แดชบอร์ด <select id="d-select"></select></label>
-      <div class="btn-row tight">
-        <button id="d-edit" class="btn" type="button">แก้ไขหน้า</button>
-        <button id="d-new" class="btn" type="button">+ แดชบอร์ดใหม่</button>
+  <div id="d-kiosk-bar" class="d-kiosk-bar" hidden>
+    <strong id="d-kiosk-title">-</strong>
+    <span id="d-kiosk-page" class="ds-tag"></span>
+    <span id="d-kiosk-clock" class="ds-clock"></span>
+    <div class="ds-btn-row" style="margin-left:auto">
+      <select id="d-kiosk-rot" class="ds-select" aria-label="หมุนหน้าอัตโนมัติ">
+        <option value="0">ไม่หมุนหน้า</option><option value="15">หมุนทุก 15 วิ</option><option value="30">หมุนทุก 30 วิ</option><option value="60">หมุนทุก 60 วิ</option>
+      </select>
+      <button id="d-kiosk-fs" class="ds-btn sm" type="button">เต็มจอ</button>
+      <button id="d-kiosk-exit" class="ds-btn sm" type="button">ออกโหมดจอใหญ่</button>
+    </div>
+  </div>
+
+  <section class="ds-panel d-toolbar-panel" id="d-topbar">
+    <div class="ds-panel-body dash-bar">
+      <label class="ds-inline">แดชบอร์ด <select id="d-select" class="ds-select"></select></label>
+      <div class="ds-btn-row">
+        <button id="d-edit" class="ds-btn" type="button">แก้ไขหน้า</button>
+        <button id="d-io" class="ds-btn primary" type="button">+ I/O</button>
+        <button id="d-new" class="ds-btn" type="button">แดชบอร์ดใหม่</button>
+        <button id="d-tpl-btn" class="ds-btn" type="button">จากแม่แบบ</button>
+        <button id="d-kiosk-btn" class="ds-btn" type="button">จอใหญ่ (Kiosk)</button>
       </div>
-      <div id="d-editbar" class="btn-row tight" hidden>
-        <input id="d-name" maxlength="60" aria-label="ชื่อแดชบอร์ด" placeholder="ชื่อแดชบอร์ด">
-        <button id="d-add" class="btn" type="button">+ เพิ่ม Widget</button>
-        <button id="d-save" class="btn primary" type="button">บันทึก</button>
-        <button id="d-cancel" class="btn ghost" type="button">ยกเลิก</button>
-        <button id="d-delete" class="btn ghost danger" type="button">ลบแดชบอร์ด</button>
+      <div id="d-editbar" class="ds-btn-row d-editbar" hidden>
+        <input id="d-name" class="ds-input" maxlength="60" aria-label="ชื่อแดชบอร์ด">
+        <select id="d-vis" class="ds-select" aria-label="การแชร์แดชบอร์ด">
+          <option value="private">ส่วนตัว</option>
+          <option value="project">แชร์ทั้งโปรเจกต์</option>
+        </select>
+        <select id="d-rotate" class="ds-select" aria-label="หมุนหน้าในโหมด Kiosk">
+          <option value="0">Kiosk: ไม่หมุนหน้า</option>
+          <option value="15">Kiosk: หมุน 15 วิ</option>
+          <option value="30">Kiosk: หมุน 30 วิ</option>
+          <option value="60">Kiosk: หมุน 60 วิ</option>
+        </select>
+        <button id="d-add" class="ds-btn" type="button">+ Widget</button>
+        <button id="d-save" class="ds-btn primary" type="button">บันทึก</button>
+        <button id="d-cancel" class="ds-btn ghost" type="button">ยกเลิก</button>
+        <button id="d-delete" class="ds-btn ghost danger" type="button">ลบ</button>
       </div>
       <p id="d-msg" class="msg" role="status"></p>
     </div>
+    <div class="d-pages-bar" id="d-pages-bar">
+      <div class="d-pages" id="d-pages" role="tablist" aria-label="หน้าย่อยของแดชบอร์ด"></div>
+      <button id="d-page-add" class="ds-btn sm ghost" type="button" hidden>+ เพิ่มหน้า</button>
+    </div>
   </section>
 
-  <section class="grid" id="d-addpanel" hidden>
-    <form id="d-addform" class="card">
-      <div class="card-head"><h2>เพิ่ม Widget</h2><button class="btn ghost" type="button" id="d-addclose">ปิด</button></div>
-      <div class="form-grid">
-        <label>ประเภท
-          <select name="type">
-            <option value="tag">ค่าจากขา PLC</option>
-            <option value="kpi">ตัวชี้วัด (OEE / พลังงาน)</option>
-            <option value="status">สถานะเครื่อง</option>
-            <option value="events">เหตุการณ์ล่าสุด</option>
-            <option value="text">ข้อความ / หัวข้อ</option>
-          </select>
-        </label>
-        <label data-for="tag kpi status events">เครื่อง <select name="machine"></select></label>
-        <label data-for="tag">ขา PLC <select name="tag"></select></label>
-        <label data-for="tag">รูปแบบ
-          <select name="view">
-            <option value="number">ตัวเลข</option><option value="gauge">เกจ</option>
-            <option value="lamp">หลอดไฟ</option><option value="chart">กราฟ</option>
-          </select>
-        </label>
-        <label data-for="kpi">ตัวชี้วัด
-          <select name="metric">
-            <option value="oee">OEE</option><option value="availability">Availability</option>
-            <option value="performance">Performance</option><option value="quality">Quality</option>
-            <option value="good">ชิ้นดี</option><option value="ng">ชิ้นเสีย</option>
-            <option value="energy">พลังงาน (kWh)</option><option value="cost">ค่าไฟ (บาท)</option>
-            <option value="co2">คาร์บอน (kgCO₂e)</option>
-          </select>
-        </label>
-        <label data-for="text">ข้อความ <input name="text" maxlength="200" placeholder="เช่น สายการผลิต 1"></label>
-        <label>ชื่อบน Widget (ไม่บังคับ) <input name="title" maxlength="60"></label>
-        <label>ขนาด
-          <select name="size"><option value="s">เล็ก</option><option value="m" selected>กลาง</option><option value="l">เต็มแถว</option></select>
-        </label>
+  <section class="ds-panel" id="d-tplpanel" hidden style="margin-top:12px">
+    <div class="ds-panel-head"><h2>สร้างแดชบอร์ดจากแม่แบบโรงงาน</h2><button class="ds-btn sm ghost" type="button" id="d-tplclose">ปิดหน้าต่าง</button></div>
+    <div class="ds-panel-body ds-grid">
+      <div class="ds-form-grid">
+        <div class="ds-field"><label>แม่แบบ <select id="d-tpl-sel" class="ds-select"></select></label></div>
+        <div class="ds-field"><label>ผูกกับเครื่อง <select id="d-tpl-machine" class="ds-select"></select></label></div>
+        <div class="ds-field"><label>ชื่อแดชบอร์ด <input id="d-tpl-name" class="ds-input" maxlength="60"></label></div>
       </div>
-      <div class="btn-row"><button class="btn primary" type="submit">เพิ่มลงหน้า</button></div>
+      <div class="ds-btn-row"><button id="d-tpl-create" class="ds-btn primary" type="button">สร้างแดชบอร์ด</button></div>
+    </div>
+  </section>
+
+  <section class="ds-panel" id="d-addpanel" hidden style="margin-top:12px">
+    <form id="d-addform">
+      <div class="ds-panel-head"><h2 id="d-add-h">เพิ่ม Widget</h2><button class="ds-btn sm ghost" type="button" id="d-addclose">ปิดหน้าต่าง</button></div>
+      <div class="ds-panel-body ds-grid">
+        <div class="ds-form-grid">
+          <div class="ds-field"><label>ประเภท
+            <select name="type" class="ds-select">
+              <option value="tag">ค่าจากแท็ก / ขา PLC</option>
+              <option value="kpi">ตัวชี้วัด (OEE / พลังงาน)</option>
+              <option value="status">สถานะเครื่อง + แถบเวลา</option>
+              <option value="events">ตาราง Alarm ล่าสุด</option>
+              <option value="control">ปุ่มควบคุม (Operator+)</option>
+              <option value="text">ข้อความ / หัวข้อ / รูปภาพ</option>
+            </select></label></div>
+          <div class="ds-field" data-for="tag kpi status events control"><label>เครื่อง <select name="machine" class="ds-select"></select></label></div>
+          <div class="ds-field" data-for="tag"><label>แท็ก / ขา PLC <select name="tag" class="ds-select"></select></label></div>
+          <div class="ds-field" data-for="tag"><label>รูปแบบแสดงผล
+            <select name="view" class="ds-select">
+              <option value="number">ตัวเลข</option>
+              <option value="gauge">เกจครึ่งวง</option>
+              <option value="bar">แถบเปอร์เซ็นต์</option>
+              <option value="tank">ถังระดับ</option>
+              <option value="lamp">หลอดไฟ</option>
+              <option value="chart">กราฟเส้น</option>
+              <option value="area_chart">กราฟพื้นที่</option>
+              <option value="bar_chart">กราฟแท่ง</option>
+            </select></label></div>
+          <div class="ds-field" data-for="kpi"><label>ตัวชี้วัด
+            <select name="metric" class="ds-select">
+              <option value="oee">OEE (%)</option><option value="availability">Availability (%)</option>
+              <option value="performance">Performance (%)</option><option value="quality">Quality (%)</option>
+              <option value="good">ชิ้นดี</option><option value="ng">ชิ้นเสีย</option>
+              <option value="energy">พลังงาน (kWh)</option><option value="cost">ค่าไฟ (บาท)</option>
+              <option value="co2">คาร์บอน (kgCO₂e)</option>
+            </select></label></div>
+          <div class="ds-field" data-for="control"><label>ชนิดปุ่มควบคุม
+            <select name="cmd_kind" class="ds-select">
+              <option value="machine">PLC: เดิน / หยุด / รีเซ็ต</option>
+              <option value="node_out">ESP32: เอาต์พุตโหมดสั่งจากเว็บ</option>
+            </select></label></div>
+          <div class="ds-field" data-for="tag"><label>ค่าต่ำสุด (ไม่บังคับ) <input name="min" class="ds-input num" type="number" step="any"></label></div>
+          <div class="ds-field" data-for="tag"><label>ค่าสูงสุด (ไม่บังคับ) <input name="max" class="ds-input num" type="number" step="any"></label></div>
+          <div class="ds-field" data-for="tag"><label>ทศนิยม <input name="decimals" class="ds-input num" type="number" min="0" max="4"></label></div>
+          <div class="ds-field" data-for="tag"><label>หน่วย <input name="unit" class="ds-input" maxlength="16"></label></div>
+          <div class="ds-field" data-for="text"><label>ข้อความ <input name="text" class="ds-input" maxlength="200"></label></div>
+          <div class="ds-field" data-for="text"><label>ลิงก์รูปภาพ HTTPS (ไม่บังคับ) <input name="img_url" class="ds-input" type="url" maxlength="400"></label></div>
+          <div class="ds-field"><label>ชื่อบน Widget <input name="title" class="ds-input" maxlength="60"></label></div>
+          <div class="ds-field"><label>ความกว้าง (2–12 คอลัมน์) <input name="w" class="ds-input num" type="number" min="2" max="12" value="4"></label></div>
+          <div class="ds-field"><label>ความสูง (2–8 แถว) <input name="h" class="ds-input num" type="number" min="2" max="8" value="3"></label></div>
+        </div>
+        <div class="ds-btn-row">
+          <button class="ds-btn primary" type="submit" id="d-add-submit">เพิ่มลงหน้า</button>
+        </div>
+      </div>
     </form>
   </section>
 
-  <section class="grid">
-    <div id="d-grid" class="dash-grid" aria-live="polite"></div>
+  <div id="d-live" class="ds-sr" aria-live="polite"></div>
+  <section style="margin-top:12px">
+    <div id="d-grid" class="dash-grid-12" aria-live="polite"></div>
   </section>
 </div>
 
@@ -305,12 +464,9 @@
     <figure class="card plc-figure">
       <figcaption class="card-head">
         <h2>หน้าเครื่อง <span id="plc-model">FX5U</span></h2>
-        <span class="muted small">ไฟ LED ตามค่าจริงของขาที่ตั้งไว้ · <span id="plc-age">-</span></span>
+        <span class="muted small"><span id="plc-age">-</span></span>
       </figcaption>
-      <div class="plc-photo" id="plc-photo">
-        <img src="assets/fx5u_front.png" alt="ภาพหน้าเครื่อง Mitsubishi FX5U">
-        <div id="plc-leds" class="plc-leds"></div>
-      </div>
+      <div class="plc-photo" id="plc-photo"></div>
       <div class="led-legend muted small">
         <span><i class="led-dot on in"></i> ขาเข้า X ติด</span>
         <span><i class="led-dot on out"></i> ขาออก Y ติด</span>
@@ -319,7 +475,7 @@
       </div>
     </figure>
     <div class="card io-card">
-      <div class="card-head"><h2>บิต I/O</h2><span class="muted small">X ขาเข้า · Y ขาออก · M บิตภายใน</span></div>
+      <div class="card-head"><h2>บิต I/O</h2></div>
       <div id="io-bits" class="io-bits"></div>
     </div>
   </section>
@@ -330,7 +486,7 @@
 
   <section class="grid">
     <div class="card">
-      <div class="card-head"><h2>แผงแสดงผลตามขา (Widget)</h2><span class="muted small">เลือกรูปแบบได้ในหน้า ตั้งค่า</span></div>
+      <div class="card-head"><h2>แผงแสดงผลตามขา (Widget)</h2></div>
       <div id="widget-grid" class="widget-grid"></div>
     </div>
   </section>
@@ -351,12 +507,17 @@
 <!-- ============ Settings ============ -->
 <!-- ============ Gateway & การสื่อสาร ============ -->
 <div id="tab-gateway" class="tab-page" hidden>
-  <section class="ds-panel" aria-labelledby="gw-h">
-    <div class="ds-panel-head"><h2 id="gw-h">สถานะ Gateway</h2><div class="ds-panel-tools"><span class="ds-hint" id="gw-seen">-</span></div></div>
+  <section class="ds-panel" aria-labelledby="gwf-h">
+    <div class="ds-panel-head"><h2 id="gwf-h">อุปกรณ์ Gateway ในโปรเจกต์</h2><div class="ds-panel-tools"><span class="ds-hint" id="gwf-count"></span></div></div>
+    <div class="ds-table-wrap"><table class="ds-table">
+      <thead><tr><th>อุปกรณ์</th><th>ชนิด</th><th>เครื่อง</th><th>สถานะ</th><th class="num">ติดต่อล่าสุด</th><th>เฟิร์มแวร์</th><th></th></tr></thead>
+      <tbody id="gwf-body"><tr><td colspan="7"><div class="ds-empty">กำลังโหลด…</div></td></tr></tbody>
+    </table></div>
+  </section>
+  <section class="ds-panel" aria-labelledby="gw-h" id="gw-health">
+    <div class="ds-panel-head"><h2 id="gw-h">การเชื่อมต่อ PLC ของเครื่องที่เลือก</h2><div class="ds-panel-tools"><span class="ds-hint" id="gw-seen">-</span></div></div>
     <div class="ds-panel-body"><div id="gw-panel" class="ds-grid cols-3" aria-live="polite"><div class="ds-empty">ยังไม่มีข้อมูลจาก Gateway</div></div></div>
   </section>
-  <p class="ds-hint" style="margin-top:8px">Gateway ส่งสถานะมากับข้อมูลทุกครั้ง · ออนไลน์ = ได้รับภายใน 15 วินาที ·
-    ขาดการติดต่อเกิน 60 วินาที ระบบสร้าง Alarm ระดับ ●4 "Gateway ขาดการติดต่อ" ให้เอง · จัดการคีย์ของแต่ละบอร์ดที่ ระบบ › ผู้ใช้ &amp; สิทธิ์ (Admin)</p>
 </div>
 
 <!-- ============ Trend (trend.js) ============ -->
@@ -377,7 +538,7 @@
       <button id="tr-load" class="ds-btn primary" type="button">แสดงกราฟ</button>
       <span style="margin-left:auto" class="ds-btn-row">
         <button id="tr-table" class="ds-btn" type="button" aria-pressed="false">ดูเป็นตาราง</button>
-        <button id="tr-csv" class="ds-btn" type="button" disabled>ส่งออก CSV</button>
+        <button id="tr-csv" class="ds-btn" type="button" disabled>ส่งออก</button>
       </span>
     </div>
     <fieldset class="ds-panel-body ds-tagpick" id="tr-tags">
@@ -391,6 +552,346 @@
 </div>
 
 <!-- ============ ผู้ใช้ & สิทธิ์ (users.js) ============ -->
+<div id="tab-nodectl" class="tab-page" hidden>
+  <p class="ds-hint">โปรเจกต์: <b id="nc-proj">-</b></p>
+  <div id="nc-list" class="ds-grid nc-list"><div class="ds-empty">กำลังโหลด…</div></div>
+</div>
+
+<div id="tab-builder" class="tab-page" hidden>
+  <section class="su" id="su" aria-label="ตั้งค่าอุปกรณ์">
+    <div class="ds-panel">
+      <div class="ds-panel-body su-body">
+        <div class="su-kinds" role="tablist" aria-label="ประเภทอุปกรณ์หลัก">
+          <button type="button" role="tab" id="bd-mode-board" data-bd-kind="iot" aria-selected="true"><b>บอร์ด IoT</b><span>ESP32 ติดตั้งจากหน้าเว็บ</span></button>
+          <button type="button" role="tab" id="bd-mode-plc" data-bd-kind="plc" aria-selected="false"><b>PLC</b><span>ต่อผ่าน Gateway</span></button>
+          <button type="button" role="tab" id="bd-mode-mcu" data-bd-kind="mcu" aria-selected="false"><b>บอร์ดอื่น</b><span>Arduino, Raspberry Pi, STM32</span></button>
+        </div>
+        <div class="su-filter">
+          <label>ยี่ห้อ <select id="su-maker" class="ds-select"></select></label>
+          <label>ค้นหารุ่น <input id="bd-unit-q" class="ds-input" type="search" autocomplete="off"></label>
+        </div>
+        <label class="su-list">รุ่น <select id="bd-unit-sel" size="9"></select></label>
+        <span id="bd-unit-badges" class="bd-badges"></span>
+        <div class="bd-plc-bar" id="bd-plc-bar" hidden>
+          <label class="bd-inline"><input type="checkbox" id="bd-ext24"> แหล่งจ่าย 24 V แยก</label>
+          <div id="bd-addons" class="bd-addons"></div>
+          <button class="ds-btn sm ghost" type="button" id="bd-plc-custom-btn">PLC กำหนดเอง…</button>
+        </div>
+        <div class="su-foot">
+          <button class="ds-btn primary" type="button" id="su-pins">ตั้งขา</button>
+          <button class="ds-btn" type="button" id="su-table">เปิดตาราง I/O</button>
+          <button class="ds-btn" type="button" id="su-draw">เปิดผังวงจร</button>
+        </div>
+      </div>
+    </div>
+    <div class="su-side">
+      <form class="ds-panel" id="qi" autocomplete="off">
+        <div class="ds-panel-head"><h2>ติดตั้งลงบอร์ด</h2><span class="ds-hint">USB</span></div>
+        <div class="ds-panel-body su-body">
+          <label>ชื่ออุปกรณ์ <input id="qi-name" class="ds-input" maxlength="60" list="qi-names" required><datalist id="qi-names"></datalist></label>
+          <label id="qi-machine-l">เครื่อง <select id="qi-machine" class="ds-select"></select></label>
+          <label>Wi-Fi SSID <input id="qi-ssid" class="ds-input" maxlength="32" spellcheck="false" required></label>
+          <label>Wi-Fi Password <input id="qi-pass" class="ds-input" type="password" maxlength="64" autocomplete="new-password"></label>
+          <button class="ds-btn primary" type="submit" id="qi-go">ติดตั้ง</button>
+          <p class="ds-hint" id="qi-why" hidden></p>
+          <progress id="qi-bar" max="1" value="0" hidden></progress>
+          <pre id="qi-log" class="bd-log" hidden aria-live="polite"></pre>
+        </div>
+      </form>
+      <div class="ds-panel">
+        <div class="ds-panel-head"><h2>เปิดของเดิม</h2></div>
+        <div class="su-open" id="su-open"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="bd-topbar ds-panel">
+    <div class="bd-mode-tabs" role="group" aria-label="มุมมอง">
+      <a class="ds-btn sm" id="io-tab-pins" href="#pins">ตั้งขา</a>
+      <a class="ds-btn sm" id="io-tab-table" href="#io">ตาราง I/O</a>
+      <a class="ds-btn sm" id="io-tab-draw" href="#builder">ผังวงจร</a>
+      <a class="ds-btn sm" id="io-tab-code" href="#code">โค้ด</a>
+    </div>
+    <div class="bd-unit-line"><b id="bd-top-name"></b><span id="bd-top-badges" class="bd-badges"></span></div>
+    <a class="ds-btn sm ghost" href="#setup">เปลี่ยนรุ่น</a>
+  </div>
+
+  <section class="cg" id="cg" aria-label="โค้ด"></section>
+
+  <div class="bd-layout">
+    <section class="ds-panel bd-pal-panel" aria-label="ชิ้นส่วน">
+      <div class="ds-panel-head"><h2 id="bd-pal-title">ชิ้นส่วน</h2><span class="ds-hint" id="bd-pal-count"></span></div>
+      <div class="ds-panel-body bd-pal-wrap">
+        <input id="bd-pal-q" class="ds-input bd-search" type="search" aria-label="ค้นหาชิ้นส่วนหรืออุปกรณ์" autocomplete="off">
+        <div id="bd-palette"></div>
+      </div>
+    </section>
+
+    <section class="ds-panel bd-main-panel">
+      <div class="ds-panel-head io-only"><h2 id="io-h">Input / Output</h2><span class="ds-hint" id="io-unit" hidden>-</span>
+        <div class="bd-zoom pn-only" role="group" aria-label="ขาที่แสดง">
+          <button class="ds-btn sm ghost" type="button" data-pn-only="all" aria-pressed="true">ทุกขา</button>
+          <button class="ds-btn sm ghost" type="button" data-pn-only="used" aria-pressed="false">ใช้อยู่</button>
+          <button class="ds-btn sm ghost" type="button" data-pn-only="free" aria-pressed="false">ว่าง</button>
+        </div>
+        <a class="pn-only pn-ds" id="pn-ds" target="_blank" rel="noopener noreferrer"></a>
+        <div class="ds-panel-tools">
+          <label class="ds-inline"><span id="io-src-label">ค่าสดจาก</span> <select id="io-src" class="ds-select"></select></label>
+          <button class="ds-btn sm" type="button" id="io-read">อ่านจากอุปกรณ์</button>
+          <button class="ds-btn sm primary" type="button" id="io-auto" title="ต่อขาที่ยังว่างและไฟเลี้ยงให้ครบ">ต่อขาอัตโนมัติ</button>
+          <button class="ds-btn sm ghost" type="button" id="io-undo" title="Ctrl+Z" hidden>ย้อนกลับ</button>
+        </div>
+      </div>
+      <div class="io-view io-only" id="io-view"></div>
+      <div class="io-view pn-only" id="pn-view"></div>
+      <div class="ds-panel-head draw-only"><h2>ผังการต่อสาย</h2><span class="ds-hint" id="bd-board" hidden>-</span>
+        <div class="ds-panel-tools">
+          <div class="bd-zoom" role="group" aria-label="ซูมผัง">
+            <button class="ds-btn sm ghost" type="button" id="bd-zout" aria-label="ย่อ">−</button>
+            <button class="ds-btn sm ghost" type="button" id="bd-zfit" title="พอดีจอ (0)">100%</button>
+            <button class="ds-btn sm ghost" type="button" id="bd-zin" aria-label="ขยาย">+</button>
+          </div>
+          <div class="bd-zoom" role="group" aria-label="แบบภาพของผัง">
+            <button class="ds-btn sm ghost" type="button" data-look="symbol" aria-pressed="true">สัญลักษณ์</button>
+            <button class="ds-btn sm ghost" type="button" data-look="picture" aria-pressed="false">ภาพจริง</button>
+          </div>
+          <button class="ds-btn sm" type="button" id="bd-sim" aria-pressed="false">จำลอง</button>
+          <button class="ds-btn sm" type="button" id="bd-full" aria-pressed="false">เต็มจอ</button>
+          <button class="ds-btn sm primary" type="button" id="bd-auto">ต่อสายอัตโนมัติ</button>
+          <button class="ds-btn sm ghost" type="button" id="bd-undo" title="Ctrl+Z" hidden>ย้อนกลับ</button>
+          <details class="bd-more" id="bd-more"><summary class="ds-btn sm ghost" aria-label="คำสั่งเพิ่มเติมของผัง" title="คำสั่งเพิ่มเติมของผัง">⋯</summary><div>
+            <button type="button" id="bd-arrange">จัดวางใหม่</button>
+            <button type="button" id="bd-unwire">ถอดสายทั้งหมด</button>
+            <button type="button" id="bd-starter">เริ่มจาก Blink</button>
+            <button type="button" id="bd-clear">ล้างผัง</button>
+          </div></details>
+        </div>
+      </div>
+      <div class="ds-panel-body flush draw-only">
+        <div id="bd-canvas" class="bd-canvas" tabindex="0" aria-describedby="bd-help"></div>
+        <div id="bd-live" class="ds-sr" aria-live="polite"></div>
+        <p id="bd-help" class="ds-sr">ลากชิ้นงานเพื่อย้าย · ใช้ปุ่มลูกศรเมื่อเลือกชิ้นงาน · ลากพื้นหลังเพื่อเลื่อน · หมุนลูกกลิ้งหรือดับเบิลคลิกเพื่อซูม · คลิกขาสองฝั่งหรือลากจากขาไปขาเพื่อต่อสาย · Delete เพื่อถอดหรือลบ · Ctrl+Z ย้อนกลับ · Ctrl+Y ทำซ้ำ · Esc ออกจากเต็มจอ</p>
+      </div>
+      <div class="sim-box draw-only" id="sim-box" hidden><div class="sim-head"><h3>การจำลอง</h3><span class="ds-state idle" id="sim-state"></span></div>
+        <div class="sim-scroll"><table><thead><tr><th>ชื่อ</th><th>ค่า</th><th>ควบคุม</th><th>ที่มา</th><th></th></tr></thead><tbody></tbody></table></div></div>
+      <div class="ds-panel-body bd-checkbox"><h3>ผลการตรวจ</h3><ul id="bd-check" class="bd-check"></ul></div>
+    </section>
+
+    <aside class="bd-side">
+      <section class="ds-panel">
+        <div class="ds-panel-head"><h2>คุณสมบัติ</h2></div>
+        <div class="ds-panel-body bd-form" id="bd-inspect"></div>
+      </section>
+      <details class="ds-panel bd-sec" id="bd-sec-timing">
+        <summary class="ds-panel-head"><h2>จังหวะการทำงาน</h2></summary>
+        <div class="ds-panel-body bd-form">
+          <label>อ่านเซนเซอร์ทุก (ms) <input id="bd-read" type="number" min="500" step="500"></label>
+          <label>กะพริบทุก (ms) <input id="bd-blinkms" type="number" min="100" step="100"></label>
+          <label>ส่งขึ้นคลาวด์ทุก (ms) <input id="bd-send" type="number" min="5000" step="1000"></label>
+        </div>
+      </details>
+      <details class="ds-panel bd-sec" id="bd-sec-save" open>
+        <summary class="ds-panel-head"><h2>1 · บันทึกผังลงอุปกรณ์</h2></summary>
+        <div class="ds-panel-body bd-form">
+          <p class="ds-hint">โปรเจกต์: <b id="bd-proj">-</b></p>
+          <div id="bd-fw-warn" class="ds-blocked" hidden></div>
+          <label>อุปกรณ์ <select id="bd-device"></select></label>
+          <div id="bd-dev-warn" class="ds-blocked" hidden></div>
+          <div id="bd-newdev" hidden>
+            <label>รหัสอุปกรณ์ใหม่ <input id="bd-dev-id" spellcheck="false" autocomplete="off"></label>
+            <label>ส่งค่าให้เครื่อง <select id="bd-machine"></select></label>
+          </div>
+          <label class="bd-inline"><input type="checkbox" id="bd-mktags" checked> สร้างแท็กของเครื่องให้อัตโนมัติ</label>
+          <button class="ds-btn primary" type="button" id="bd-save-btn">บันทึกผังลงอุปกรณ์</button>
+          <p class="ds-hint" id="bd-save-state"></p>
+        </div>
+      </details>
+      <details class="ds-panel bd-sec" id="bd-sec-usb">
+        <summary class="ds-panel-head"><h2>2 · ติดตั้งลงบอร์ด (USB)</h2></summary>
+        <div class="ds-panel-body bd-form">
+          <p class="ds-hint" id="bd-usb-hint"></p>
+          <fieldset class="bd-wifi"><legend>Wi-Fi ของบอร์ด</legend>
+            <label>ชื่อ Wi-Fi <input id="bd-ssid" autocomplete="off" spellcheck="false"></label>
+            <label>รหัส Wi-Fi <input id="bd-pass" type="password" autocomplete="new-password"></label>
+          </fieldset>
+          <label class="bd-inline"><input type="checkbox" id="bd-newtoken" checked> ออกโทเคนใหม่ใส่บอร์ด</label>
+          <p class="ds-hint" id="bd-token-state"></p>
+          <button class="ds-btn primary" type="button" id="bd-install-btn">ติดตั้งเฟิร์มแวร์ + ตั้งค่า</button>
+          <button class="ds-btn" type="button" id="bd-setonly-btn">ตั้งค่าอย่างเดียว (ไม่แฟลช)</button>
+          <button class="ds-btn ghost" type="button" id="bd-monitor-btn">ดูสถานะบอร์ด</button>
+          <progress id="bd-progress" max="1" value="0" hidden></progress>
+          <pre id="bd-log" class="bd-log" hidden aria-live="polite"></pre>
+        </div>
+      </details>
+      <details class="ds-panel bd-sec" id="bd-sec-design">
+        <summary class="ds-panel-head"><h2>บันทึกแบบวงจร (PLC / บอร์ด)</h2></summary>
+        <div class="ds-panel-body bd-form">
+          <label>แบบที่บันทึกไว้ <select id="bd-design-sel"></select></label>
+          <label>ชื่อแบบวงจร <input id="bd-design-name" class="ds-input" maxlength="80" autocomplete="off"></label>
+          <label>ผูกกับเครื่อง (ไม่บังคับ) <select id="bd-design-machine" class="ds-select"></select></label>
+          <div class="ds-btn-row">
+            <button class="ds-btn primary" type="button" id="bd-design-save">บันทึกแบบวงจร</button>
+            <button class="ds-btn" type="button" id="bd-design-load">โหลด</button>
+            <button class="ds-btn ghost danger" type="button" id="bd-design-del">ลบ</button>
+          </div>
+          <button class="ds-btn" type="button" id="bd-plc-tags-btn" hidden>สร้างแท็ก PLC ให้เครื่องที่เลือก</button>
+          <p class="ds-hint" id="bd-design-state"></p>
+        </div>
+      </details>
+    </aside>
+  </div>
+</div>
+
+<div id="tab-project" class="tab-page" hidden>
+  <section class="ds-panel" aria-labelledby="pj-info-h">
+    <div class="ds-panel-head"><h2 id="pj-info-h">โปรเจกต์ที่เลือก</h2><div class="ds-panel-tools"></div></div>
+    <div class="ds-panel-body ds-grid" id="pj-info"></div>
+  </section>
+
+  <section class="ds-panel" id="pj-dev-sec" aria-labelledby="pj-dev-h" style="margin-top:12px" hidden>
+    <div class="ds-panel-head"><h2 id="pj-dev-h">อุปกรณ์ของโปรเจกต์</h2><span class="ds-tag">Engineer</span>
+      <div class="ds-panel-tools"><button class="ds-btn" id="pj-dev-new" type="button">+ เพิ่มอุปกรณ์ต่อตรง</button></div></div>
+    <div class="ds-panel-body ds-grid">
+      <div id="pj-token" hidden></div>
+      <form id="pj-dev-form" class="ds-grid" hidden>
+        <div class="ds-form-grid">
+          <div class="ds-field"><label for="pj-dev-id">รหัสอุปกรณ์</label><input id="pj-dev-id" class="ds-input" required maxlength="32" autocomplete="off">
+            <span class="ds-help">a-z 0-9 - _ ยาว 3–32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข</span></div>
+          <div class="ds-field"><label for="pj-dev-machine">เครื่องที่อุปกรณ์ส่งค่าให้</label><select id="pj-dev-machine" class="ds-select"></select></div>
+          <div class="ds-field"><label for="pj-dev-label">ป้ายชื่อ (ไม่บังคับ)</label><input id="pj-dev-label" class="ds-input" maxlength="60"></div>
+        </div>
+        <div class="ds-form-grid" id="pj-dev-newm" hidden>
+          <div class="ds-field"><label for="pj-dev-mid">รหัสเครื่องใหม่</label><input id="pj-dev-mid" class="ds-input" maxlength="50" autocomplete="off"></div>
+          <div class="ds-field"><label for="pj-dev-mname">ชื่อเครื่อง</label><input id="pj-dev-mname" class="ds-input" maxlength="60"></div>
+        </div>
+        <div class="ds-btn-row"><button class="ds-btn primary" type="submit">สร้างโทเคน</button><button class="ds-btn ghost" type="button" id="pj-dev-cancel">ยกเลิก</button></div>
+      </form>
+      <div class="ds-table-wrap"><table class="ds-table" id="pj-dev-table">
+        <thead><tr><th>รหัสอุปกรณ์</th><th>ชนิด</th><th>เครื่อง</th><th>ป้ายชื่อ</th><th>สถานะ</th><th>ติดต่อล่าสุด</th><th><span class="ds-sr">การทำงาน</span></th></tr></thead>
+        <tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="ds-panel" id="pj-cand-sec" aria-labelledby="pj-cand-h" style="margin-top:12px" hidden>
+    <div class="ds-panel-head"><h2 id="pj-cand-h">แท็กรอยืนยัน</h2><div class="ds-panel-tools"><span class="ds-hint" id="pj-cand-hint"></span></div></div>
+    <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table" id="pj-cand-table">
+      <thead><tr><th>เครื่อง</th><th>ชื่อที่อุปกรณ์ส่ง</th><th>ค่าล่าสุด</th><th>จำนวนครั้ง · ล่าสุด</th><th>ตั้งชื่อ / หน่วย / ชนิด</th><th><span class="ds-sr">การทำงาน</span></th></tr></thead>
+      <tbody></tbody></table></div>
+  </section>
+
+  <section class="ds-panel" id="pj-mem-sec" aria-labelledby="pj-mem-h" style="margin-top:12px" hidden>
+    <div class="ds-panel-head"><h2 id="pj-mem-h">สมาชิกของโปรเจกต์</h2></div>
+    <div class="ds-panel-body ds-grid">
+      <form id="pj-mem-form" class="ds-form-grid" hidden>
+        <div class="ds-field"><label for="pj-mem-email">อีเมลผู้ใช้ (ต้องมีบัญชีแล้ว)</label><input id="pj-mem-email" class="ds-input" type="email" required autocomplete="off"></div>
+        <div class="ds-field"><label for="pj-mem-role">สิทธิ์ในโปรเจกต์นี้</label><select id="pj-mem-role" class="ds-select">
+          <option value="viewer">ผู้ชม (Viewer)</option><option value="operator">Operator</option><option value="engineer">Engineer</option><option value="admin">Admin</option></select></div>
+        <div class="ds-btn-row"><button class="ds-btn" type="submit">เพิ่ม / เปลี่ยนสิทธิ์</button></div>
+      </form>
+      <div class="ds-table-wrap"><table class="ds-table" id="pj-mem-table">
+        <thead><tr><th>อีเมล</th><th>สิทธิ์</th><th>ให้สิทธิ์เมื่อ · โดย</th><th><span class="ds-sr">การทำงาน</span></th></tr></thead>
+        <tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="ds-panel" id="pj-audit-sec" aria-labelledby="pj-audit-h" style="margin-top:12px" hidden>
+    <div class="ds-panel-head"><h2 id="pj-audit-h">บันทึกการใช้งาน</h2><span class="ds-tag">Admin</span><div class="ds-panel-tools"><span class="ds-hint">100 รายการล่าสุด</span><a class="ds-linkbtn" href="#audit">ดูทั้งหมด</a></div></div>
+    <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table" id="pj-audit-table">
+      <thead><tr><th>เวลา</th><th>ผู้ทำ</th><th>การกระทำ</th><th>เป้าหมาย</th></tr></thead>
+      <tbody></tbody></table></div>
+  </section>
+</div>
+
+<div id="tab-report" class="tab-page" hidden>
+  <section class="ds-panel" aria-labelledby="rp-h">
+    <div class="ds-panel-head"><h2 id="rp-h">สรุปทุกเครื่อง</h2><span class="ds-hint" id="rp-meta"></span>
+      <div class="ds-panel-tools rp-tools">
+        <label class="ds-inline">ช่วงเวลา <select id="rp-period" class="ds-select"><option value="480">8 ชั่วโมงล่าสุด</option><option value="1440" selected>24 ชั่วโมงล่าสุด</option><option value="10080">7 วันล่าสุด</option><option value="43200">30 วันล่าสุด</option></select></label>
+        <button class="ds-btn" id="rp-build" type="button">คำนวณใหม่</button>
+        <button class="ds-btn" id="rp-csv" type="button" disabled>ส่งออก</button>
+        <button class="ds-btn" id="rp-print" type="button" disabled>พิมพ์</button>
+        <span id="ag-slot-report"></span>
+      </div></div>
+    <div class="ds-panel-body ds-grid cols-6 rp-kpis">
+      <div class="ds-readout"><div class="ds-label">OEE (%)</div><div class="ds-v" id="rp-k-oee">–</div><div class="ds-hint" id="rp-k-oee-sub">–</div></div>
+      <div class="ds-readout"><div class="ds-label">ชิ้นงานดี</div><div class="ds-v" id="rp-k-good">–</div><div class="ds-hint" id="rp-k-ng">–</div></div>
+      <div class="ds-readout"><div class="ds-label">พลังงาน (kWh)</div><div class="ds-v" id="rp-k-kwh">–</div><div class="ds-hint">ค่าประมาณ</div></div>
+      <div class="ds-readout"><div class="ds-label">ค่าไฟ (บาท)</div><div class="ds-v" id="rp-k-cost">–</div><div class="ds-hint">ตามค่าไฟของโปรเจกต์</div></div>
+      <div class="ds-readout"><div class="ds-label">คาร์บอน (kgCO₂e)</div><div class="ds-v" id="rp-k-co2">–</div><div class="ds-hint">ค่าประมาณ</div></div>
+      <div class="ds-readout"><div class="ds-label">Alarm</div><div class="ds-v" id="rp-k-alarm">–</div><div class="ds-hint">ครั้ง</div></div>
+    </div>
+    <div class="ds-blocked" id="rp-note" hidden></div>
+    <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table rp-table">
+      <thead><tr><th>เครื่อง</th><th class="num">เดิน (ชม.)</th><th class="num">ว่าง (ชม.)</th><th class="num">Alarm (ชม.)</th><th class="num">OEE %</th><th class="num">A %</th><th class="num">P %</th><th class="num">Q %</th><th class="num">ดี</th><th class="num">เสีย</th><th class="num">kWh</th><th class="num">ค่าไฟ</th><th class="num">Alarm</th></tr></thead>
+      <tbody id="rp-body"><tr><td colspan="13"><div class="ds-empty">กำลังโหลด…</div></td></tr></tbody></table></div>
+  </section>
+  <section class="ds-panel" aria-labelledby="rp-top-h" style="margin-top:12px">
+    <div class="ds-panel-head"><h2 id="rp-top-h">Alarm ที่เกิดบ่อย 10 อันดับ</h2><div class="ds-panel-tools"><span class="ds-hint" id="rp-top-note"></span></div></div>
+    <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table">
+      <thead><tr><th class="num">ครั้ง</th><th>เครื่อง</th><th>ชนิด</th><th>รายละเอียด</th><th class="num">ล่าสุด</th></tr></thead>
+      <tbody id="rp-top"></tbody></table></div>
+  </section>
+</div>
+
+<div id="tab-audit" class="tab-page" hidden>
+  <section class="ds-panel" aria-labelledby="au-h">
+    <div class="ds-panel-head"><h2 id="au-h">บันทึกการใช้งาน</h2><span class="ds-tag">Admin</span><div class="ds-panel-tools"><span class="ds-hint" id="au-count"></span></div></div>
+    <form class="ds-panel-body ds-form-grid au-filter" id="au-form">
+      <div class="ds-field"><label>ชนิด <select id="au-kind" class="ds-select"></select></label></div>
+      <div class="ds-field"><label>ผู้ทำ (อีเมล) <input id="au-who" class="ds-input" maxlength="80" autocomplete="off"></label></div>
+      <div class="ds-field"><label>ตั้งแต่วันที่ <input id="au-from" class="ds-input num" type="date"></label></div>
+      <div class="ds-field"><label>ถึงวันที่ <input id="au-to" class="ds-input num" type="date"></label></div>
+      <div class="ds-field au-go"><button class="ds-btn primary" type="submit">ค้นหา</button></div>
+    </form>
+    <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table au-table">
+      <thead><tr><th class="num">เวลา</th><th>ผู้ทำ</th><th>การกระทำ</th><th>เป้าหมาย</th><th></th></tr></thead>
+      <tbody id="au-body"></tbody></table></div>
+    <div class="ds-panel-body au-foot"><button class="ds-btn" id="au-more" type="button" hidden>โหลดเพิ่ม</button></div>
+  </section>
+</div>
+
+<div id="tab-projset" class="tab-page" hidden>
+  <div class="ds-blocked" id="ps-note" hidden></div>
+  <form id="ps-form" novalidate>
+    <div class="ds-blocked" id="ps-readonly" hidden>อ่านอย่างเดียว: แก้ได้เฉพาะ Admin ของโปรเจกต์</div>
+    <fieldset id="ps-fields" class="ds-fieldset ds-grid">
+      <section class="ds-panel" aria-labelledby="ps-gen-h">
+        <div class="ds-panel-head"><h2 id="ps-gen-h">ทั่วไป</h2><div class="ds-panel-tools"><button class="ds-btn primary" id="ps-save" type="submit">บันทึก</button></div></div>
+        <div class="ds-panel-body ds-form-grid">
+          <div class="ds-field"><label>ชื่อโปรเจกต์ <input name="name" class="ds-input" maxlength="80" required></label></div>
+          <div class="ds-field"><label>เขตเวลา <select name="timezone" class="ds-select"><option>Asia/Bangkok</option><option>Asia/Singapore</option><option>Asia/Tokyo</option><option>UTC</option></select></label></div>
+          <div class="ds-field"><label>ค่าไฟ (บาท/kWh) <input name="electricity_rate_thb" class="ds-input num" type="number" step="0.01" min="0" max="1000" required></label></div>
+          <div class="ds-field"><label>EF (kgCO₂e/kWh) <input name="emission_factor" class="ds-input num" type="number" step="0.0001" min="0" max="10" required></label></div>
+          <div class="ds-field"><label>เก็บข้อมูลดิบ (วัน) <input name="raw_retention_days" class="ds-input num" type="number" min="1" max="31" placeholder="ตามระบบ" title="เว้นว่าง = ใช้ค่าของระบบ · ตั้งได้ไม่เกินค่าของระบบ"></label></div>
+          <div class="ds-field"><label>เก็บข้อมูลสรุปรายนาที (วัน) <input name="rollup_retention_days" class="ds-input num" type="number" min="1" max="3650" placeholder="ตามระบบ" title="เว้นว่าง = ใช้ค่าของระบบ · ตั้งได้ไม่เกินค่าของระบบ"></label></div>
+          <div class="ds-field ds-field-check"><label class="ds-check"><input name="ai_enabled" type="checkbox"> ใช้ AI ในโปรเจกต์นี้</label></div>
+        </div>
+      </section>
+      <section class="ds-panel" aria-labelledby="ps-shift-h">
+        <div class="ds-panel-head"><h2 id="ps-shift-h">กะทำงาน</h2><div class="ds-panel-tools"><button class="ds-btn" id="ps-shift-add" type="button">+ เพิ่มกะ</button></div></div>
+        <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table" id="ps-shifts">
+          <thead><tr><th>ชื่อกะ</th><th>วัน</th><th>เริ่ม</th><th>จบ</th><th>ความยาว</th><th>ใช้</th><th><span class="ds-sr">การทำงาน</span></th></tr></thead><tbody></tbody></table>
+          <div class="ds-empty" id="ps-shift-empty">ไม่มีกะ · OEE คิดจากทุกช่วงเวลา</div></div>
+      </section>
+      <section class="ds-panel" aria-labelledby="ps-hol-h">
+        <div class="ds-panel-head"><h2 id="ps-hol-h">วันหยุด</h2><div class="ds-panel-tools"><button class="ds-btn" id="ps-hol-add" type="button">+ เพิ่มวันหยุด</button></div></div>
+        <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table" id="ps-holidays">
+          <thead><tr><th>วันที่</th><th>ชื่อ</th><th><span class="ds-sr">การทำงาน</span></th></tr></thead><tbody></tbody></table>
+          <div class="ds-empty" id="ps-hol-empty">ไม่มีวันหยุด</div></div>
+      </section>
+      <section class="ds-panel" aria-labelledby="bt-h" id="bot-box" hidden>
+        <div class="ds-panel-head"><h2 id="bt-h">บอต (MCP)</h2><div class="ds-panel-tools"><button class="ds-btn" id="bt-new" type="button">+ เพิ่มบอต</button></div></div>
+        <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table" id="bt-list">
+          <thead><tr><th>ชื่อ</th><th>สิทธิ์</th><th>หมดอายุ</th><th>ใช้ล่าสุด</th><th><span class="ds-sr">การทำงาน</span></th></tr></thead><tbody></tbody></table>
+          <div class="ds-empty" id="bt-empty">ยังไม่มีบอต</div>
+          <table class="ds-table" id="bt-log" hidden><caption class="bt-cap">คำสั่งล่าสุดของบอต</caption>
+            <thead><tr><th>เวลา</th><th>บอต</th><th>คำสั่ง</th><th>ผู้ตัดสิน</th><th>ผล</th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <div id="ag-slot-projset"></div><!-- add-ons of Antigravity (e-mail recipients, Google Calendar) render here -->
+    </fieldset>
+  </form>
+</div>
+
 <div id="tab-users" class="tab-page" hidden>
   <div class="ds-grid cols-2">
     <section class="ds-panel" aria-labelledby="us-me-h">
@@ -409,13 +910,12 @@
           <div class="ds-btn-row"><button class="ds-btn" type="submit">ให้สิทธิ์</button></div>
         </fieldset>
         <div class="ds-blocked" id="us-grant-note" hidden></div>
-        <p class="ds-hint">สร้างบัญชีใหม่ที่ Supabase › Authentication › Add user (ปิดการสมัครเอง) แล้วให้บทบาทที่นี่ · ผู้ใช้ที่ไม่มีบทบาท = ผู้ชม</p>
       </form>
     </section>
   </div>
 
   <section class="ds-panel" aria-labelledby="us-matrix-h" style="margin-top:12px">
-    <div class="ds-panel-head"><h2 id="us-matrix-h">แต่ละบทบาททำอะไรได้</h2><div class="ds-panel-tools"><span class="ds-hint">คอลัมน์ที่เน้น = บทบาทของคุณ</span></div></div>
+    <div class="ds-panel-head"><h2 id="us-matrix-h">แต่ละบทบาททำอะไรได้</h2><div class="ds-panel-tools"></div></div>
     <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table ds-matrix" id="us-matrix"></table></div>
   </section>
 
@@ -426,10 +926,10 @@
       <div id="gk-once" hidden></div>
       <form id="gk-form" class="ds-grid" hidden>
         <div class="ds-form-grid">
-          <div class="ds-field"><label for="gk-id">รหัส Gateway</label><input id="gk-id" class="ds-input" required maxlength="32" placeholder="wt32-line1" autocomplete="off" aria-describedby="gk-id-help gk-id-err">
+          <div class="ds-field"><label for="gk-id">รหัส Gateway</label><input id="gk-id" class="ds-input" required maxlength="32" autocomplete="off" aria-describedby="gk-id-help gk-id-err">
             <span class="ds-help" id="gk-id-help">a-z 0-9 - _ ยาว 3–32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข</span><span class="ds-error" id="gk-id-err"></span></div>
           <div class="ds-field"><label for="gk-machine">เครื่องที่บอร์ดนี้ส่งข้อมูลให้</label><select id="gk-machine" class="ds-select"></select></div>
-          <div class="ds-field"><label for="gk-label">ป้ายชื่อ (ไม่บังคับ)</label><input id="gk-label" class="ds-input" maxlength="60" placeholder="ตู้ไลน์ 1"></div>
+          <div class="ds-field"><label for="gk-label">ป้ายชื่อ (ไม่บังคับ)</label><input id="gk-label" class="ds-input" maxlength="60"></div>
         </div>
         <div class="ds-btn-row"><button class="ds-btn primary" type="submit">สร้างคีย์</button><button class="ds-btn ghost" type="button" id="gk-cancel">ยกเลิก</button></div>
       </form>
@@ -479,8 +979,6 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="muted small">ไฟล์: telemetry_&lt;เครื่อง&gt;.csv (ทุกขา PLC), events.csv, config.json เก็บในโฟลเดอร์ "PLC Cloud Monitor Backup" ·
-        เชื่อมบัญชี Google ครั้งแรกด้วย <code>tools/drive_auth.py</code> (ดู README)</p>
     </div>
   </section>
 </div>
@@ -501,9 +999,6 @@
       </table>
     </div>
   </section>
-  <p class="ds-hint" style="margin:8px 0 16px">กดแถวเพื่อดูหรือแก้ไข · ESP32 / Bridge โหลดขาใหม่จากคลาวด์เองในรอบถัดไป ไม่ต้องอัปโหลดโค้ดใหม่ ·
-    พิมพ์อุปกรณ์แบบ GX Works3: X/Y เลขฐาน 8 · B/W เลขฐาน 16 · อื่น ๆ ฐาน 10 · ไทม์เมอร์ <code>T0</code> ตัวนับ <code>C5</code> ·
-    สั่งจากแดชบอร์ดได้เฉพาะพื้นที่คำสั่ง <code>D1000–D1049</code> และ <code>M1100–M1131</code></p>
 
   <div class="ds-grid main-side">
     <form id="machine-form" class="ds-panel" aria-labelledby="mf-h">
@@ -522,8 +1017,8 @@
           <div class="ds-field"><label>กระแสปกติ (A) <input name="normal_current_a" class="ds-input num" type="number" step="0.1"></label></div>
           <div class="ds-field"><label>เกณฑ์อุณหภูมิ (°C) <input name="temp_limit_c" class="ds-input num" type="number" step="0.1" required></label></div>
           <div class="ds-field"><label>อุณหภูมิปกติ (°C) <input name="normal_temp_c" class="ds-input num" type="number" step="0.1"></label></div>
-          <div class="ds-field"><label>ค่าไฟ (บาท/kWh) <input name="electricity_rate_thb" class="ds-input num" type="number" step="0.01" required></label></div>
-          <div class="ds-field"><label>EF (kgCO₂e/kWh) <input name="emission_factor" class="ds-input num" type="number" step="0.0001" required></label></div>
+          <div class="ds-field"><label>ค่าไฟ (บาท/kWh) <input name="electricity_rate_thb" class="ds-input num" type="number" step="0.01" min="0"></label><span class="ds-help">ว่าง = ใช้ค่าของโปรเจกต์</span></div>
+          <div class="ds-field"><label>EF (kgCO₂e/kWh) <input name="emission_factor" class="ds-input num" type="number" step="0.0001" min="0"></label><span class="ds-help">ว่าง = ใช้ค่าของโปรเจกต์</span></div>
         </div>
         <div class="ds-form-grid" id="mf-uns-fields">
           <div class="ds-field"><label>Site <input name="site" class="ds-input" maxlength="32" pattern="[a-z0-9][a-z0-9_\-]{0,31}"></label></div>
@@ -548,21 +1043,353 @@
     <form id="add-machine-form" class="ds-panel" aria-labelledby="am-h">
       <div class="ds-panel-head"><h2 id="am-h">เพิ่มเครื่องใหม่</h2></div>
       <fieldset class="ds-panel-body ds-grid ds-fieldset" data-perm="machine">
-        <div class="ds-field"><label>รหัสเครื่อง (a-z 0-9 - _) <input name="machine_id" class="ds-input" required pattern="[a-z0-9_\-]{1,50}" placeholder="plc02"></label></div>
-        <div class="ds-field"><label>ชื่อเครื่อง <input name="machine_name" class="ds-input" required maxlength="80" placeholder="เครื่องบรรจุ สาย 2"></label></div>
+        <div class="ds-field"><label>รหัสเครื่อง (a-z 0-9 - _) <input name="machine_id" class="ds-input" required pattern="[a-z0-9_\-]{1,50}"></label></div>
+        <div class="ds-field"><label>ชื่อเครื่อง <input name="machine_name" class="ds-input" required maxlength="80"></label></div>
         <label class="ds-check"><input type="checkbox" name="copy_tags" checked> คัดลอกขาจากเครื่องที่เลือกอยู่</label>
         <div><button class="ds-btn" type="submit">เพิ่มเครื่อง</button></div>
-        <p class="ds-hint">แล้วตั้ง ESP32 ด้วย <code>set id &lt;รหัสเครื่อง&gt;</code> และสร้างคีย์ Gateway ที่ ระบบ › ผู้ใช้ &amp; สิทธิ์</p>
         <p id="am-msg" class="ds-hint" role="status"></p>
       </fieldset>
     </form>
   </div>
 </div>
 
+<!-- ============ Tab: Workflows & Alerts (Phase 5) ============ -->
+<div class="tab-page" id="tab-workflows" hidden>
+  <div class="ds-msg" id="wf-banner" hidden></div>
+  <div id="wf-body" class="ds-grid">
+    <div class="ds-tabs" id="wf-subtabs" role="tablist" aria-label="หมวดแจ้งเตือนและ Workflow">
+      <button class="ds-tab" type="button" role="tab" data-sub="rules" aria-selected="true">กติกาอัตโนมัติ</button>
+      <button class="ds-tab" type="button" role="tab" data-sub="channels" aria-selected="false">ช่องทางแจ้งเตือน</button>
+      <button class="ds-tab" type="button" role="tab" data-sub="runs" aria-selected="false">ประวัติการทำงาน</button>
+    </div>
+
+    <!-- Sub-tab: Rules -->
+    <div id="wf-pane-rules" class="ds-grid">
+      <section class="ds-panel">
+        <div class="ds-panel-head">
+          <h2>กติกาอัตโนมัติ (ถ้า ... แล้ว ...)</h2>
+          <div class="ds-panel-tools">
+            <button id="wf-btn-new" class="ds-btn primary" type="button">+ สร้างกติกา</button>
+          </div>
+        </div>
+        <div class="ds-panel-body ds-table-wrap">
+          <table class="ds-table">
+            <thead>
+              <tr>
+                <th>ชื่อกติกา</th>
+                <th>เงื่อนไข (ถ้า)</th>
+                <th>การกระทำ (แล้ว)</th>
+                <th>สถานะ</th>
+                <th class="num">ทำงานล่าสุด</th>
+                <th>จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="wf-list-body"><tr><td colspan="6" class="ds-empty">กำลังโหลด…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ds-panel" id="wf-form-panel" hidden>
+        <div class="ds-panel-head">
+          <h2 id="wf-form-title">สร้างกติกา Workflow</h2>
+        </div>
+        <form id="wf-form" class="ds-panel-body ds-grid">
+          <div class="wf-grid">
+            <div class="ds-field"><label>ชื่อกติกา <input id="wf-name" class="ds-input" maxlength="80" required></label></div>
+            <div class="ds-field"><label>เว้นช่วงแจ้งซ้ำ (วินาที) <input id="wf-cooldown" class="ds-input num" type="number" min="10" max="86400" value="900" required></label></div>
+            <label class="ds-check wf-check"><input id="wf-enabled" type="checkbox" checked> เปิดใช้งานกติกานี้</label>
+          </div>
+
+          <fieldset class="wf-sec">
+            <legend>1. เงื่อนไข (ถ้า)</legend>
+            <div class="wf-grid">
+              <div class="ds-field"><label>ชนิดเงื่อนไข
+                <select id="wf-trig-kind" class="ds-select">
+                  <option value="tag_threshold">ค่าแท็กเกินเกณฑ์</option>
+                  <option value="alarm">เกิด Alarm ใหม่</option>
+                  <option value="offline">เครื่องขาดการติดต่อ</option>
+                  <option value="stale">ค่าแท็กค้างไม่เปลี่ยน</option>
+                  <option value="schedule">ตามตารางเวลา</option>
+                </select>
+              </label></div>
+              <div class="ds-field" id="wf-trig-machine-wrap"><label>เครื่องจักร <select id="wf-trig-machine" class="ds-select"></select></label></div>
+              <div class="ds-field" id="wf-trig-tag-wrap"><label>แท็ก <select id="wf-trig-tag" class="ds-select"></select></label></div>
+            </div>
+            <div class="wf-grid" id="wf-trig-thresh-wrap">
+              <div class="ds-field"><label>ตัวเปรียบเทียบ
+                <select id="wf-trig-op" class="ds-select">
+                  <option value=">">&gt; มากกว่า</option>
+                  <option value=">=">&ge; มากกว่าหรือเท่ากับ</option>
+                  <option value="<">&lt; น้อยกว่า</option>
+                  <option value="<=">&le; น้อยกว่าหรือเท่ากับ</option>
+                  <option value="==">== เท่ากับ</option>
+                  <option value="!=">!= ไม่เท่ากับ</option>
+                </select>
+              </label></div>
+              <div class="ds-field"><label>ค่าเกณฑ์ <input id="wf-trig-val" class="ds-input num" type="number" step="any"></label></div>
+              <div class="ds-field"><label>Hysteresis (Deadband) <input id="wf-trig-hyst" class="ds-input num" type="number" min="0" step="any" value="0"></label></div>
+              <div class="ds-field"><label>ต้องค้างอย่างน้อย (วินาที) <input id="wf-trig-hold" class="ds-input num" type="number" min="0" step="1" value="0"></label></div>
+            </div>
+            <div class="wf-grid" id="wf-trig-offline-wrap" hidden>
+              <div class="ds-field"><label>ขาดการติดต่อเกิน (วินาที) <input id="wf-trig-offline" class="ds-input num" type="number" min="30" max="86400" value="120"></label></div>
+            </div>
+            <div class="wf-grid" id="wf-trig-stale-wrap" hidden>
+              <div class="ds-field"><label>ค่าไม่เปลี่ยนนานเกิน (วินาที) <input id="wf-trig-stale" class="ds-input num" type="number" min="60" max="86400" value="300"></label></div>
+            </div>
+            <div class="wf-grid" id="wf-trig-sched-wrap" hidden>
+              <div class="ds-field"><label>เวลาที่ทำงาน <input id="wf-trig-time" class="ds-input num" type="time" value="08:00"></label></div>
+              <div class="ds-field">
+                <span>วันในสัปดาห์</span>
+                <div class="ds-days" id="wf-sched-days">
+                  <label><input type="checkbox" data-day="1" checked><span>จ</span></label>
+                  <label><input type="checkbox" data-day="2" checked><span>อ</span></label>
+                  <label><input type="checkbox" data-day="3" checked><span>พ</span></label>
+                  <label><input type="checkbox" data-day="4" checked><span>พฤ</span></label>
+                  <label><input type="checkbox" data-day="5" checked><span>ศ</span></label>
+                  <label><input type="checkbox" data-day="6"><span>ส</span></label>
+                  <label><input type="checkbox" data-day="7"><span>อา</span></label>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="wf-sec">
+            <legend>2. ช่วงเวลาที่อนุญาตให้ทำงาน (ไม่บังคับ)</legend>
+            <label class="ds-check"><input id="wf-cond-enable" type="checkbox"> จำกัดช่วงวันและเวลา</label>
+            <div class="wf-grid" id="wf-cond-wrap" hidden>
+              <div class="ds-field"><label>เริ่มเวลา <input id="wf-cond-start" class="ds-input num" type="time" value="08:00"></label></div>
+              <div class="ds-field"><label>ถึงเวลา <input id="wf-cond-end" class="ds-input num" type="time" value="17:00"></label></div>
+              <div class="ds-field">
+                <span>วันในสัปดาห์</span>
+                <div class="ds-days" id="wf-cond-days">
+                  <label><input type="checkbox" data-day="1" checked><span>จ</span></label>
+                  <label><input type="checkbox" data-day="2" checked><span>อ</span></label>
+                  <label><input type="checkbox" data-day="3" checked><span>พ</span></label>
+                  <label><input type="checkbox" data-day="4" checked><span>พฤ</span></label>
+                  <label><input type="checkbox" data-day="5" checked><span>ศ</span></label>
+                  <label><input type="checkbox" data-day="6"><span>ส</span></label>
+                  <label><input type="checkbox" data-day="7"><span>อา</span></label>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="wf-sec">
+            <legend>3. การกระทำ (แล้ว)</legend>
+            <div class="wf-grid">
+              <div class="ds-field"><label>ชนิดการกระทำ
+                <select id="wf-act-kind" class="ds-select">
+                  <option value="notify">ส่งข้อความแจ้งเตือน</option>
+                  <option value="alarm">บันทึก Alarm</option>
+                  <option value="node_output">สั่งเอาต์พุต ESP32 (โหมดสั่งจากเว็บ)</option>
+                  <option value="plc_command">ส่งคำสั่ง PLC (M1000–M1002)</option>
+                </select>
+              </label></div>
+              <div class="ds-field" id="wf-act-notify-wrap"><label>ช่องทางแจ้งเตือน <select id="wf-act-channel" class="ds-select"></select></label></div>
+              <div class="wf-grid" id="wf-act-alarm-wrap" hidden>
+                <div class="ds-field"><label>เครื่องจักร <select id="wf-act-alarm-machine" class="ds-select"></select></label></div>
+                <div class="ds-field"><label>ระดับความรุนแรง
+                  <select id="wf-act-alarm-sev" class="ds-select">
+                    <option value="WARNING">WARNING</option>
+                    <option value="CRITICAL">CRITICAL</option>
+                  </select>
+                </label></div>
+              </div>
+              <div class="wf-grid" id="wf-act-node-wrap" hidden>
+                <div class="ds-field"><label>อุปกรณ์ ESP32 <select id="wf-act-node-dev" class="ds-select"></select></label></div>
+                <div class="ds-field"><label>ขาเอาต์พุต <select id="wf-act-node-key" class="ds-select"></select></label></div>
+                <div class="ds-field"><label>สถานะ
+                  <select id="wf-act-node-on" class="ds-select">
+                    <option value="1">เปิด (ON)</option>
+                    <option value="0">ปิด (OFF)</option>
+                  </select>
+                </label></div>
+              </div>
+              <div class="wf-grid" id="wf-act-plc-wrap" hidden>
+                <div class="ds-field"><label>เครื่อง PLC (SLMP) <select id="wf-act-plc-machine" class="ds-select"></select></label></div>
+                <div class="ds-field"><label>คำสั่ง
+                  <select id="wf-act-plc-cmd" class="ds-select">
+                    <option value="start">เริ่มเดินเครื่อง (M1000)</option>
+                    <option value="stop">หยุดเครื่อง (M1001)</option>
+                    <option value="reset">รีเซ็ต Alarm (M1002)</option>
+                  </select>
+                </label></div>
+              </div>
+            </div>
+            <div class="ds-field" id="wf-act-msg-wrap">
+              <label>ข้อความ (ตัวแปร: <code>{{workflow}}</code> <code>{{machine}}</code> <code>{{tag}}</code> <code>{{value}}</code> <code>{{time}}</code>)
+                <input id="wf-act-msg" class="ds-input" maxlength="300">
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="ds-row-actions">
+            <button id="wf-save" class="ds-btn primary" type="submit">บันทึกกติกา</button>
+            <button id="wf-form-cancel" class="ds-btn" type="button">ยกเลิก</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <!-- Sub-tab: Channels -->
+    <div id="wf-pane-channels" class="ds-grid" hidden>
+      <section class="ds-panel">
+        <div class="ds-panel-head">
+          <h2>ช่องทางแจ้งเตือน</h2>
+          <div class="ds-panel-tools">
+            <button id="wf-ch-new" class="ds-btn primary" type="button">+ เพิ่มช่องทาง</button>
+          </div>
+        </div>
+        <div class="ds-panel-body ds-table-wrap">
+          <table class="ds-table">
+            <thead>
+              <tr>
+                <th>ชื่อช่องทาง</th>
+                <th>ประเภท</th>
+                <th>ปลายทาง</th>
+                <th>โทเคน</th>
+                <th>สถานะ</th>
+                <th>จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="wf-ch-body"><tr><td colspan="6" class="ds-empty">กำลังโหลด…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ds-panel" id="wf-ch-panel" hidden>
+        <div class="ds-panel-head"><h2 id="wf-ch-form-title">เพิ่มช่องทางแจ้งเตือน</h2></div>
+        <form id="wf-ch-form" class="ds-panel-body ds-grid">
+          <div class="wf-grid">
+            <div class="ds-field"><label>ชื่อช่องทาง <input id="wf-ch-name" class="ds-input" maxlength="60" required></label></div>
+            <div class="ds-field"><label>ประเภท
+              <select id="wf-ch-kind" class="ds-select">
+                <option value="line">LINE Messaging API</option>
+                <option value="telegram">Telegram Bot</option>
+                <option value="email">อีเมล</option>
+                <option value="webhook">Webhook (HTTPS)</option>
+              </select>
+            </label></div>
+            <label class="ds-check wf-check"><input id="wf-ch-enabled" type="checkbox" checked> เปิดใช้งานช่องทางนี้</label>
+          </div>
+          <div class="ds-field">
+            <label><span id="wf-ch-target-lbl">ปลายทาง</span>
+              <input id="wf-ch-target" class="ds-input" maxlength="300" required>
+            </label>
+          </div>
+          <div class="ds-field" id="wf-ch-secret-wrap">
+            <label><span id="wf-ch-secret-lbl">โทเคน</span>
+              <input id="wf-ch-secret" class="ds-input" type="password" autocomplete="off">
+            </label>
+          </div>
+          <div class="ds-row-actions">
+            <button id="wf-ch-save" class="ds-btn primary" type="submit">บันทึกช่องทาง</button>
+            <button id="wf-ch-cancel" class="ds-btn" type="button">ยกเลิก</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <!-- Sub-tab: Runs -->
+    <div id="wf-pane-runs" class="ds-grid" hidden>
+      <section class="ds-panel">
+        <div class="ds-panel-head">
+          <h2>ประวัติการทำงานของ Workflow</h2>
+          <div class="ds-panel-tools">
+            <button id="wf-runs-refresh" class="ds-btn" type="button">รีเฟรช</button>
+          </div>
+        </div>
+        <div class="ds-panel-body ds-table-wrap">
+          <table class="ds-table">
+            <thead>
+              <tr>
+                <th class="num">เวลา</th>
+                <th>กติกา</th>
+                <th>ผลลัพธ์</th>
+                <th>เงื่อนไขที่เรียก</th>
+                <th>รายละเอียดการกระทำ</th>
+                <th class="num">ครั้งที่</th>
+              </tr>
+            </thead>
+            <tbody id="wf-runs-body"><tr><td colspan="6" class="ds-empty">กำลังโหลด…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Tab: Account (Phase 5) ============ -->
+<div class="tab-page" id="tab-account" hidden>
+  <div class="acc-grid">
+    <section class="ds-panel">
+      <div class="ds-panel-head"><h2>ข้อมูลบัญชีและการแจ้งเตือนส่วนตัว</h2></div>
+      <form id="acc-profile-form" class="ds-panel-body ds-grid">
+        <div class="acc-meta">
+          <div><span class="ds-hint">อีเมล</span><div id="acc-email" class="mono">-</div></div>
+          <div><span class="ds-hint">สิทธิ์ในโปรเจกต์ปัจจุบัน</span><div id="acc-role">-</div></div>
+        </div>
+        <div class="ds-field">
+          <label>ชื่อที่แสดง <input id="acc-display-name" class="ds-input" maxlength="60"></label>
+        </div>
+        <label class="ds-check"><input id="acc-notify-email" type="checkbox" checked> รับอีเมลแจ้งเตือนจากโปรเจกต์</label>
+        <div class="ds-field">
+          <label>ระดับ Alarm ขั้นต่ำที่ต้องการรับแจ้งเตือน
+            <select id="acc-notify-prio" class="ds-select">
+              <option value="1">ระดับ 1 — วิกฤต (Critical)</option>
+              <option value="2">ระดับ 2 ขึ้นไป — สูง (High)</option>
+              <option value="3">ระดับ 3 ขึ้นไป — เตือน (Warning)</option>
+              <option value="4">ทุกระดับ (ระดับ 1–4)</option>
+            </select>
+          </label>
+        </div>
+        <div class="ds-row-actions">
+          <button id="acc-profile-save" class="ds-btn primary" type="submit">บันทึกข้อมูลบัญชี</button>
+          <span id="acc-profile-msg" class="ds-hint" role="status"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="ds-panel"><div class="ds-panel-head"><h2>ภาษา</h2></div><div class="ds-panel-body"><div class="en-lang" role="group" aria-label="Language"><button type="button" data-lang="en">English</button><button type="button" data-lang="th">ไทย</button></div></div></section>
+    <section class="ds-panel">
+      <div class="ds-panel-head"><h2>ธีมสี</h2></div>
+      <div class="ds-panel-body ds-grid">
+        <div class="theme-pick" role="radiogroup" aria-label="ธีมสีบัญชี">
+          <label class="theme-opt"><input type="radio" name="acc-theme" value="light"><span class="sw sw-light"></span>ขาว (ทางการ)</label>
+          <label class="theme-opt"><input type="radio" name="acc-theme" value="dark"><span class="sw sw-dark"></span>มืด (ห้องควบคุม)</label>
+          <label class="theme-opt"><input type="radio" name="acc-theme" value="navy"><span class="sw sw-navy"></span>น้ำเงินเข้ม</label>
+          <label class="theme-opt"><input type="radio" name="acc-theme" value="auto"><span class="sw sw-auto"></span>ตามเครื่อง</label>
+        </div>
+      </div>
+    </section>
+
+    <section class="ds-panel">
+      <div class="ds-panel-head"><h2>เปลี่ยนรหัสผ่าน</h2></div>
+      <form id="acc-pass-form" class="ds-panel-body ds-grid">
+        <div class="ds-field"><label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร) <input id="acc-pass-new" class="ds-input" type="password" autocomplete="new-password" minlength="8" required></label></div>
+        <div class="ds-field"><label>ยืนยันรหัสผ่านใหม่ <input id="acc-pass-confirm" class="ds-input" type="password" autocomplete="new-password" minlength="8" required></label></div>
+        <div class="ds-row-actions">
+          <button id="acc-pass-save" class="ds-btn primary" type="submit">บันทึกรหัสผ่านใหม่</button>
+          <span id="acc-pass-msg" class="ds-hint" role="status"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="ds-panel">
+      <div class="ds-panel-head"><h2>ความปลอดภัยเซสชัน</h2></div>
+      <div class="ds-panel-body ds-grid">
+        <div class="ds-row-actions">
+          <button id="acc-signout-all" class="ds-btn danger" type="button">ออกจากระบบทุกอุปกรณ์</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
 <!-- Tag editor drawer (tageditor.js) -->
 <aside class="ds-drawer" id="tag-drawer" aria-hidden="true" aria-labelledby="td-title" role="dialog">
   <div class="ds-drawer-head"><h2 id="td-title">ขา PLC</h2>
-    <button class="ds-btn ghost" data-ds-close type="button" aria-label="ปิด" style="margin-left:auto">✕</button></div>
+    <button class="ds-btn ghost" data-ds-close type="button" aria-label="ปิดหน้าต่าง" style="margin-left:auto">✕</button></div>
   <form class="ds-drawer-body" id="td-form" novalidate>
     <div class="ds-msg error" id="td-errors" hidden role="alert"></div>
     <fieldset class="ds-grid ds-fieldset" id="td-fields" data-perm="tags" data-perm-note="td-note"></fieldset>
@@ -579,17 +1406,36 @@
     <span id="foot-rt">Realtime: -</span> · พลังงานคำนวณจากกระแสที่ PLC ประมาณ (D6) ใช้อัตรา <span id="foot-rate">-</span> บาท/kWh และ EF <span id="foot-ef">-</span> kgCO₂e/kWh
   </footer>
   </main>
+    <section class="fr-out" id="fr-out" aria-labelledby="fr-out-h" hidden>
+      <div class="fr-dock-head"><h2 id="fr-out-h">ช่องข้อความ</h2><button class="ds-btn sm ghost" type="button" id="fr-out-clear">ล้าง</button><button class="ds-btn sm ghost" type="button" data-fr="messages" aria-label="ปิดช่องข้อความ">✕</button></div>
+      <ol class="fr-log" id="fr-log"></ol>
+    </section>
+  </div>
+
+  <aside class="fr-props" id="fr-props" aria-labelledby="fr-props-h" hidden>
+    <div class="fr-dock-head"><h2 id="fr-props-h">คุณสมบัติ</h2><button class="ds-btn sm ghost" type="button" data-fr="props" aria-label="ปิดช่องคุณสมบัติ">✕</button></div>
+    <div id="fr-props-body"></div>
+  </aside>
+
+  <footer class="fr-status" id="fr-status">
+    <span class="ds-conn" id="conn">-</span>
+    <span class="fr-where" id="fr-where"></span>
+    <span class="fr-gap"></span>
+    <a id="fr-alarms" href="#alarms">Alarm 0</a>
+    <button type="button" id="fr-msgs" data-fr="messages" aria-pressed="false">ข้อความ 0</button>
+    <span id="fr-role"></span>
+    <span class="ds-clock" id="clock"></span>
+  </footer>
 </div>
 
 <!-- AI Copilot: side panel from the header (all pages) -->
 <aside class="ds-drawer" id="ai-drawer" aria-hidden="true" aria-labelledby="ai-title" role="dialog">
-  <div class="ds-drawer-head"><h2 id="ai-title">AI Copilot</h2><span class="ds-hint">ตอบจากข้อมูลของเครื่องที่เลือก</span>
-    <button class="ds-btn ghost" data-ds-close type="button" aria-label="ปิด" style="margin-left:auto">✕</button></div>
+  <div class="ds-drawer-head"><h2 id="ai-title">AI Copilot</h2>
+    <select id="chat-model" class="ds-select ai-model" data-ai-model aria-label="โมเดล AI" title="โมเดล AI"></select>
+    <button class="ds-btn ghost" data-ds-close type="button" aria-label="ปิดหน้าต่าง" style="margin-left:auto">✕</button></div>
   <div class="ds-drawer-body">
 <div class="ds-chat">
       <div id="chat-log" class="ds-chat-log" aria-live="polite">
-        <div class="ds-bubble bot">ถามเรื่องเครื่องจักรได้เลย เช่น "ชั่วโมงที่ผ่านมา OEE ต่ำเพราะอะไร" หรือ "ค่าไฟตอนเครื่องว่างเท่าไร" ·
-          AI อ่านข้อมูลอย่างเดียว ตัวเลขที่ตรวจกับข้อมูลไม่ได้จะมีป้ายเตือน</div>
       </div>
       <form id="chat-form" class="ds-chat-form">
         <input id="chat-input" class="ds-input" maxlength="1000" placeholder="พิมพ์คำถาม..." autocomplete="off" aria-label="คำถามถึง AI">
@@ -601,10 +1447,13 @@
 
 
 
+<script>I18n.dom(document.documentElement);</script>
 <script src="ds.js"></script>
 <script src="roles.js"></script>
 <script src="widgets.js"></script>
 <script src="plc.js"></script>
+<script src="dash_layout.js"></script>
+<script src="dashio.js"></script>
 <script src="dash.js"></script>
 <script src="settings.js"></script>
 <script src="control.js"></script>
@@ -613,8 +1462,40 @@
 <script src="trend.js"></script>
 <script src="copilot.js"></script>
 <script src="users.js"></script>
+<script src="projects.js"></script>
+<script src="projsettings.js"></script>
+<script src="bots.js"></script>
+<script src="hw_catalog.js"></script>
+<script src="hw_parts.js"></script>
+<script src="hw_boards.js"></script>
+<script src="hw_plc.js"></script>
+<script>I18n.data([HW_CATALOG, window.HW_BOARDS, HW_PLC]);</script>
+<script src="hw_art.js"></script>
+<script src="hw_art_parts.js"></script>
+<script src="hw_art_plc.js"></script>
+<script src="hw_sym.js"></script>
+<script src="hw_rules.js"></script>
+<script src="hw_route.js"></script>
+<script src="hw_scene.js"></script>
+<script src="flasher.js"></script>
+<script src="builder.js"></script>
+<script src="iotable.js"></script>
+<script src="pins.js"></script>
+<script src="sim.js"></script>
+<script src="setup.js"></script>
+<script src="code.js"></script>
+<script src="nodecontrol.js"></script>
 <script src="alarms.js"></script>
+<script src="gwfleet.js"></script>
+<script src="report.js"></script>
+<script src="audit.js"></script>
+<script src="workflows.js"></script>
+<script src="account.js"></script>
 <script src="shell.js"></script>
+<script src="export_file.js"></script>
+<script src="export.js"></script>
+<script src="frame.js"></script>
+<script src="line_art.js"></script>
 <!-- app.js last: it starts the session, so every page script is already listening for plc:context -->
 <script src="app.js"></script>
 </body>

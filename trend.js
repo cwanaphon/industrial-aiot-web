@@ -23,8 +23,8 @@
   }
   const spanTick = (span) => (v) => {
     const d = new Date(v);
-    return span <= 86400000 ? d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false })
-      : d.toLocaleString("th-TH", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+    return span <= 86400000 ? d.toLocaleTimeString(I18n.locale, { hour: "2-digit", minute: "2-digit", hour12: false })
+      : d.toLocaleString(I18n.locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
   };
   // vertical hairline at the hovered x (the crosshair finds the time, the tooltip lists avg / min / max)
   const crosshair = {
@@ -86,10 +86,10 @@
           tooltip: {
             filter: (it) => it.dataset.label === "avg",
             callbacks: {
-              title: (items) => (items.length ? new Date(items[0].parsed.x).toLocaleString("th-TH", { hour12: false }) : ""),
+              title: (items) => (items.length ? new Date(items[0].parsed.x).toLocaleString(I18n.locale, { hour12: false }) : ""),
               label: (it) => {
                 const p = points[it.dataIndex];
-                return p && !p.gap ? ` เฉลี่ย ${fmt(p.avg, d)} ${unit}` + (hasBand ? `  (ต่ำสุด ${fmt(p.min, d)} · สูงสุด ${fmt(p.max, d)})` : "") : "";
+                return p && !p.gap ? $t` เฉลี่ย ${fmt(p.avg, d)} ${unit}` + (hasBand ? $t`  (ต่ำสุด ${fmt(p.min, d)} · สูงสุด ${fmt(p.max, d)})` : "") : "";
               },
             },
           },
@@ -133,8 +133,8 @@
     const st = stats(pts), d = meta?.decimals ?? 1, u = esc(meta?.unit || "");
     return `<figure class="ds-panel ds-chart-panel${compact ? " compact" : ""}">
       <figcaption class="ds-panel-head"><h2>${esc(meta?.name_th || key)} <code class="ds-hint">${esc(meta?.device || key)}</code>${u ? ` <small class="ds-hint">${u}</small>` : ""}</h2>
-        <div class="ds-panel-tools ds-hint">${st ? `เฉลี่ย <b class="ds-num">${fmt(st.avg, d)}</b> · ต่ำสุด <b class="ds-num">${fmt(st.min, d)}</b> · สูงสุด <b class="ds-num">${fmt(st.max, d)}</b>` : "ไม่มีข้อมูลในช่วงนี้"}</div></figcaption>
-      <div class="ds-chart-box">${pts.length ? `<canvas aria-label="กราฟ ${esc(meta?.name_th || key)} ย้อนหลัง"></canvas>` : `<div class="ds-empty">ไม่มีข้อมูลของขานี้ในช่วงที่เลือก</div>`}</div>
+        <div class="ds-panel-tools ds-hint">${st ? $t`เฉลี่ย <b class="ds-num">${fmt(st.avg, d)}</b> · ต่ำสุด <b class="ds-num">${fmt(st.min, d)}</b> · สูงสุด <b class="ds-num">${fmt(st.max, d)}</b>` : $t("ไม่มีข้อมูลในช่วงนี้")}</div></figcaption>
+      <div class="ds-chart-box">${pts.length ? $t`<canvas aria-label="กราฟ ${esc(meta?.name_th || key)} ย้อนหลัง"></canvas>` : $t`<div class="ds-empty">ไม่มีข้อมูลของขานี้ในช่วงที่เลือก</div>`}</div>
     </figure>`;
   }
 
@@ -150,18 +150,18 @@
   /** For the AI drawer: draw a {"type":"trend"} block into el. */
   async function drawBlock(el, sb, block) {
     const to = new Date(), from = new Date(to.getTime() - block.minutes * 60000);
-    el.innerHTML = `<div class="ds-hint">กำลังโหลดกราฟ…</div>`;
+    el.innerHTML = $t`<div class="ds-hint">กำลังโหลดกราฟ…</div>`;
     try {
       const metas = await tagsOf(sb, block.machine_id);
       const { series } = await fetchSeries(sb, block.machine_id, block.tag_keys, from, to, null);
-      el.innerHTML = `<div class="ds-hint">${esc(block.machine_id)} · ${block.minutes >= 1440 ? `${fmt(block.minutes / 1440, 0)} วัน` : block.minutes >= 60 ? `${fmt(block.minutes / 60, 1)} ชั่วโมง` : `${block.minutes} นาที`}ล่าสุด · <a href="#trend">เปิดในหน้า Trend</a></div>` +
+      el.innerHTML = $t`<div class="ds-hint">${esc(block.machine_id)} · ${block.minutes >= 1440 ? $t`${fmt(block.minutes / 1440, 0)} วัน` : block.minutes >= 60 ? $t`${fmt(block.minutes / 60, 1)} ชั่วโมง` : $t`${block.minutes} นาที`}ล่าสุด · <a href="#trend">เปิดในหน้า Trend</a></div>` +
         block.tag_keys.map((k) => panelHtml(metas.find((t) => t.tag_key === k), k, series[k], true)).join("");
       el.querySelectorAll("canvas").forEach((cv, i) => {
         const k = block.tag_keys.filter((x) => series[x].length)[i];
         drawOne(cv, metas.find((t) => t.tag_key === k), series[k], to - from, 140);
       });
     } catch (e) {
-      el.innerHTML = `<div class="ds-hint">วาดกราฟไม่ได้: ${esc(e.message || e)}</div>`;
+      el.innerHTML = $t`<div class="ds-hint">วาดกราฟไม่ได้: ${esc(e.message || e)}</div>`;
     }
   }
   window.TrendChart = { drawBlock, fetchSeries, drawOne };
@@ -194,8 +194,8 @@
       const on = TR.sel.includes(t.tag_key);
       return `<label class="ds-chip-check${on ? " is-on" : ""}"><input type="checkbox" value="${esc(t.tag_key)}" ${on ? "checked" : ""} ${!on && full ? "disabled" : ""}>
         ${esc(t.name_th)} <code>${esc(t.device)}</code></label>`;
-    }).join("") : `<span class="ds-hint">เครื่องนี้ยังไม่มีขา PLC</span>`;
-    $("tr-tags").querySelector("legend").textContent = `ขา PLC (เลือกได้ไม่เกิน ${MAX_TAGS} · เลือกแล้ว ${TR.sel.length})`;
+    }).join("") : $t`<span class="ds-hint">เครื่องนี้ยังไม่มีขา PLC</span>`;
+    $("tr-tags").querySelector("legend").textContent = $t`ขา PLC (เลือกได้ไม่เกิน ${MAX_TAGS} · เลือกแล้ว ${TR.sel.length})`;
   }
   $("tr-tag-list").addEventListener("change", (e) => {
     const k = e.target.value;
@@ -216,8 +216,8 @@
   function rangeNow() {
     if ($("tr-range").value === "custom") {
       const from = new Date($("tr-from").value), to = new Date($("tr-to").value);
-      if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from >= to) return { error: "ช่วงเวลาไม่ถูกต้อง: เวลาเริ่มต้องก่อนเวลาสิ้นสุด" };
-      if (to - from > 93 * 86400000) return { error: "เลือกได้ไม่เกิน 93 วันต่อครั้ง" };
+      if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from >= to) return { error: $t("ช่วงเวลาไม่ถูกต้อง: เวลาเริ่มต้องก่อนเวลาสิ้นสุด") };
+      if (to - from > 93 * 86400000) return { error: $t("เลือกได้ไม่เกิน 93 วันต่อครั้ง") };
       return { from, to };
     }
     const to = new Date();
@@ -229,7 +229,7 @@
     if (!TR.sb || !TR.machine || TR.busy) return;
     const r = rangeNow();
     if (r.error) { $("tr-note").textContent = r.error; return; }
-    if (!TR.sel.length) { destroy(); $("tr-charts").innerHTML = `<div class="ds-empty">เลือกขา PLC อย่างน้อย 1 ขา</div>`; $("tr-csv").disabled = true; return; }
+    if (!TR.sel.length) { destroy(); $("tr-charts").innerHTML = $t`<div class="ds-empty">เลือกขา PLC อย่างน้อย 1 ขา</div>`; $("tr-csv").disabled = true; return; }
     TR.busy = true;
     $("tr-charts").classList.add("is-loading");                 // keep the old frame while loading
     $("tr-load").classList.add("is-busy");
@@ -238,7 +238,7 @@
       TR.data = { series, from: r.from, to: r.to, keys: [...TR.sel], fallback };
       render();
     } catch (e) {
-      $("tr-note").textContent = "โหลดข้อมูลไม่ได้: " + (e.message || e);
+      $("tr-note").textContent = $t("โหลดข้อมูลไม่ได้: ") + (e.message || e);
     } finally {
       TR.busy = false;
       $("tr-charts").classList.remove("is-loading");
@@ -251,9 +251,9 @@
     destroy();
     const meta = (k) => TR.tags.find((t) => t.tag_key === k);
     const n = keys.reduce((s, k) => s + series[k].length, 0);
-    const t = (d) => d.toLocaleString("th-TH", { hour12: false, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-    $("tr-note").textContent = `${TR.machine} · ${t(from)} – ${t(to)} · ${n.toLocaleString("th-TH")} จุด` +
-      (fallback ? " · ฐานข้อมูลยังไม่มี trend_series: แสดงค่าเฉลี่ยอย่างเดียว ไม่มีแถบต่ำสุด–สูงสุด" : " · เส้น = ค่าเฉลี่ย · แถบจาง = ต่ำสุด–สูงสุดในช่วงย่อย · เส้นประ = เกณฑ์เตือน");
+    const t = (d) => d.toLocaleString(I18n.locale, { hour12: false, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    $("tr-note").textContent = $t`${TR.machine} · ${t(from)} – ${t(to)} · ${n.toLocaleString(I18n.locale)} จุด` +
+      (fallback ? $t(" · ฐานข้อมูลยังไม่มี trend_series: แสดงค่าเฉลี่ยอย่างเดียว ไม่มีแถบต่ำสุด–สูงสุด") : $t(" · เส้น = ค่าเฉลี่ย · แถบจาง = ต่ำสุด–สูงสุดในช่วงย่อย · เส้นประ = เกณฑ์เตือน"));
     $("tr-charts").innerHTML = keys.map((k) => panelHtml(meta(k), k, series[k])).join("");
     const withData = keys.filter((k) => series[k].length);
     $("tr-charts").querySelectorAll("canvas").forEach((cv, i) => TR.charts.push(drawOne(cv, meta(withData[i]), series[withData[i]], to - from)));
@@ -264,41 +264,26 @@
   // ---------------- table view (every value reachable without hovering) ----------------
   function renderTable() {
     const wrap = $("tr-table-wrap");
-    if (!TR.data) { wrap.innerHTML = `<div class="ds-empty">ยังไม่มีข้อมูล</div>`; return; }
+    if (!TR.data) { wrap.innerHTML = $t`<div class="ds-empty">ยังไม่มีข้อมูล</div>`; return; }
     const { series, keys } = TR.data;
     const xs = [...new Set(keys.flatMap((k) => series[k].map((p) => p.x)))].sort((a, b) => b - a).slice(0, 600);
     const idx = Object.fromEntries(keys.map((k) => [k, new Map(series[k].map((p) => [p.x, p]))]));
     const meta = (k) => TR.tags.find((t) => t.tag_key === k);
-    wrap.innerHTML = `<table class="ds-table"><thead><tr><th>เวลา</th>${keys.map((k) => `<th class="num">${esc(meta(k)?.name_th || k)} ${meta(k)?.unit ? `(${esc(meta(k).unit)})` : ""}<div class="ds-hint">เฉลี่ย (ต่ำสุด–สูงสุด)</div></th>`).join("")}</tr></thead><tbody>
-      ${xs.map((x) => `<tr><td class="num">${new Date(x).toLocaleString("th-TH", { hour12: false })}</td>${keys.map((k) => {
+    wrap.innerHTML = $t`<table class="ds-table"><thead><tr><th>เวลา</th>${keys.map((k) => $t`<th class="num">${esc(meta(k)?.name_th || k)} ${meta(k)?.unit ? `(${esc(meta(k).unit)})` : ""}<div class="ds-hint">เฉลี่ย (ต่ำสุด–สูงสุด)</div></th>`).join("")}</tr></thead><tbody>
+      ${xs.map((x) => `<tr><td class="num">${new Date(x).toLocaleString(I18n.locale, { hour12: false })}</td>${keys.map((k) => {
         const p = idx[k].get(x), d = meta(k)?.decimals ?? 1;
         return `<td class="num">${p ? `${fmt(p.avg, d)} <span class="ds-hint">(${fmt(p.min, d)}–${fmt(p.max, d)})</span>` : "-"}</td>`;
-      }).join("")}</tr>`).join("")}</tbody></table>${xs.length >= 600 ? `<p class="ds-hint" style="padding:8px">แสดง 600 แถวล่าสุด · ข้อมูลครบอยู่ใน CSV</p>` : ""}`;
+      }).join("")}</tr>`).join("")}</tbody></table>${xs.length >= 600 ? $t`<p class="ds-hint" style="padding:8px">แสดง 600 แถวล่าสุด</p>` : ""}`;
   }
   $("tr-table").addEventListener("click", () => {
     const show = $("tr-table-wrap").hidden;
     $("tr-table-wrap").hidden = !show;
     $("tr-table").setAttribute("aria-pressed", show ? "true" : "false");
-    $("tr-table").textContent = show ? "ซ่อนตาราง" : "ดูเป็นตาราง";
+    $("tr-table").textContent = show ? $t("ซ่อนตาราง") : $t("ดูเป็นตาราง");
     if (show) renderTable();
   });
 
-  // ---------------- CSV (long format, one row per bucket and tag) ----------------
   $("tr-csv").addEventListener("click", () => {
-    if (!TR.data) return;
-    const { series, keys, from, to } = TR.data;
-    const cell = (v) => { const s = v === null || v === undefined ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const lines = ["time_utc,machine_id,tag_key,name,device,unit,avg,min,max"];
-    for (const k of keys) {
-      const m = TR.tags.find((t) => t.tag_key === k);
-      for (const p of series[k]) lines.push([new Date(p.x).toISOString(), TR.machine, k, m?.name_th, m?.device, m?.unit, p.avg, p.min, p.max].map(cell).join(","));
-    }
-    const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    const stamp = (d) => d.toISOString().slice(0, 16).replace(/[:T]/g, "-") + "Z";
-    a.download = `trend_${TR.machine}_${stamp(from)}_${stamp(to)}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    if (TR.data) window.Export.open({ kind: "values", machines: [TR.machine], keys: TR.data.keys.map((k) => "tag:" + k), from: TR.data.from, to: TR.data.to, source: $("tr-source").value });
   });
 })();

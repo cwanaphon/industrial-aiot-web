@@ -1,0 +1,30 @@
+/* Public home page (home.html): same theme and design system as the app (styles.css + ds.css). Layout only. */
+html { scroll-padding-top: calc(var(--ds-header-h) + 12px); }
+.hm-head { position: sticky; top: 0; z-index: 10; }
+.hm-brand { min-width: 0; color: inherit; text-decoration: none; }
+.hm-nav { display: flex; gap: var(--ds-1); margin-left: auto; flex-wrap: wrap; }
+.hm-nav a { color: var(--ds-text-2); text-decoration: none; padding: 6px var(--ds-2); border-radius: var(--ds-radius); font-size: var(--ds-fs-sm); }
+.hm-nav a:hover { color: var(--ds-text); background: var(--ds-surface-3); }
+.hm-main { max-width: 1100px; margin: 0 auto; padding: var(--ds-5) var(--ds-4); display: grid; gap: var(--ds-4); }
+.hm-intro h1 { font-size: 28px; margin: 0 0 var(--ds-2); }
+.hm-intro p { max-width: 46em; margin: 0 0 var(--ds-4); font-size: var(--ds-fs-lg); }
+.hm-actions { display: flex; gap: var(--ds-2); flex-wrap: wrap; }
+.hm-sec h3 { font-size: var(--ds-fs-md); margin: 0 0 var(--ds-1); }
+.hm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-3); }
+.hm-item { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-panel); padding: var(--ds-3); }
+.hm-item p { margin: 0; font-size: var(--ds-fs-sm); }
+.hm-table { width: 100%; border-collapse: collapse; font-size: var(--ds-fs-sm); }
+.hm-table th { text-align: left; color: var(--ds-text-2); font-weight: 600; padding: var(--ds-2) var(--ds-3); border-bottom: 1px solid var(--ds-border); }
+.hm-table td { padding: var(--ds-2) var(--ds-3); border-bottom: 1px solid var(--ds-border); vertical-align: top; }
+.hm-table td:first-child { white-space: nowrap; font-weight: 600; }
+.hm-ok { color: var(--good-ink); font-weight: 600; }
+.hm-note { margin: var(--ds-3) 0 0; padding: var(--ds-2) var(--ds-3); border-left: 3px solid var(--ds-p3); background: var(--ds-surface-2, transparent); font-size: var(--ds-fs-sm); }
+.hm-steps { margin: 0; padding-left: 1.4em; display: grid; gap: var(--ds-2); }
+.hm-steps b { margin-right: var(--ds-2); }
+.hm-foot { text-align: center; padding: var(--ds-5) var(--ds-4); }
+@media (max-width: 860px) {
+  .hm-nav { display: none; }
+  .hm-grid { grid-template-columns: 1fr 1fr; }
+  .hm-table td:first-child { white-space: normal; }
+}
+@media (max-width: 520px) { .hm-grid { grid-template-columns: 1fr; } }

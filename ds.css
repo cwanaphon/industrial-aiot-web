@@ -1,5 +1,5 @@
 /* =============================================================================
-   PLC Cloud Monitor — Design System 1.0 (ISA-101 high-performance HMI, ISA-18.2 alarms)
+   Industrial AIoT Platform — Design System 1.0 (ISA-101 high-performance HMI, ISA-18.2 alarms)
    Docs: docs/Design_System.md · Specimen: web/design-system.html
    Rules in one line: gray is normal, colour means "abnormal, act now", every status has shape + text.
    All classes start with ds- so the old styles.css keeps working while pages move over one by one.
@@ -8,25 +8,26 @@
 /* ---------- tokens: HMI light (default for engineering desks, ISA-101 gray) ---------- */
 :root, :root[data-theme="light"] {
   color-scheme: light;
-  --ds-bg: #d6d8db;            /* page */
-  --ds-surface: #e8e9eb;       /* panels */
-  --ds-surface-2: #f4f5f6;     /* inputs, raised rows */
+  /* formal white: white panels on a very light gray page, hairline borders, one navy accent */
+  --ds-bg: #f3f4f6;            /* page */
+  --ds-surface: #ffffff;       /* panels, header, menu */
+  --ds-surface-2: #f6f7f9;     /* inputs, hover rows */
   --ds-surface-3: #ffffff;     /* dialogs, drawer */
-  --ds-border: #b3b8bf;        /* separators */
-  --ds-border-strong: #6f757e; /* inputs, controls (≥ 3:1) */
-  --ds-text: #17191c;          /* 14.5:1 */
-  --ds-text-2: #41464d;        /* 7.8:1 labels */
-  --ds-text-3: #575d65;        /* 5.5:1 hints, units */
-  --ds-accent: #1a5596;        /* interaction only: links, focus, selection, primary button */
+  --ds-border: #dfe2e6;        /* separators */
+  --ds-border-strong: #8a9099; /* inputs, controls (>= 3:1 on white) */
+  --ds-text: #1b1f24;          /* 15.9:1 */
+  --ds-text-2: #4a5059;        /* 8.0:1 labels */
+  --ds-text-3: #5f6670;        /* 5.9:1 hints, units */
+  --ds-accent: #1d4f8c;        /* interaction only: links, focus, selection, primary button */
   --ds-accent-ink: #ffffff;
   --ds-process: #6b7179;       /* process lines, normal analog bars */
   --ds-equip-on: #2f3338;      /* running / energised: dark fill */
   --ds-equip-off: #ffffff;     /* stopped: white fill + outline */
-  --ds-normal-band: #c4c8cd;   /* normal range band on analog indicators */
+  --ds-normal-band: #d5d9de;   /* normal range band on analog indicators */
   --ds-ok-ink: #1b6e36;        /* command done / link ok (small icon + text only) */
   --ds-p1-ink: #a11c1c; --ds-p2-ink: #8f4508; --ds-p3-ink: #6b5300; --ds-p4-ink: #0b6470;
-  --ds-shadow: 0 6px 24px rgba(0, 0, 0, .18);
-  --ds-backdrop: rgba(20, 22, 25, .45);
+  --ds-shadow: 0 4px 16px rgba(16, 24, 40, .10);
+  --ds-backdrop: rgba(20, 22, 25, .40);
 }
 /* ---------- HMI dark (control room / night shift) ---------- */
 :root[data-theme="dark"], :root[data-theme="navy"] {
@@ -83,8 +84,8 @@
   --ds-radius-panel: 4px;  /* panels: square-ish, industrial */
   --ds-control-h: 32px;    /* desktop control height */
   --ds-touch-h: 44px;      /* touch / gloves */
-  --ds-header-h: 52px;
-  --ds-sidebar-w: 232px;
+  --ds-header-h: 44px;
+  --ds-sidebar-w: 196px;
   --ds-fast: 120ms;
 }
 @media (pointer: coarse) { :root { --ds-control-h: var(--ds-touch-h); } }
@@ -112,22 +113,23 @@
 .ds-conn { display: inline-flex; align-items: center; gap: 6px; font-size: var(--ds-fs-xs); color: var(--ds-text-2); white-space: nowrap; }
 .ds-clock { font-family: var(--ds-num); font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
 
-.ds-sidebar { grid-area: nav; background: var(--ds-surface); border-right: 1px solid var(--ds-border); padding: var(--ds-3) var(--ds-2);
+.ds-sidebar { grid-area: nav; background: var(--ds-surface); border-right: 1px solid var(--ds-border); padding: var(--ds-2) var(--ds-1);
   overflow-y: auto; position: sticky; top: var(--ds-header-h); height: calc(100vh - var(--ds-header-h)); }
-.ds-nav-group { margin-bottom: var(--ds-3); }
-.ds-nav-title { font-size: var(--ds-fs-xs); color: var(--ds-text-3); padding: var(--ds-1) var(--ds-3); letter-spacing: .02em; }
-.ds-nav-item { display: flex; align-items: center; gap: var(--ds-2); min-height: 36px; padding: 0 var(--ds-3); border-radius: var(--ds-radius);
-  color: var(--ds-text); text-decoration: none; font-size: var(--ds-fs-md); border-left: 3px solid transparent; }
+.ds-nav-group { margin-bottom: var(--ds-2); }
+.ds-nav-title { font-size: var(--ds-fs-xs); color: var(--ds-text-3); padding: 2px var(--ds-3); letter-spacing: .02em; font-weight: 600; }
+.ds-nav-item { display: flex; align-items: center; gap: var(--ds-2); min-height: 30px; padding: 0 var(--ds-3); border-radius: var(--ds-radius);
+  color: var(--ds-text-2); text-decoration: none; font-size: var(--ds-fs-sm); border-left: 3px solid transparent; }
 .ds-nav-item:hover { background: var(--ds-surface-2); }
-.ds-nav-item[aria-current="page"] { background: var(--ds-surface-2); border-left-color: var(--ds-accent); font-weight: 600; }
+.ds-nav-item[aria-current="page"] { background: #eef3f9; color: var(--ds-accent); border-left-color: var(--ds-accent); font-weight: 600; }
+:root[data-theme="dark"] .ds-nav-item[aria-current="page"], :root[data-theme="navy"] .ds-nav-item[aria-current="page"] { background: var(--ds-surface-2); color: var(--ds-text); }
 .ds-nav-item .ds-count { margin-left: auto; }
-.ds-main { grid-area: main; padding: var(--ds-4) var(--ds-5); min-width: 0; }
-.ds-page-head { display: flex; align-items: flex-end; gap: var(--ds-3); flex-wrap: wrap; margin-bottom: var(--ds-4); }
-.ds-page-head h1 { font-size: var(--ds-fs-xl); margin: 0; font-weight: 600; }
+.ds-main { grid-area: main; padding: var(--ds-3) var(--ds-4); min-width: 0; }
+.ds-page-head { display: flex; align-items: flex-end; gap: var(--ds-3); flex-wrap: wrap; margin-bottom: var(--ds-3); }
+.ds-page-head h1 { font-size: 18px; margin: 0; font-weight: 600; }
 .ds-breadcrumb { font-size: var(--ds-fs-xs); color: var(--ds-text-3); margin-bottom: 2px; }
 .ds-page-actions { margin-left: auto; display: flex; gap: var(--ds-2); flex-wrap: wrap; }
 .ds-header .ds-menu-btn { display: none; }
-@media (max-width: 900px) {
+@media (max-width: 600px) {
   .ds-app { grid-template: "header" var(--ds-header-h) "main" 1fr / minmax(0, 1fr); }
   .ds-sidebar { position: fixed; left: 0; top: var(--ds-header-h); width: var(--ds-sidebar-w); z-index: 30; transform: translateX(-100%); transition: transform var(--ds-fast); box-shadow: var(--ds-shadow); }
   .ds-app.nav-open .ds-sidebar { transform: none; }
@@ -214,8 +216,8 @@
    Panels, tabs, grid
    ============================================================================= */
 .ds-panel { background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-panel); min-width: 0; }
-.ds-panel-head { display: flex; align-items: center; gap: var(--ds-2); padding: var(--ds-2) var(--ds-3); border-bottom: 1px solid var(--ds-border); min-height: 40px; }
-.ds-panel-head h2 { font-size: var(--ds-fs-lg); margin: 0; font-weight: 600; }
+.ds-panel-head { display: flex; align-items: center; gap: var(--ds-2); padding: 6px var(--ds-3); border-bottom: 1px solid var(--ds-border); min-height: 36px; }
+.ds-panel-head h2 { font-size: var(--ds-fs-md); margin: 0; font-weight: 600; }
 .ds-panel-head .ds-panel-tools { margin-left: auto; display: flex; gap: var(--ds-2); align-items: center; }
 .ds-panel-body { padding: var(--ds-3); }
 .ds-panel-body.flush { padding: 0; }
@@ -478,3 +480,190 @@
 /* phones: the banner keeps only its highest priority (the full count is in its aria-label and on the Alarm page) */
 @media (max-width: 480px) { .ds-alarm-counts .ds-count:nth-child(n+2) { display: none; } .ds-header .ds-brand { display: none; } }
 @media (max-width: 700px) { .ds-panel-head { flex-wrap: wrap; } .ds-panel-head .ds-panel-tools { flex-wrap: wrap; min-width: 0; } }
+
+/* screen-reader only text (keyboard help that is not shown on screen) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* =============================================================================
+   Enterprise layout v4 (18 Dec 2569) — app frame after Siemens iX / IBM Carbon UI shell,
+   page header after SAP Fiori dynamic page. Rules: one box level (no box inside a box),
+   8 px spacing grid, one accent colour, fields on white, nothing floats over the page
+   except menus, dialogs and the AI drawer.
+   ============================================================================= */
+:root { --ds-header-h: 48px; --ds-sidebar-w: 236px; --ds-rail-w: 52px; --ds-gutter: 16px; --ds-field: var(--ds-surface-2); }
+:root, :root[data-theme="light"] { --ds-field: #ffffff; --ds-head-row: #f3f5f7; }
+:root[data-theme="dark"], :root[data-theme="navy"] { --ds-field: var(--ds-surface-2); --ds-head-row: var(--ds-surface-2); }
+
+/* ---- app header: brand cell lines up with the menu column ---- */
+.ds-header { padding: 0 var(--ds-3) 0 0; gap: var(--ds-3); }
+.ds-brand-mark { width: 24px; height: 24px; border-radius: 4px; background: var(--ds-accent); display: grid; place-items: center; flex: none; }
+.ds-brand-mark svg { width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 1.4; stroke-linecap: round; }
+.ds-brand-name { overflow: hidden; text-overflow: ellipsis; }
+.ds-alarm-banner { height: 32px; max-width: 520px; }
+.ds-header-tools { gap: var(--ds-2); }
+.ds-header-machine .ds-select { width: 210px; }
+.ds-clock { padding: 0 var(--ds-1); }
+#user-btn { padding: 0 var(--ds-2); }
+
+/* ---- left menu: icon + label; a 52 px icon rail on medium screens ---- */
+.ds-sidebar { padding: var(--ds-2) 0; }
+.ds-nav-title { padding: var(--ds-2) var(--ds-4) 2px; }
+.ds-nav-item { gap: 10px; min-height: 32px; padding: 0 var(--ds-3) 0 13px; margin: 0; border-radius: 0; }
+.ds-ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.ds-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-nav-item[aria-current="page"] .ds-ico { stroke-width: 1.7; }
+
+/* ---- page header band (title left, actions right), content on the gray page below ---- */
+.ds-main { padding: 0 var(--ds-gutter) var(--ds-gutter); }
+.ds-page-head { margin: 0 calc(-1 * var(--ds-gutter)) var(--ds-gutter); padding: 10px var(--ds-gutter); min-height: 56px;
+  background: var(--ds-surface); border-bottom: 1px solid var(--ds-border); align-items: center; }
+.ds-page-head h1 { font-size: 18px; line-height: 1.3; }
+.ds-breadcrumb { margin-bottom: 0; }
+
+/* ---- one look for panels: old .card follows .ds-panel (head band + body) ---- */
+.ds .card { background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-panel); padding: var(--ds-3) var(--ds-4); }
+.ds .card > .card-head, .ds .card > figcaption.card-head { margin: calc(-1 * var(--ds-3)) calc(-1 * var(--ds-4)) var(--ds-3); padding: 6px var(--ds-4);
+  min-height: 40px; border-bottom: 1px solid var(--ds-border); }
+.ds .card-head h2, .ds-panel-head h2 { font-size: var(--ds-fs-md); font-weight: 600; }
+.ds-panel-head { min-height: 40px; padding: 6px var(--ds-4); }
+.ds-panel-body { padding: var(--ds-3) var(--ds-4); }
+.ds-pop .card { padding: 0; border: none; }
+.ds-pop .card > .card-head { margin: 0 0 var(--ds-2); padding: 0; min-height: 0; border: none; }
+.center-view .card { padding: var(--ds-5); }
+.ds-grid, .ds-main .grid { gap: var(--ds-gutter); }
+.ds-main .grid { padding: 0 0 var(--ds-gutter); }
+.widget, .dw { border-radius: var(--ds-radius); }
+.widget { background: var(--ds-surface); }
+
+/* ---- one look for controls: old .btn / inputs follow .ds-btn / .ds-input ---- */
+.ds .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--ds-control-h); padding: 0 var(--ds-3);
+  border-radius: var(--ds-radius); border: 1px solid var(--ds-border-strong); background: var(--ds-field); color: var(--ds-text); font: 500 var(--ds-fs-md) var(--ds-font); white-space: nowrap; }
+.ds .btn:hover:not(:disabled) { background: var(--ds-surface-2); border-color: var(--ds-border-strong); }
+.ds .btn.primary { background: var(--ds-accent); border-color: var(--ds-accent); color: var(--ds-accent-ink); }
+.ds .btn.ghost { background: transparent; border-color: transparent; }
+.ds-btn { background: var(--ds-field); }
+.ds-btn.primary:hover:not(:disabled), .ds .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ds-accent) 88%, #000); }
+.ds input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .ds select, .ds textarea, .ds-input, .ds-select {
+  background: var(--ds-field); border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius); color: var(--ds-text); }
+.ds input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .ds select { min-height: var(--ds-control-h); padding: 0 var(--ds-2); }
+.ds textarea { padding: 6px var(--ds-2); }
+.ds input:focus-visible, .ds select:focus-visible, .ds textarea:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: -1px; }
+
+/* ---- tables: gray header row, hairlines ---- */
+.ds-table th, .ds .data-table th { background: var(--ds-head-row); border-bottom: 1px solid var(--ds-border); color: var(--ds-text-2); font-weight: 600; }
+.ds-table td { padding: 6px var(--ds-2); }
+.ds-table th:first-child, .ds-table td:first-child { padding-left: var(--ds-4); }
+.ds-table th:last-child, .ds-table td:last-child { padding-right: var(--ds-4); }
+
+/* ---- old pill tabs become underline tabs (same as .ds-tabs) ---- */
+.ds .tabs { background: none; border: none; border-bottom: 1px solid var(--ds-border); border-radius: 0; padding: 0; gap: 0; }
+.ds .tab-btn { border-radius: 0; padding: 0 var(--ds-3); height: 38px; border-bottom: 3px solid transparent; }
+.ds .tab-btn.active { background: none; box-shadow: none; border-bottom-color: var(--ds-accent); color: var(--ds-text); }
+
+/* phones: the menu slides in over the page (only here) */
+@media (max-width: 600px) {
+  .ds-brand { width: auto; border-right: none; padding: 0 var(--ds-2); }
+  .ds-main { padding: 0 var(--ds-3) var(--ds-3); }
+  .ds-page-head { margin: 0 calc(-1 * var(--ds-3)) var(--ds-3); padding: var(--ds-2) var(--ds-3); }
+}
+/* a panel head never spills: the note shrinks with an ellipsis, the title keeps its width */
+.ds .card-head, .ds-panel-head { min-width: 0; }
+.ds .card-head > h2, .ds-panel-head > h2 { flex: none; max-width: 100%; }
+.ds .card-head > .muted, .ds-panel-head > .ds-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* plant overview: one group per line, cards side by side */
+.ds-plant-group { margin-bottom: var(--ds-5); }
+.ds-plant-path { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0; margin: 0 0 var(--ds-2); font-size: var(--ds-fs-md); font-weight: 600; }
+.ds-plant-path > span + span::before { content: "›"; margin: 0 8px; color: var(--ds-text-3); font-weight: 400; }
+.ds-plant-path small { margin-left: var(--ds-3); font-size: var(--ds-fs-xs); font-weight: 400; color: var(--ds-text-3); }
+.ds-plant-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--ds-gutter); align-items: start; }
+.ds-plant-card { width: 100%; }
+.ds-plant-card .ds-panel-head h2 { font-family: var(--ds-font); font-size: var(--ds-fs-md); }
+/* page title: room for Thai upper vowels and tone marks under the breadcrumb (no overlap) */
+.ds-page-head .ds-breadcrumb { line-height: 1.4; margin-bottom: 2px; }
+.ds-page-head h1 { line-height: 1.45; padding-top: 1px; }
+.ds-panel-head h2, .ds .card-head h2, .ds-faceplate-head h3 { line-height: 1.45; }
+/* FX5U-32M front panel, drawn (no photo) */
+.plc-photo { aspect-ratio: 640 / 300; background: none; border-radius: 0; overflow: visible; }
+.fx5u { display: block; width: 100%; height: auto; font-family: var(--ds-mono); }
+.fx5u .fx-body { fill: #eceef0; stroke: #a9aeb5; stroke-width: 1.5; }
+.fx5u .fx-block { fill: #dfe2e5; stroke: #b8bdc3; }
+.fx5u .fx-term { fill: #f6f7f8; stroke: #b8bdc3; }
+.fx5u .fx-screw { fill: #c9cdd2; stroke: #8c929a; }
+.fx5u .fx-slot { stroke: #6f757e; stroke-width: 1.4; }
+.fx5u .fx-face { fill: #e6e8eb; stroke: #c3c7cc; }
+.fx5u .fx-cover, .fx5u .fx-port { fill: #d4d7db; stroke: #a9aeb5; }
+.fx5u .fx-slot-sd { fill: #6f757e; }
+.fx5u .fx-switch { fill: #8c929a; } .fx5u .fx-knob { fill: #3d4249; }
+.fx5u .fx-rj45 { fill: #2f3338; } .fx5u .fx-rj45-tab { fill: none; stroke: #8c929a; stroke-width: 2; }
+.fx5u .fx-lbl { font-size: 9px; fill: #4a5059; }
+.fx5u .fx-model { font-size: 15px; font-weight: 600; fill: #3d4249; letter-spacing: .06em; }
+.fx5u .fx-window { fill: #1f2328; stroke: #0f1114; }
+.fx5u .fx-win-lbl, .fx5u .fx-led-n { font-size: 8px; fill: #c9ced6; }
+.fx5u .fx-led-n { text-anchor: middle; }
+.fx5u .fx-led { fill: #3a3f47; stroke: #555b64; stroke-width: .6; }
+.fx5u .fx-led.none { fill: #2a2e34; stroke: #555b64; stroke-dasharray: 2 1.5; }
+.fx5u .fx-led.on.in, .fx5u .fx-led.on.out, .fx5u .fx-led.on.good { fill: #3ee06a; stroke: #b8ffc8; }
+.fx5u .fx-led.on.bad { fill: #ff4b4b; stroke: #ffc2c2; }
+.plc-top.no-figure { grid-template-columns: minmax(0, 1fr); }
+/* the realtime/energy note under every page is kept for scripts and screen readers only (status is in the header) */
+.ds-main > .foot { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* empty states span the whole panel */
+.ds-grid > .ds-empty, .ds-grid > .empty { grid-column: 1 / -1; }
+/* dashboard picker: a toolbar row, not a box */
+.ds .card.dash-bar { background: transparent; border: none; padding: 0; margin-bottom: var(--ds-3); align-items: center; }
+.ds .card.dash-bar > label { flex-direction: row; align-items: center; gap: var(--ds-2); min-width: 0; color: var(--ds-text-2); font-size: var(--ds-fs-sm); }
+.ds .card.dash-bar select { min-width: 220px; }
+.ds .card.dash-bar .msg:empty { display: none; }
+/* header always fits its width: selects shrink, low-priority items drop out first (clock, names, alarm text) */
+.ds-header-tools { min-width: 0; flex: 0 1 auto; }
+.ds-header-machine { min-width: 0; }
+.ds-header-machine .ds-select { width: clamp(110px, 17vw, 220px); }
+@media (max-width: 1000px) { .ds-clock { display: none; } }
+@media (max-width: 860px) {
+  .ds-alarm-banner .ds-alarm-text { display: none; }
+  .ds-alarm-banner { flex: 0 0 auto; padding: 0 var(--ds-2); }
+  #user-name, #user-role { display: none; }
+  .ds-header-tools { gap: 6px; }
+}
+@media (max-width: 860px) { .ds-alarm-banner.is-clear { display: none; } }
+
+/* shift days (ตั้งค่าโปรเจกต์) */
+.ds-days { display: flex; gap: 4px; }
+.ds-days label { position: relative; cursor: pointer; }
+.ds-days input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: inherit; }
+.ds-days span { display: inline-grid; place-items: center; min-width: 30px; height: 28px; border: 1px solid currentColor; border-radius: 4px; opacity: .45; }
+.ds-days input:checked + span { opacity: 1; font-weight: 700; box-shadow: inset 0 0 0 1px currentColor; }
+.ds-days input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 2px; }
+/* a lone checkbox in a form grid sits on the input line, box and text side by side */
+.ds-field-check { justify-content: flex-end; }
+.ds-field-check label.ds-check { flex-direction: row; align-items: center; gap: var(--ds-2); min-height: 36px; }
+.ds .ds-field.ds-field-check { align-content: end; }
+.ds .ds-field.ds-field-check > label.ds-check { display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start; }
+
+/* ---------- report (#report) and audit log (#audit) ---------- */
+.ds-grid.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .ds-grid.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .ds-grid.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rp-tools { flex-wrap: wrap; justify-content: flex-end; }
+#rp-meta { margin-left: var(--ds-2); }
+.rp-table td .ds-hint { margin-top: 1px; }
+.au-filter { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
+.au-go { align-content: end; }
+.au-row { cursor: pointer; }
+.au-row:hover td, .au-row:focus-visible td { background: var(--ds-surface-2); }
+.au-row:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: -2px; }
+.au-detail > td { background: var(--ds-surface-2); }
+.au-diff { margin: 0; }
+.au-diff td, .au-diff th { font-size: var(--ds-fs-xs); }
+.au-kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--ds-3); margin: 0; font-size: var(--ds-fs-xs); }
+.au-kv dd { margin: 0; overflow-wrap: anywhere; }
+.au-foot { display: flex; justify-content: center; }
+.au-foot:has(> [hidden]) { display: none; }
+
+@media print {
+  .ds-sidebar, .ds-header, .ds-alarm-banner, .ds-page-actions, #page-tools, .rp-tools, #machine-tabs, .ds-toasts { display: none !important; }
+  .ds-app, .ds-main { display: block !important; margin: 0 !important; padding: 0 !important; }
+  .ds-panel { break-inside: avoid; border-color: #999; box-shadow: none; }
+  .ds-table th, .ds-table td { padding: 3px 6px; }
+  body { background: #fff; }
+}

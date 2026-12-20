@@ -1,4 +1,4 @@
-/* PLC Cloud Monitor — Design System 1.0 helpers (no dependencies). Docs: docs/Design_System.md
+/* Industrial AIoT Platform — Design System 1.0 helpers (no dependencies). Docs: docs/Design_System.md
  *   DS.confirm({title, body, changes:[{label, from, to}], okText, danger}) -> Promise<boolean>
  *   DS.toast(text, kind = "info" | "ok" | "error", ms = 4000)
  *   DS.drawer(element).open() / .close()          (Esc and the scrim close it, focus returns)
@@ -11,7 +11,7 @@ window.DS = (() => {
   "use strict";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  function confirm({ title, body = "", changes = [], okText = "ยืนยัน", cancelText = "ยกเลิก", danger = false } = {}) {
+  function confirm({ title, body = "", changes = [], okText = $t("ยืนยัน"), cancelText = $t("ยกเลิก"), danger = false } = {}) {
     return new Promise((resolve) => {
       const d = document.createElement("dialog");
       d.className = "ds-dialog";
@@ -43,6 +43,7 @@ window.DS = (() => {
     m.textContent = text;
     box.appendChild(m);
     setTimeout(() => m.remove(), ms);
+    window.dispatchEvent(new CustomEvent("ds:toast", { detail: { text: String(text), kind } }));   // frame.js keeps the list of messages
   }
 
   function drawer(el) {
@@ -73,17 +74,17 @@ window.DS = (() => {
   function range(el, { min = 0, max = 100, normalLo = null, normalHi = null, lo = null, hi = null, value = null } = {}) {
     const pct = (v) => `${Math.max(0, Math.min(100, ((v - min) / (max - min || 1)) * 100))}%`;
     const band = normalLo !== null && normalHi !== null ? `<div class="band" style="left:${pct(normalLo)};right:calc(100% - ${pct(normalHi)})"></div>` : "";
-    const lim = [lo, hi].filter((v) => v !== null).map((v) => `<div class="limit" style="left:${pct(v)}" title="เกณฑ์เตือน ${v}"></div>`).join("");
+    const lim = [lo, hi].filter((v) => v !== null).map((v) => $t`<div class="limit" style="left:${pct(v)}" title="เกณฑ์เตือน ${v}"></div>`).join("");
     const ptr = value === null || value === undefined ? "" : `<div class="ptr" style="left:${pct(value)}"></div>`;
-    el.innerHTML = `<div class="ds-range" role="img" aria-label="ค่า ${value ?? "-"} ในช่วง ${min} ถึง ${max}">${band}${lim}${ptr}</div>
+    el.innerHTML = $t`<div class="ds-range" role="img" aria-label="ค่า ${value ?? "-"} ในช่วง ${min} ถึง ${max}">${band}${lim}${ptr}</div>
       <div class="ds-range-scale"><span>${min}</span><span>${max}</span></div>`;
   }
 
-  const PRIO_TH = { 1: "วิกฤต", 2: "สูง", 3: "ปานกลาง", 4: "ต่ำ / ระบบ" };   // 4 = system / diagnostics (GATEWAY_OFFLINE)
-  const prio = (n) => `<span class="ds-prio p${n}" role="img" aria-label="ระดับ ${n} ${PRIO_TH[n] || ""}"><span>${n}</span></span>`;
+  const PRIO_TH = { 1: $t("วิกฤต"), 2: $t("สูง"), 3: $t("ปานกลาง"), 4: $t("ต่ำ / ระบบ") };   // 4 = system / diagnostics (GATEWAY_OFFLINE)
+  const prio = (n) => $t`<span class="ds-prio p${n}" role="img" aria-label="ระดับ ${n} ${PRIO_TH[n] || ""}"><span>${n}</span></span>`;
 
   function clock(el) {
-    const tick = () => { el.textContent = new Date().toLocaleTimeString("th-TH", { hour12: false }); };
+    const tick = () => { el.textContent = new Date().toLocaleTimeString(I18n.locale, { hour12: false }); };
     tick();
     return setInterval(tick, 1000);
   }

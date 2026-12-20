@@ -5,5 +5,4 @@
 window.APP_CONFIG = {
   SUPABASE_URL: "https://dayjzhqiugyngrrqjflu.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_3zJgA1-AHoIw9Pyo1XdVJg_Dnb9dF1Q",
-  DEFAULT_MACHINE: "plc01",
 };

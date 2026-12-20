@@ -6,11 +6,11 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const { esc } = DS;
-  const TYPE_TH = { AI_ANOMALY: "AI ตรวจพบ", PLC_ALARM: "Alarm จาก PLC", TAG_ALARM: "ค่าขาเกินเกณฑ์", GATEWAY_OFFLINE: "Gateway ขาดการติดต่อ" };
+  const TYPE_TH = { AI_ANOMALY: $t("AI ตรวจพบ"), PLC_ALARM: $t("Alarm จาก PLC"), TAG_ALARM: $t("ค่าขาเกินเกณฑ์"), GATEWAY_OFFLINE: $t("Gateway ขาดการติดต่อ") };
   const A = { sb: null, machine: null, machines: [], view: "active", rows: [], sel: new Set(), operator: false, channel: null, current: null };
 
   const prioOf = (a) => a.priority ?? (a.severity === "CRITICAL" ? 1 : a.event_type === "TAG_ALARM" ? 2 : a.event_type === "GATEWAY_OFFLINE" ? 4 : 3);
-  const time = (iso, withDate) => iso ? new Date(iso).toLocaleString("th-TH", withDate
+  const time = (iso, withDate) => iso ? new Date(iso).toLocaleString(I18n.locale, withDate
     ? { hour12: false, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }
     : { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "-";
   const who = (e) => (e || "-").split("@")[0];
@@ -19,7 +19,7 @@
   window.addEventListener("plc:context", async (e) => {
     const first = !A.sb;
     Object.assign(A, { sb: e.detail.sb, machine: e.detail.machine, machines: e.detail.machines || [] });
-    $("al-machine").innerHTML = `<option value="">ทุกเครื่อง</option>` +
+    $("al-machine").innerHTML = $t`<option value="">ทุกเครื่อง</option>` +
       A.machines.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} — ${esc(m.machine_name)}</option>`).join("");
     if (first) {
       await window.Role.load(A.sb);
@@ -55,7 +55,7 @@
     }
     if (mid) q = q.eq("machine_id", mid);
     const { data, error } = await q;
-    if (error) { $("al-summary").textContent = "อ่าน Alarm ไม่ได้: " + error.message; return; }
+    if (error) { $("al-summary").textContent = $t("อ่าน Alarm ไม่ได้: ") + error.message; return; }
     let rows = data || [];
     if (prio) rows = rows.filter((a) => prioOf(a) === Number(prio));
     const text = $("al-q").value.trim().toLowerCase();
@@ -66,40 +66,40 @@
     if (A.view === "active") {
       const unack = rows.filter((a) => !a.acknowledged_at).length;
       $("al-n-active").innerHTML = rows.length ? `${rows.length}` : "";
-      $("al-summary").textContent = `${rows.length} รายการ · ยังไม่รับทราบ ${unack}`;
+      $("al-summary").textContent = $t`${rows.length} รายการ · ยังไม่รับทราบ ${unack}`;
     }
   }
 
   // ---------------- table ----------------
   function stateCell(a) {
-    if (a.resolved) return `<span class="ds-muted">✓ ปิดแล้ว</span><div class="ds-hint">${esc(who(a.resolved_by))} · ${time(a.resolved_at, true)}</div>`;
-    if (a.acknowledged_at) return `รับทราบแล้ว<div class="ds-hint">${esc(who(a.acknowledged_by))} · ${time(a.acknowledged_at)}</div>`;
-    return `<b>ยังไม่รับทราบ</b>`;
+    if (a.resolved) return $t`<span class="ds-muted">✓ ปิดแล้ว</span><div class="ds-hint">${esc(who(a.resolved_by))} · ${time(a.resolved_at, true)}</div>`;
+    if (a.acknowledged_at) return $t`รับทราบแล้ว<div class="ds-hint">${esc(who(a.acknowledged_by))} · ${time(a.acknowledged_at)}</div>`;
+    return $t`<b>ยังไม่รับทราบ</b>`;
   }
   function renderTable() {
     $("al-list").hidden = false; $("al-stats").hidden = true;
     const body = $("al-table").tBodies[0];
     if (!A.rows.length) {
-      body.innerHTML = `<tr><td colspan="9"><div class="ds-empty">${A.view === "active" ? "✓ ไม่มี Alarm ค้าง" : "ไม่มี Alarm ในช่วงนี้"}</div></td></tr>`;
+      body.innerHTML = `<tr><td colspan="9"><div class="ds-empty">${A.view === "active" ? $t("✓ ไม่มี Alarm ค้าง") : $t("ไม่มี Alarm ในช่วงนี้")}</div></td></tr>`;
     } else {
       const today = new Date().toDateString();
       body.innerHTML = A.rows.map((a) => {
         const p = prioOf(a), unack = !a.acknowledged_at && !a.resolved;
         const withDate = new Date(a.detected_at).toDateString() !== today;
-        return `<tr data-id="${a.id}" data-prio="${p}" class="${unack ? "is-unack ds-unack" : ""} ${A.sel.has(a.id) ? "is-selected" : ""}">
+        return $t`<tr data-id="${a.id}" data-prio="${p}" class="${unack ? "is-unack ds-unack" : ""} ${A.sel.has(a.id) ? "is-selected" : ""}">
           <td><input type="checkbox" data-sel="${a.id}" ${A.sel.has(a.id) ? "checked" : ""} aria-label="เลือก Alarm ${a.id}" ${a.resolved ? "disabled" : ""}></td>
           <td>${DS.prio(p)}</td>
           <td class="mono">${time(a.detected_at, withDate)}</td>
           <td class="mono">${esc(a.machine_id)}</td>
           <td>${esc(TYPE_TH[a.event_type] || a.event_type)}${a.tag_key ? ` <code class="ds-muted">${esc(a.tag_key)}</code>` : ""}</td>
-          <td><button class="ds-linkbtn" type="button" data-open="${a.id}">${esc(a.summary)}</button>${a.event_type === "AI_ANOMALY" ? `<div class="ds-hint">${a.ai_diagnosis_th ? "มีคำวินิจฉัย AI" : "AI กำลังวินิจฉัย…"}</div>` : ""}</td>
+          <td><button class="ds-linkbtn" type="button" data-open="${a.id}">${esc(a.summary)}</button>${a.event_type === "AI_ANOMALY" ? `<div class="ds-hint">${a.ai_diagnosis_th ? $t("มีคำวินิจฉัย AI") : $t("AI กำลังวินิจฉัย…")}</div>` : ""}</td>
           <td><span class="ds-tag">${esc(String(a.source).toUpperCase())}</span></td>
           <td>${stateCell(a)}</td>
-          <td class="ds-row-actions">${a.resolved || !A.operator ? "" : `${!a.acknowledged_at ? `<button class="ds-btn sm" type="button" data-ack="${a.id}">รับทราบ</button>` : ""}<button class="ds-btn sm ghost" type="button" data-close="${a.id}">ปิด</button>`}</td>
+          <td class="ds-row-actions">${a.resolved || !A.operator ? "" : $t`${!a.acknowledged_at ? $t`<button class="ds-btn sm" type="button" data-ack="${a.id}">รับทราบ</button>` : ""}<button class="ds-btn sm ghost" type="button" data-close="${a.id}">ปิด Alarm</button>`}</td>
         </tr>`;
       }).join("");
     }
-    if (A.view === "history") $("al-summary").textContent = `${A.rows.length} รายการ · ปิดแล้ว ${A.rows.filter((a) => a.resolved).length}`;
+    if (A.view === "history") $("al-summary").textContent = $t`${A.rows.length} รายการ · ปิดแล้ว ${A.rows.filter((a) => a.resolved).length}`;
     syncBulk();
   }
   function syncBulk() {
@@ -125,12 +125,12 @@
     const mttr = avg(closed.map((a) => mins(a.detected_at, a.resolved_at)));
     const keyOf = (a) => `${a.machine_id}|${TYPE_TH[a.event_type] || a.event_type}|${a.tag_key || a.summary.slice(0, 40)}`;
     const top = Object.entries(by(keyOf)).sort((x, y) => y[1] - x[1]).slice(0, 10);
-    const f1 = (v) => (v === null ? "-" : v.toLocaleString("th-TH", { maximumFractionDigits: 1 }));
+    const f1 = (v) => (v === null ? "-" : v.toLocaleString(I18n.locale, { maximumFractionDigits: 1 }));
     const fresh = rows.filter((a) => Date.now() - new Date(a.detected_at).getTime() < 600000).length;
-    $("al-summary").textContent = `${rows.length} รายการใน 7 วัน`;
-    $("al-stats").innerHTML = `
+    $("al-summary").textContent = $t`${rows.length} รายการใน 7 วัน`;
+    $("al-stats").innerHTML = $t`
       <div class="ds-grid cols-4">
-        <div class="ds-readout"><div class="ds-label">Alarm ทั้งหมด (7 วัน)</div><div class="ds-v">${rows.length.toLocaleString("th-TH")}</div></div>
+        <div class="ds-readout"><div class="ds-label">Alarm ทั้งหมด (7 วัน)</div><div class="ds-v">${rows.length.toLocaleString(I18n.locale)}</div></div>
         <div class="ds-readout"><div class="ds-label">เฉลี่ยต่อ 10 นาที</div><div class="ds-v">${f1(per10)}</div>
           <div class="ds-hint">แนวทาง ISA-18.2: ไม่เกิน 1–2 · 10 นาทีล่าสุด ${fresh}</div></div>
         <div class="ds-readout"><div class="ds-label">เวลาเฉลี่ยถึงรับทราบ</div><div class="ds-v">${f1(mtta)} <small>นาที</small></div></div>
@@ -146,7 +146,7 @@
         <div><h3 class="ds-sub">10 อันดับที่เกิดบ่อย (bad actors)</h3>
           <table class="ds-table"><thead><tr><th>เครื่อง</th><th>ประเภท</th><th>ที่มา</th><th class="num">ครั้ง</th></tr></thead><tbody>
           ${top.length ? top.map(([k, n]) => { const [m, t, s] = k.split("|"); return `<tr><td class="mono">${esc(m)}</td><td>${esc(t)}</td><td>${esc(s)}</td><td class="num">${n}</td></tr>`; }).join("")
-            : `<tr><td colspan="4"><div class="ds-empty">ไม่มีข้อมูล</div></td></tr>`}
+            : $t`<tr><td colspan="4"><div class="ds-empty">ไม่มีข้อมูล</div></td></tr>`}
           </tbody></table></div>
       </div>`;
   }
@@ -155,8 +155,8 @@
   async function ack(ids) {
     if (!ids.length) return;
     const { data, error } = await A.sb.rpc("ack_alarms", { p_ids: ids });
-    if (error) { DS.toast("รับทราบไม่สำเร็จ: " + error.message, "error", 6000); return; }
-    DS.toast(`รับทราบแล้ว ${data ?? ids.length} รายการ`, "ok");
+    if (error) { DS.toast($t("รับทราบไม่สำเร็จ: ") + error.message, "error", 6000); return; }
+    DS.toast($t`รับทราบแล้ว ${data ?? ids.length} รายการ`, "ok");
     A.sel.clear();
     load();
     window.dispatchEvent(new Event("plc:alarms-changed"));
@@ -164,12 +164,12 @@
   async function close(ids) {
     if (!ids.length) return;
     const list = A.rows.filter((a) => ids.includes(a.id));
-    if (!(await DS.confirm({ title: `ปิด Alarm ${ids.length} รายการ?`,
-      body: "ปิดเมื่อแก้ไขสาเหตุแล้ว Alarm ที่ปิดจะย้ายไปอยู่ในประวัติ (ถือว่ารับทราบด้วย)",
-      changes: list.slice(0, 3).map((a) => ({ label: `${a.machine_id}`, from: "ค้าง", to: a.summary.slice(0, 28) })), okText: "ปิด Alarm" }))) return;
+    if (!(await DS.confirm({ title: $t`ปิด Alarm ${ids.length} รายการ?`,
+      body: $t("ปิดเมื่อแก้ไขสาเหตุแล้ว Alarm ที่ปิดจะย้ายไปอยู่ในประวัติ (ถือว่ารับทราบด้วย)"),
+      changes: list.slice(0, 3).map((a) => ({ label: `${a.machine_id}`, from: $t("ค้าง"), to: a.summary.slice(0, 28) })), okText: $t("ปิด Alarm") }))) return;
     const { error } = await A.sb.from("anomalies").update({ resolved: true }).in("id", ids);
-    if (error) { DS.toast("ปิดไม่สำเร็จ: " + error.message, "error", 6000); return; }
-    DS.toast(`ปิดแล้ว ${ids.length} รายการ`, "ok");
+    if (error) { DS.toast($t("ปิดไม่สำเร็จ: ") + error.message, "error", 6000); return; }
+    DS.toast($t`ปิดแล้ว ${ids.length} รายการ`, "ok");
     A.sel.clear();
     drawer.close();
     load();
@@ -212,22 +212,22 @@
     A.current = a;
     $("al-d-prio").innerHTML = DS.prio(prioOf(a));
     $("al-d-title").textContent = `${TYPE_TH[a.event_type] || a.event_type} · ${a.machine_id}`;
-    $("al-d-body").innerHTML = `
+    $("al-d-body").innerHTML = $t`
       <div class="ds-msg ${a.resolved ? "ok" : "info"}">${esc(a.summary)}</div>
-      ${a.event_type === "GATEWAY_OFFLINE" ? `<div class="ds-hint">ระบบปิด Alarm นี้เองเมื่อ Gateway ส่งข้อมูลกลับมา · ตรวจไฟเลี้ยงบอร์ด Wi-Fi และอินเทอร์เน็ต ดูรายละเอียดที่ <a href="#gateway">Gateway &amp; การสื่อสาร</a></div>` : ""}
-      ${a.reasons?.length ? `<div><h3 class="ds-sub">เหตุผลที่ตรวจพบ</h3><ul class="ds-list">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
-      ${a.event_type === "AI_ANOMALY" ? `<div><h3 class="ds-sub">คำวินิจฉัย AI (ใช้ประกอบการตัดสินใจ)</h3><div class="ds-pre">${a.ai_diagnosis_th ? esc(a.ai_diagnosis_th) : "AI กำลังวินิจฉัย…"}</div></div>` : ""}
+      ${a.event_type === "GATEWAY_OFFLINE" ? $t`<div class="ds-hint">ระบบปิด Alarm นี้เองเมื่อ Gateway ส่งข้อมูลกลับมา · ตรวจไฟเลี้ยงบอร์ด Wi-Fi และอินเทอร์เน็ต ดูรายละเอียดที่ <a href="#gateway">Gateway &amp; การสื่อสาร</a></div>` : ""}
+      ${a.reasons?.length ? $t`<div><h3 class="ds-sub">เหตุผลที่ตรวจพบ</h3><ul class="ds-list">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
+      ${a.event_type === "AI_ANOMALY" ? $t`<div><h3 class="ds-sub">คำวินิจฉัย AI (ใช้ประกอบการตัดสินใจ)</h3><div class="ds-pre">${a.ai_diagnosis_th ? esc(a.ai_diagnosis_th) : $t("AI กำลังวินิจฉัย…")}</div></div>` : ""}
       <table class="ds-table"><tbody>
         <tr><td class="ds-muted">ระดับ</td><td>${DS.prio(prioOf(a))} ${DS.PRIO_TH[prioOf(a)]}</td></tr>
         <tr><td class="ds-muted">เกิดเมื่อ</td><td class="mono">${time(a.detected_at, true)}</td></tr>
         <tr><td class="ds-muted">เครื่อง / แหล่ง</td><td class="mono">${esc(a.machine_id)} · ${esc(String(a.source).toUpperCase())}</td></tr>
-        ${a.tag_key ? `<tr><td class="ds-muted">ขา PLC</td><td class="mono">${esc(a.tag_key)}</td></tr>` : ""}
-        <tr><td class="ds-muted">รับทราบ</td><td>${a.acknowledged_at ? `${esc(who(a.acknowledged_by))} · ${time(a.acknowledged_at, true)}` : "ยังไม่รับทราบ"}</td></tr>
-        <tr><td class="ds-muted">ปิด</td><td>${a.resolved_at ? `${esc(who(a.resolved_by))} · ${time(a.resolved_at, true)}` : a.resolved ? "ปิดแล้ว" : "ยังเปิดอยู่"}</td></tr>
+        ${a.tag_key ? $t`<tr><td class="ds-muted">ขา PLC</td><td class="mono">${esc(a.tag_key)}</td></tr>` : ""}
+        <tr><td class="ds-muted">รับทราบ</td><td>${a.acknowledged_at ? `${esc(who(a.acknowledged_by))} · ${time(a.acknowledged_at, true)}` : $t("ยังไม่รับทราบ")}</td></tr>
+        <tr><td class="ds-muted">ปิดเมื่อ</td><td>${a.resolved_at ? `${esc(who(a.resolved_by))} · ${time(a.resolved_at, true)}` : a.resolved ? $t("ปิดแล้ว") : $t("ยังเปิดอยู่")}</td></tr>
       </tbody></table>`;
     $("al-d-ack").hidden = !!(a.acknowledged_at || a.resolved) || !A.operator;
     $("al-d-close").hidden = !!a.resolved || !A.operator;
-    if (!A.operator && !a.resolved) $("al-d-body").insertAdjacentHTML("beforeend", `<div class="ds-blocked">รับทราบ / ปิด Alarm: ${esc(window.Role.why("ack"))}</div>`);
+    if (!A.operator && !a.resolved) $("al-d-body").insertAdjacentHTML("beforeend", $t`<div class="ds-blocked">รับทราบ / ปิด Alarm: ${esc(window.Role.why("ack"))}</div>`);
     drawer.open();
   }
   $("al-d-ack").addEventListener("click", () => { if (A.current) { ack([A.current.id]); drawer.close(); } });

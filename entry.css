@@ -1,0 +1,65 @@
+/* First page: sign-in (index.html #login-view) and the public page (home.html). An engineering drawing sheet: thin lines, one yellow mark. */
+:root { --bolt: #ffc400; --bolt-tile: #14181d; --en-line: #c3cad2; --en-fine: #dfe4e9; --en-ink: #14181d; --en-dim: #66717d; --en-paper: #ffffff; --en-dot: #e6eaee; }
+:root[data-theme="dark"], :root[data-theme="navy"] { --en-line: #4a5561; --en-fine: #2c353f; --en-ink: #eef2f6; --en-dim: #98a4b0; --en-paper: var(--ds-surface, #161b21); --en-dot: #252d36; }
+.bolt { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 6px; background: var(--bolt-tile); }
+.bolt svg { width: 72%; height: 72%; fill: var(--bolt); }
+.ds-brand-mark { background: var(--bolt-tile); } .ds-brand-mark svg { fill: var(--bolt); stroke: none; }
+
+/* ---- the sheet ---- */
+.en { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; padding: 20px; background: var(--en-paper); color: var(--en-ink); font-family: var(--ds-font); } .en[hidden] { display: none; }
+.en *, .en *::before { box-sizing: border-box; }
+.en-sheet { display: grid; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: 1fr auto; min-height: calc(100dvh - 40px); border: 1.5px solid var(--en-ink); }
+.en-draw { position: relative; min-width: 0; min-height: 0; overflow: hidden; border-right: 1px solid var(--en-line); background: radial-gradient(var(--en-dot) 1px, transparent 1.2px) 0 0 / 22px 22px; }
+.en-draw svg { position: absolute; inset: 22px 0 0 22px; width: calc(100% - 22px); height: calc(100% - 22px); }
+/* the production line drawn by line_art.js: white machines, ink lines, yellow robot */
+.en-draw svg { padding: 12px; stroke-linejoin: round; stroke-linecap: round; } .la-m, .la-m * { fill: var(--en-paper); stroke: var(--en-ink); stroke-width: 2; }
+.la-card { fill: var(--en-paper); stroke: var(--en-line); stroke-width: 1.5; } .la-grid, .la-thin { fill: none; stroke: var(--en-line); stroke-width: 1.5; } .la-lead path { fill: none; stroke: var(--en-dim); stroke-width: 1.2; stroke-dasharray: 3 6; }
+.la-trend, .la-ok { fill: none; stroke: var(--en-ink); stroke-width: 2.2; } .la-ok { stroke: #1f8a4c; stroke-width: 4; } .la-green { fill: #2fa866; stroke: var(--en-ink); stroke-width: 2; }
+.la-cell { fill: none; stroke: var(--en-line); stroke-width: 1.5; } .la-cell.on { fill: var(--bolt); stroke: var(--en-ink); } .la-arc { fill: none; stroke: var(--en-fine); stroke-width: 8; stroke-linecap: butt; } .la-arc.on { stroke: var(--bolt); } .la-needle { stroke: var(--en-ink); stroke-width: 2.4; } .la-dot { fill: var(--en-ink); } .la-dot.on { fill: #2fa866; }
+.la-floor { stroke: var(--en-ink); stroke-width: 2.4; } .la-rod { fill: var(--en-fine); stroke: var(--en-ink); stroke-width: 2; } .la-tool, .la-roll { fill: var(--en-line); stroke: var(--en-ink); stroke-width: 2; } .la-beam { fill: var(--bolt); opacity: .5; fill-opacity: .4; }
+.la-part, .la-part * { fill: var(--en-fine); stroke: var(--en-ink); stroke-width: 2; } .la-robot * { fill: var(--bolt); stroke: var(--bolt-tile); stroke-width: 2.4; } .la-joint { fill: #fff; stroke: var(--bolt-tile); stroke-width: 2.4; }
+.la-btn circle { fill: var(--en-paper); stroke: var(--en-ink); stroke-width: 1.5; } .la-bolt { fill: var(--bolt); stroke: var(--en-ink); stroke-width: .7; } .la-dim path { fill: none; stroke: var(--en-dim); stroke-width: 1.2; } .la-dim text { fill: var(--en-dim); font: 500 17px var(--ds-font); }
+.en-form { display: flex; flex-direction: column; justify-content: center; gap: 28px; padding: 40px 44px; }
+.en-name { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 600; letter-spacing: .01em; } .en-name .bolt { width: 36px; height: 36px; border-radius: 7px; }
+.en-form .auth-form { display: grid; gap: 16px; } .en-form .auth-form[hidden] { display: none; }
+.en-form h1 { margin: 0 0 4px; font-size: 26px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+.en-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; color: var(--en-dim); }
+.en-form input { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--en-line); border-radius: 3px; background: var(--en-paper); color: var(--en-ink); font: inherit; font-size: 15px; }
+.en-form input:hover { border-color: var(--en-dim); } .en-form input:focus { outline: 2px solid var(--bolt); outline-offset: 0; border-color: var(--en-ink); }
+.en-form .btn.primary { height: 44px; margin-top: 4px; border: 1px solid var(--bolt-tile); border-radius: 3px; background: var(--bolt-tile); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; } .en-form .btn.primary:hover { background: #2a313a; }
+:root:is([data-theme="dark"], [data-theme="navy"]) .en-form .btn.primary { background: var(--bolt); border-color: var(--bolt); color: #14181d; }
+.en-form .btn.primary:focus-visible, .en a:focus-visible, .en-title button:focus-visible { outline: 2px solid var(--bolt); outline-offset: 2px; }
+.en-form .msg { margin: 0; font-size: 13px; } .en-form .msg:empty { display: none; }
+.en-form .auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin: 0; font-size: 13px; color: var(--en-dim); } .en a { color: var(--en-ink); text-underline-offset: 3px; text-decoration-color: var(--en-line); } .en a:hover { text-decoration-color: currentColor; }
+
+.en-zx, .en-zy { position: absolute; display: flex; color: var(--en-dim); } .en-zx { inset: 0 0 auto 22px; height: 22px; } .en-zy { inset: 22px auto 0 0; width: 22px; flex-direction: column; }
+.en-draw i { flex: 1; display: grid; place-items: center; font: 500 11px var(--ds-mono); } .en-zx i { border-left: 1px solid var(--en-line); border-bottom: 1px solid var(--en-line); } .en-zy i { border-top: 1px solid var(--en-line); border-right: 1px solid var(--en-line); }
+.en-zx i:first-child { border-left: 0; } .en-zy i:first-child { border-top: 0; }
+/* ---- title block: its cells are the controls of the page ---- */
+.en-title { grid-column: 1 / -1; display: flex; justify-content: flex-end; flex-wrap: wrap; border-top: 1.5px solid var(--en-ink); }
+.en-title > div { display: grid; align-content: center; gap: 2px; min-height: 54px; padding: 6px 18px; border-left: 1px solid var(--en-line); } .en-title > div:first-child { flex: 1; border-left: 0; }
+.en-title small { font: 500 11px/1.3 var(--ds-mono); color: var(--en-dim); } .en-title b { font-size: 14px; font-weight: 600; } .en-title a { font-size: 14px; }
+.en-lang { display: flex; gap: 12px; } .en-lang button { padding: 0; border: 0; background: none; color: var(--en-dim); font: inherit; font-size: 14px; cursor: pointer; } .en-lang [aria-pressed="true"] { color: var(--en-ink); font-weight: 600; box-shadow: 0 2px 0 var(--bolt); }
+
+/* ---- public page ---- */
+.hm { padding: 20px; background: var(--en-paper); color: var(--en-ink); font-family: var(--ds-font); } .hm * { box-sizing: border-box; }
+.hm-sheet { max-width: 1280px; margin: 0 auto; border: 1.5px solid var(--en-ink); }
+.hm-top { display: flex; align-items: center; gap: 24px; min-height: 60px; padding: 0 24px; border-bottom: 1px solid var(--en-line); } .hm-top .en-lang { margin-left: auto; }
+.hm a { color: inherit; } .hm-go { display: inline-grid; place-items: center; height: 40px; padding: 0 22px; border-radius: 3px; background: var(--bolt-tile); color: #fff !important; font-weight: 600; text-decoration: none; } .hm-go:hover { background: #2a313a; }
+:root:is([data-theme="dark"], [data-theme="navy"]) .hm-go { background: var(--bolt); color: #14181d !important; }
+.hm-lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-bottom: 1px solid var(--en-line); } .hm-lead .en-draw { min-height: 440px; border: 0; border-left: 1px solid var(--en-line); }
+.hm-lead > div:first-child { display: grid; align-content: center; justify-items: start; gap: 28px; padding: 48px 40px; } .hm-lead h1 { max-width: 13em; margin: 0; font-size: clamp(30px, 3.6vw, 46px); font-weight: 600; line-height: 1.22; letter-spacing: -.02em; text-wrap: balance; }
+.hm-shot { margin: 0; border-bottom: 1px solid var(--en-line); } .hm-shot img { display: block; width: 100%; height: auto; } .hm-shot figcaption { padding: 10px 24px; border-top: 1px solid var(--en-line); font-size: 13px; color: var(--en-dim); }
+.hm-spec { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .hm-spec > section { min-width: 0; padding: 32px 40px 40px; } .hm-spec > section + section { border-left: 1px solid var(--en-line); }
+.hm-spec h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; } .hm-spec table { width: 100%; border-collapse: collapse; font-size: 14px; } .hm-spec td { padding: 9px 0; border-top: 1px solid var(--en-fine); vertical-align: top; } .hm-spec td:last-child { text-align: right; color: var(--en-dim); } .hm-spec .on { color: var(--en-ink); font-weight: 600; }
+.hm .en-title { border-top-width: 1.5px; }
+
+@media (max-width: 900px) {
+  .en { padding: 12px; } .en-sheet { grid-template-columns: minmax(0, 1fr); min-height: calc(100dvh - 24px); } .en-draw { display: none; } .en-form { width: min(440px, 100%); margin: 0 auto; padding: 32px 22px; }
+  .hm { padding: 12px; } .hm-lead, .hm-spec { grid-template-columns: minmax(0, 1fr); } .hm-lead > div:first-child, .hm-spec > section { padding: 32px 22px; } .hm-spec > section + section { border-left: 0; border-top: 1px solid var(--en-line); }
+  .en-title > div { flex: 1 1 auto; padding: 6px 14px; } .en-title > div:first-child { flex: 1 1 100%; } .en-title > div:nth-child(2) { border-left: 0; } .en-title > div + div { border-top: 1px solid var(--en-line); }
+}
+@media (max-width: 480px) { .hm-top { gap: 14px; padding: 0 14px; } .hm-top .en-name { font-size: 0; gap: 0; } .hm-go { padding: 0 14px; } }
+.hm-spec > section:nth-child(odd) { border-left: 0 !important; } .hm-spec > section:nth-child(n+3) { border-top: 1px solid var(--en-line); } .hm-spec td + td { padding-left: 16px; }
+@media (max-width: 900px) { .hm-lead .en-draw { display: block; min-height: 0; aspect-ratio: 950 / 640; border-left: 0; border-top: 1px solid var(--en-line); } }
+@media (max-width: 560px) { .hm-lead .en-draw > div { display: none; } .hm-lead .en-draw svg { inset: 0; width: 100%; height: 100%; padding: 6px; } .hm .la-dim text { font-size: 22px; } }
