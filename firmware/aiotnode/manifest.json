@@ -1,6 +1,6 @@
 {
   "name": "AiotNode",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "chip": "ESP32",
   "board": "esp32:esp32:esp32:FlashMode=dio",
   "parts": [
@@ -25,9 +25,9 @@
     {
       "path": "aiot_node.bin",
       "offset": 65536,
-      "size": 1133328,
-      "sha256": "36681c48fc9fe13d4db880c8c50932a9addda9f55e16df6d171d2f81d4d7a335"
+      "size": 1135008,
+      "sha256": "391733ef949bf74c64bafddc64d7f94e61b3c89b5f8173142d8f3db72d43a6fc"
     }
   ],
-  "sources_sha256": "71ae22ba1b5c37df44a2d87f2ef0e5376383fbd3521a91d0c9e5251d7f644a7e"
+  "sources_sha256": "4984e1afe8449ed105b367accc9dabe75514eef241b6b15cc00db23c9e5d310e"
 }

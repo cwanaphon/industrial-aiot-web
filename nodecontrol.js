@@ -2,8 +2,8 @@
  * Once control is allowed for the board a button works at once, nothing is asked again (user decision 20 Dec).
  * Safety (AGENTS.md rule 1b): only parts set to "สั่งจากเว็บ" in the saved design, machine control enabled, operators,
  * every command audited (RPC set_node_output). The board turns a remote output off after 30 s without the cloud.
- * While this page is open it calls node_live every minute: the boards talk to the cloud every 1.5 s (firmware before 0.5.0:
- * 3 s) instead of 10 s; the free Supabase quota is spent only while someone is watching. A press shows at once (outcmd.js).
+ * While this page is open it calls node_live every minute: the cloud answers the boards at a press (firmware 0.5.0:
+ * asked every 1.5 s, before: every 3 s); the free Supabase quota is spent only while someone is watching. A press shows at once (outcmd.js).
  */
 (() => {
   "use strict";
