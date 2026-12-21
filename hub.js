@@ -1,6 +1,6 @@
 /* Start page (#hub-view): the projects of the user as cards, before the program opens. A project is one board (board.js) with its
  * own tags, diagram, dashboards, alarms, rules and members. Here one is opened, created (its name, then its board: setup.js), gets a
- * picture or another name, and is deleted. The bolt at the top left of the program opens this page.
+ * picture (the board's until then) or another name in the ⋯ menu of its card, and is deleted. The bolt at the top left of the program opens this page.
  *   window.Hub = { gate(sb), open(), typed({title, body, text, okText}), dialog(html, class), shrink(file, options), pickFile() }
  *   gate: called by app.js after sign-in; waits until a project is open (not for a link to a page, nor when the tab had one open).
  *   Database: migration 20261220150000 (project_overview, new_project, fill_example_data, set_project_image, delete_project).
@@ -113,26 +113,24 @@
   }
 
   // ---------------- new project ----------------
-  /** step 1 of 2. Step 2 (the board) belongs to the opened project: setup.js */
-  function create() {
-    const orgs = [...new Map(list().filter((p) => H.info.get(p.project_id)?.org_admin).map((p) => [p.org_slug, p.org_name]))];
-    let image = null;
+  /** step 1 of 2: the name only. Step 2 (the board) belongs to the opened project: setup.js. The card shows the picture of the
+   *  board until another one is chosen in its ⋯ menu. With edit = { id, name } the project exists already (back from step 2): its
+   *  name is changed, the dialog closes, step 2 stays. Resolves on closing. */
+  function create(edit = null) {
+    const orgs = edit ? [] : [...new Map(list().filter((p) => H.info.get(p.project_id)?.org_admin).map((p) => [p.org_slug, p.org_name]))];
     const d = dialog($t`<form class="wz-new"><header class="hb-top">${document.querySelector("#hub-view .en-name").outerHTML}<button class="ds-btn sm ghost" type="button" data-cancel>ยกเลิก</button></header>
       ${window.Setup.steps("project")}
       <div class="wz-page wz-first"><div class="hb-form">
         <label class="ds-field">ชื่อโปรเจกต์ <input class="ds-input" name="name" maxlength="80" required autocomplete="off"></label>
-        <label class="ds-field"${orgs.length ? "" : " hidden"}>องค์กร <select class="ds-select" name="org">${orgs.map(([s, n]) => `<option value="${esc(s)}">${esc(n)}</option>`).join("")}<option value="">+ องค์กรใหม่</option></select></label>
-        <label class="ds-field" data-neworg${orgs.length ? " hidden" : ""}>ชื่อองค์กร <input class="ds-input" name="orgname" maxlength="80" autocomplete="off"></label>
+        <label class="ds-field"${orgs.length && !edit ? "" : " hidden"}>องค์กร <select class="ds-select" name="org">${orgs.map(([s, n]) => `<option value="${esc(s)}">${esc(n)}</option>`).join("")}<option value="">+ องค์กรใหม่</option></select></label>
+        <label class="ds-field" data-neworg${orgs.length || edit ? " hidden" : ""}>ชื่อองค์กร <input class="ds-input" name="orgname" maxlength="80" autocomplete="off"></label>
         <p class="msg" role="alert"></p></div>
-        <div class="ds-field"><span>ภาพ</span><button type="button" class="hb-drop" data-image><span>เลือกภาพ</span></button></div></div>
+</div>
       <footer class="wz-foot"><span></span><button class="ds-btn primary" type="submit" data-next>ถัดไป</button></footer></form>`, "wz-dialog");
-    const form = d.querySelector("form"), f = form.elements, drop = d.querySelector("[data-image]"), own = d.querySelector("[data-neworg]"), msg = d.querySelector(".msg"), next = d.querySelector("[data-next]");
-    const orgField = () => { own.hidden = f.org.value !== ""; f.orgname.required = !own.hidden; };
+    const form = d.querySelector("form"), f = form.elements, own = d.querySelector("[data-neworg]"), msg = d.querySelector(".msg"), next = d.querySelector("[data-next]");
+    const orgField = () => { own.hidden = !!edit || f.org.value !== ""; f.orgname.required = !own.hidden; };
     f.org.addEventListener("change", orgField); orgField();
-    const take = async (file) => { const x = file && await shrink(file); if (!x) return; image = x; drop.innerHTML = `<img src="${esc(x)}" alt="">`; };
-    drop.addEventListener("click", async () => take(await pickFile()));
-    drop.addEventListener("dragover", (e) => e.preventDefault());
-    drop.addEventListener("drop", (e) => { e.preventDefault(); take(e.dataTransfer.files[0]); });
+    if (edit) f.name.value = edit.name;
     // Enter in a field = the main button, not the first one of the form
     form.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); form.requestSubmit(next); } });
     form.addEventListener("submit", async (e) => {
@@ -140,20 +138,36 @@
       if (H.busy) return;
       const name = f.name.value.trim();
       if (!name || (!own.hidden && !f.orgname.value.trim())) { msg.textContent = $t("ใส่ชื่อก่อน"); return; }
-      const wait = (on) => { H.busy = on; next.disabled = on; next.textContent = on ? $t("กำลังสร้าง…") : $t("ถัดไป"); };
+      const wait = (on) => { H.busy = on; next.disabled = on; next.textContent = on ? (edit ? $t("กำลังบันทึก…") : $t("กำลังสร้าง…")) : $t("ถัดไป"); };
       wait(true); msg.textContent = "";
+      if (edit) {
+        if (name !== edit.name) {
+          const { data, error } = await H.sb.from("projects").update({ name }).eq("id", edit.id).select("id");
+          if (error || !data?.length) { wait(false); msg.textContent = $t("บันทึกไม่สำเร็จ: ") + (error?.message || $t("ไม่มีสิทธิ์")); return; }
+        }
+        await window.Project.load(H.sb);
+        H.busy = false;
+        d.close();
+        return;
+      }
       const r = await H.sb.rpc("new_project", { p_org_slug: f.org.value || null, p_org_name: f.orgname.value.trim() || null, p_name: name });
       if (r.error) { wait(false); msg.textContent = $t("สร้างไม่สำเร็จ: ") + r.error.message; return; }
       const id = r.data;
-      if (image) await setPicture(id, image);            // a refused picture is said, the project stays
+      window.Setup.begin(id);
+      document.documentElement.classList.add("wz-boot");        // the page may load again: nothing in between is shown
+      await window.Project.load(H.sb);
       H.busy = false;
       d.close();
-      await window.Project.load(H.sb);
-      window.DS.toast($t`สร้าง ${name} แล้ว`, "ok");
-      window.Setup.begin(id);
       enter(id, "#setup");
     });
     f.name.focus();
+    return new Promise((ok) => d.addEventListener("close", ok));
+  }
+  /** step 1 again for the project that was just made */
+  async function edit(id) {
+    const p = list().find((x) => x.project_id === id);
+    if (!H.sb || !p) return;
+    await create({ id, name: p.name });
   }
 
   // ---------------- change and delete ----------------
@@ -242,5 +256,5 @@
   $("brand-home")?.addEventListener("click", open);
   window.addEventListener("plc:logout", () => { sessionStorage.removeItem(OPEN); H.done = null; show(false); });
 
-  window.Hub = { gate, open, typed, dialog, shrink, pickFile };
+  window.Hub = { gate, open, edit, typed, dialog, shrink, pickFile };
 })();

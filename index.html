@@ -9,6 +9,9 @@
     (function () { try { var t = localStorage.getItem("plc-theme") || "light";
       if (t === "auto") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
+    // a new project is opening at its board (setup.js): nothing of the program shows before the board step does
+    (function () { try { if (sessionStorage.getItem("plc.wizard")) { document.documentElement.classList.add("wz-boot");
+      setTimeout(function () { document.documentElement.classList.remove("wz-boot"); }, 8000); } } catch (e) {} })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -622,7 +625,7 @@
       <div class="ds-panel wz-state"><div class="wz-pic" id="wz-pic"></div><div class="wz-checks"><ul id="wz-checks" aria-live="polite"></ul><dl id="wz-values"></dl></div></div>
     </div>
 
-    <footer class="wz-foot" id="wz-foot"><span></span><button class="ds-btn primary" type="button" id="wz-next">ถัดไป</button></footer>
+    <footer class="wz-foot" id="wz-foot"><button class="ds-btn" type="button" id="wz-back">กลับ</button><span></span><button class="ds-btn primary" type="button" id="wz-next">ถัดไป</button></footer>
   </section>
 
   <div class="bd-topbar ds-panel">

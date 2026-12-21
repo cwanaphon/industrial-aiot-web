@@ -28,7 +28,8 @@
   // ---------------- steps ----------------
   const steps = (cur) => {
     const at = STEPS.findIndex(([k]) => k === cur);
-    return `<ol class="wz-steps">${STEPS.map(([k, text], i) => `<li class="${i < at ? "ok" : i === at ? "on" : ""}"><span class="wz-step"${i === at ? ' aria-current="step"' : ""}><i>${i + 1}</i><span>${esc(text)}</span></span></li>`).join("")}</ol>`;
+    const tag = (k, i) => (i < at && k === "project" ? ["button", ' type="button" data-step="project"'] : ["span", i === at ? ' aria-current="step"' : ""]);
+    return `<ol class="wz-steps">${STEPS.map(([k, text], i) => { const [t, a] = tag(k, i); return `<li class="${i < at ? "ok" : i === at ? "on" : ""}"><${t} class="wz-step"${a}><i>${i + 1}</i><span>${esc(text)}</span></${t}></li>`; }).join("")}</ol>`;
   };
   function draw() {
     if (!showing()) return;
@@ -40,6 +41,7 @@
     const slot = su.querySelector(`[data-wz="${s}"] .wz-slot`);                // the chosen board (and the modules of a PLC) above either page
     if (slot && $("wz-chosen").parentElement !== slot) slot.appendChild($("wz-chosen"));
     $("wz-foot").hidden = s !== "board";
+    $("wz-back").hidden = !W.full;
     $("wz-next").textContent = W.full ? $t("เสร็จ") : $t("ใช้บอร์ดนี้");
     if (!wait) $("wz-next").disabled = !!st.kind;
     if (s === "board") { cards(); renderOpen(); } else drawInstall();
@@ -61,6 +63,7 @@
   /** over the whole window: what is behind it cannot be reached with the keyboard either */
   function cover(on) {
     W.full = on;
+    document.documentElement.classList.remove("wz-boot");
     su.classList.toggle("full", on);
     for (let el = su; el && el.id !== "app-view"; el = el.parentElement) for (const x of el.parentElement.children) {
       if (x === el) continue;
@@ -68,6 +71,7 @@
     }
   }
   function end() { sessionStorage.removeItem(FLAG); cover(false); }
+  if (!sessionStorage.getItem(FLAG)) document.documentElement.classList.remove("wz-boot");
   const begin = (project) => { sessionStorage.setItem(FLAG, project); W.step = "board"; };
 
   // ---------------- the board ----------------
@@ -84,14 +88,18 @@
   /** a second press while the first one is still saving does nothing */
   const once = (f) => async (...a) => {
     if (wait || B.busy) return;
-    wait = true; $("wz-next").disabled = true;
-    try { await f(...a); } finally { wait = false; $("wz-next").disabled = false; draw(); }
+    wait = true; $("wz-next").disabled = $("wz-back").disabled = true;
+    try { await f(...a); } finally { wait = false; $("wz-next").disabled = $("wz-back").disabled = false; draw(); }
   };
   const next = once(async () => {
     if (W.step !== "board" || !(await keepBoard())) return;
     if (W.full) { end(); location.hash = HOME; } else { W.step = "install"; draw(); poll(); }
   });
   $("wz-next").addEventListener("click", next);
+  /** back to step 1: the name and the picture of the project that was just made */
+  const back = once(async () => { if (W.full && window.Hub?.edit) await window.Hub.edit(window.Project.id); });
+  $("wz-back").addEventListener("click", back);
+  $("wz-steps").addEventListener("click", (e) => { if (e.target.closest("[data-step=project]")) back(); });
   const leave = (then) => () => { if (wait || B.busy) return; W.picked = false; end(); location.hash = HOME; then?.(); };
   $("wz-close").addEventListener("click", leave());
   $("wz-home").addEventListener("click", leave(() => window.Hub?.open()));

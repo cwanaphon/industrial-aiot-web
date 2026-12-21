@@ -214,8 +214,8 @@
 .su #qi-log { max-height: 180px; } .su progress { width: 100%; } .wz-more summary { font-size: var(--ds-fs-sm); cursor: pointer; } .wz-more > div { margin-top: 12px; }
 /* step 1: the dialog of the start page as a full page */
 .ds-dialog.wz-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; background: var(--en-paper); color: var(--en-ink); overflow-y: auto; } .wz-new { display: flex; flex-direction: column; min-height: 100%; margin: 0; }
-.wz-first { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-content: start; } .wz-first .hb-drop, .wz-first .hb-drop img { height: 220px; } .wz-first .hb-form { gap: 18px; }
-@media (max-width: 860px) { .su:not(.full) .wz-foot { bottom: calc(-1 * var(--ds-3)); } .wz-install, .wz-first { grid-template-columns: minmax(0, 1fr); } .wz-first { gap: 18px; } .wz-first .hb-drop, .wz-first .hb-drop img { height: 130px; } }
+.wz-first { display: grid; grid-template-columns: minmax(0, 560px); align-content: start; } .wz-first .hb-form { gap: 18px; }
+@media (max-width: 860px) { .su:not(.full) .wz-foot { bottom: calc(-1 * var(--ds-3)); } .wz-install, .wz-first { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .wz-chosen .bd-plc-bar { flex-wrap: wrap; } .wz-chosen .bd-addons { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; } .su.full .wz-page, .wz-dialog .wz-page { padding: 14px; } .su.full .wz-steps, .wz-dialog .wz-steps { margin-top: 12px; padding: 0 14px; } .su.full .wz-foot, .wz-dialog .wz-foot { padding: 10px 14px; } .wz-foot .ds-btn { min-width: 0; } .wz-checks { grid-template-columns: minmax(0, 1fr); } .wz-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .wz-cardpic { height: 92px; } .wz-bar label, .wz-bar label:last-child { flex: 1 1 100%; margin: 0; } .wz-bar .ds-inline :is(input, select) { flex: 1; width: auto; } }
 .su-open { display: grid; max-height: 420px; overflow-y: auto; }
 .su-open button { display: grid; gap: 1px; min-height: 40px; padding: 6px var(--ds-3); border: 0; border-top: 1px solid var(--ds-border); background: none; color: var(--ds-text); font: 400 var(--ds-fs-sm) var(--ds-font); text-align: left; cursor: pointer; }
@@ -392,3 +392,6 @@ td .sim-src, .dw-web { display: inline-block; padding: 0 5px; border: 1px solid 
 .wz-install > .wz-slot { grid-column: 1 / -1; } .wz-install .wz-chosen { margin: 0; } .wz-install #bd-plc-custom-btn { display: none; }
 button.ds-brand, button.wz-home { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } button.ds-brand:focus-visible, button.wz-home:focus-visible { outline: 2px solid var(--ds-mark); outline-offset: 2px; }
 .wz-steps .wz-step { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 4px 8px 0; color: var(--ds-text-2); font: 400 14px var(--ds-font); } .wz-steps .ok .wz-step, .wz-steps .on .wz-step { color: var(--ds-text); } .wz-steps .on .wz-step { font-weight: 600; }
+/* a new project opening at its board: only the board step (or a dialog) is seen until it is drawn */
+html.wz-boot body { background: var(--en-paper); } html.wz-boot body > :not(dialog, .ds-toasts) { visibility: hidden; } html.wz-boot .su.full { visibility: visible; }
+.wz-steps button.wz-step { border: 0; background: none; text-align: left; cursor: pointer; } .wz-steps button.wz-step:hover span { text-decoration: underline; }
