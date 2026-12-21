@@ -855,6 +855,12 @@ window.HwRules = (() => {
         const list = first(freeOf(["y"]), ld?.iso ? (y) => groupOf.get(y.name)?.ys.length >= pins.filter((q) => q.k === "y").length : (y) => hasRoom(design, y, ld?.ma));
         return devOf(d).hs ? first(list, (y) => isFast(y) === !!pin.fast) : list;       // pulses on a fast output, their direction on one that is not
       };
+      // a terminal chosen by hand: its common first, or the other wire has no side to go to
+      for (const pin of pins) {
+        const tp = isSig(pin) ? T.get(w[pin.n]) : null, g = tp?.kind === "y" ? groupOf.get(tp.name) : null;
+        if (tp?.kind === "x") setCommon(design, tp, want);
+        if (g && !ld?.iso && !design.jumpers[g.com]) design.jumpers[g.com] = feed;
+      }
       // signal terminals first: the supply side follows them
       for (const pin of pins) {
         if (pin.k === "x" || pin.k === "y") {

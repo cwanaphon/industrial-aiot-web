@@ -34,7 +34,7 @@
   const BOOT = "มีผลต่อโหมดบูต ห้ามให้อุปกรณ์ภายนอกดึงระดับค้างตอนเปิดเครื่อง";
   C.chips = {
     esp32: { name: "ESP32", logic: 3.3, wifi: true, radio: "Wi-Fi + Bluetooth", adc: rng(32, 39), adc2: [0, 2, 4, 12, 13, 14, 15, 25, 26, 27], in_only: rng(34, 39), flash: rng(6, 11), uart0: [1, 3],
-      i2c: { sda: 21, scl: 22 }, spi: { sck: 18, miso: 19, mosi: 23, cs: 5 }, fw: "beta", uarts: 2,
+      i2c: { sda: 21, scl: 22 }, spi: { sck: 18, miso: 19, mosi: 23, cs: 5 }, fw: "ready", uarts: 2,
       strap: { 0: "LOW ตอนเปิดเครื่อง = เข้าโหมดอัปโหลด", 2: "ต้องเป็น LOW หรือลอยตอนเข้าโหมดอัปโหลด", 5: "กำหนดเวลา SDIO และส่ง PWM ช่วงบูต", 12: "กำหนดแรงดันแฟลช ถ้าถูกดึงเป็น HIGH บอร์ดบูตไม่ขึ้น", 15: "ดึง LOW ตอนเปิดเครื่องแล้วข้อความบูตไม่ออก" },
       dac: [25, 26], touch: [0, 2, 4, 12, 13, 14, 15, 27, 32, 33], jtag: rng(12, 15), pwm_ch: 16, io_ma: [40, 28], io_total_ma: 1200, ds: ds("ESP32", "5.3") },
     esp32s2: { name: "ESP32-S2", logic: 3.3, wifi: true, radio: "Wi-Fi", adc: rng(1, 10), adc2: rng(11, 20), in_only: [46], flash: rng(26, 32), usb: [19, 20], uart0: [43, 44],

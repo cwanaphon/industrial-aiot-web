@@ -113,54 +113,49 @@
   }
 
   // ---------------- new project ----------------
+  /** step 1 of 4. Steps 2 to 4 (board, pins, install) belong to the opened project: setup.js */
   function create() {
     const C = window.Example.counts, orgs = [...new Map(list().filter((p) => H.info.get(p.project_id)?.org_admin).map((p) => [p.org_slug, p.org_name]))];
-    const line = (name, n, blank = 0) => `<tr><th>${name}</th><td>${blank}</td><td>${n}</td></tr>`;
     let image = null;
-    const d = dialog($t`<form><h2>สร้างโปรเจกต์</h2><div class="ds-dialog-body hb-form">
-      <label class="ds-field">ชื่อโปรเจกต์ <input class="ds-input" name="name" maxlength="80" required autocomplete="off"></label>
-      <label class="ds-field"${orgs.length ? "" : " hidden"}>องค์กร <select class="ds-select" name="org">${orgs.map(([s, n]) => `<option value="${esc(s)}">${esc(n)}</option>`).join("")}<option value="">+ องค์กรใหม่</option></select></label>
-      <label class="ds-field" data-neworg${orgs.length ? " hidden" : ""}>ชื่อองค์กร <input class="ds-input" name="orgname" maxlength="80" autocomplete="off"></label>
-      <div class="hb-pick"><label class="ds-field">ชนิดบอร์ด <select class="ds-select" name="kind"><option value="iot">ESP32</option><option value="plc">PLC</option><option value="mcu">บอร์ดอื่น</option></select></label>
-        <label class="ds-field">รุ่น <select class="ds-select" name="board"></select></label></div>
-      <div class="ds-field"><span>ภาพ</span><button type="button" class="hb-drop" data-image><span>เลือกภาพ</span></button></div>
-      <fieldset class="hb-start"><legend>เริ่มจาก</legend>
-        <table><thead><tr><td></td><th><label><input type="radio" name="start" value="blank" checked> แบบเปล่า</label></th><th><label><input type="radio" name="start" value="example"> มีตัวอย่าง</label></th></tr></thead><tbody>
-        ${line($t("บอร์ด"), 1, 1)}${line($t("แท็ก"), C.tags)}${line($t("ผังวงจร"), C.drawings)}${line($t("แดชบอร์ด"), C.dashboards)}${line("Alarm", C.alarms)}${line("Workflow", C.rules)}${line($t("ข้อมูลย้อนหลัง"), $t`${C.hours} ชม. (จำลอง)`)}</tbody></table></fieldset>
-      <p class="msg" role="alert"></p></div>
-      <div class="ds-dialog-foot"><button class="ds-btn" type="button" data-cancel>ยกเลิก</button><button class="ds-btn primary" type="submit">สร้าง</button></div></form>`, "hb-dialog");
-    const form = d.querySelector("form"), f = form.elements, drop = d.querySelector("[data-image]"), own = d.querySelector("[data-neworg]"), msg = d.querySelector(".msg");
+    const d = dialog($t`<form class="wz-new"><header class="hb-top">${document.querySelector("#hub-view .en-name").outerHTML}<button class="ds-btn sm ghost" type="button" data-cancel>ยกเลิก</button></header>
+      ${window.Setup.steps("project")}
+      <div class="wz-page wz-first"><div class="hb-form">
+        <label class="ds-field">ชื่อโปรเจกต์ <input class="ds-input" name="name" maxlength="80" required autocomplete="off"></label>
+        <label class="ds-field"${orgs.length ? "" : " hidden"}>องค์กร <select class="ds-select" name="org">${orgs.map(([s, n]) => `<option value="${esc(s)}">${esc(n)}</option>`).join("")}<option value="">+ องค์กรใหม่</option></select></label>
+        <label class="ds-field" data-neworg${orgs.length ? " hidden" : ""}>ชื่อองค์กร <input class="ds-input" name="orgname" maxlength="80" autocomplete="off"></label>
+        <fieldset class="wz-start"><legend>เริ่มจาก</legend>
+          <label><input type="radio" name="start" value="blank" checked><b>แบบเปล่า</b><span>เลือกบอร์ดและตั้งขาเอง</span></label>
+          <label><input type="radio" name="start" value="example"><b>มีตัวอย่าง</b><span>${[[$t("บอร์ด"), 1], [$t("แท็ก"), C.tags], [$t("ผังวงจร"), C.drawings], [$t("แดชบอร์ด"), C.dashboards], ["Alarm", C.alarms], ["Workflow", C.rules]].map(([n, k]) => `${n} ${k}`).join(" · ")} · ${$t`ข้อมูลย้อนหลัง ${C.hours} ชม. (จำลอง)`}</span></label></fieldset>
+        <p class="msg" role="alert"></p></div>
+        <div class="ds-field"><span>ภาพ</span><button type="button" class="hb-drop" data-image><span>เลือกภาพ</span></button></div></div>
+      <footer class="wz-foot"><span></span><button class="ds-btn" type="submit" data-quick>สร้างเลย</button><button class="ds-btn primary" type="submit" data-next>ถัดไป</button></footer></form>`, "wz-dialog");
+    const form = d.querySelector("form"), f = form.elements, drop = d.querySelector("[data-image]"), own = d.querySelector("[data-neworg]"), msg = d.querySelector(".msg"), quick = d.querySelector("[data-quick]"), next = d.querySelector("[data-next]");
     const orgField = () => { own.hidden = f.org.value !== ""; f.orgname.required = !own.hidden; };
     f.org.addEventListener("change", orgField); orgField();
-    const models = (id) => {                             // the list of a kind, by maker
-      const by = new Map();
-      for (const m of window.Board.catalog(f.kind.value)) by.set(m.group, [...(by.get(m.group) || []), m]);
-      f.board.innerHTML = [...by].map(([g, l]) => `<optgroup label="${esc(g)}">${l.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}</optgroup>`).join("");
-      if (id) f.board.value = id;
-    };
-    const boardField = () => { const ex = f.start.value === "example"; if (ex) { f.kind.value = "iot"; models(window.Example.BOARD); } f.kind.disabled = f.board.disabled = ex; };
-    f.kind.addEventListener("change", () => models(f.kind.value === "iot" ? window.Board.DEFAULT : ""));
-    for (const r of f.start) r.addEventListener("change", boardField);
-    models(window.Board.DEFAULT);
+    const label = () => { const ex = f.start.value === "example"; quick.hidden = ex; next.textContent = ex ? $t("สร้าง") : $t("ถัดไป"); };
+    for (const r of f.start) r.addEventListener("change", label);
     const take = async (file) => { const x = file && await shrink(file); if (!x) return; image = x; drop.innerHTML = `<img src="${esc(x)}" alt="">`; };
     drop.addEventListener("click", async () => take(await pickFile()));
     drop.addEventListener("dragover", (e) => e.preventDefault());
     drop.addEventListener("drop", (e) => { e.preventDefault(); take(e.dataTransfer.files[0]); });
+    // Enter in a field = the main button, not the first one of the form
+    form.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); form.requestSubmit(next); } });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (H.busy) return;
-      const name = f.name.value.trim(), example = f.start.value === "example", go = d.querySelector("[type=submit]");
+      const name = f.name.value.trim(), example = f.start.value === "example", steps = !example && e.submitter !== quick;
       if (!name || (!own.hidden && !f.orgname.value.trim())) { msg.textContent = $t("ใส่ชื่อก่อน"); return; }
-      H.busy = true; go.disabled = true; msg.textContent = ""; go.textContent = $t("กำลังสร้าง…");
+      const wait = (on) => { H.busy = on; quick.disabled = next.disabled = on; if (on) next.textContent = $t("กำลังสร้าง…"); else label(); };
+      wait(true); msg.textContent = "";
       let id = null;
       try {
         const r = await H.sb.rpc("new_project", { p_org_slug: f.org.value || null, p_org_name: f.orgname.value.trim() || null, p_name: name });
         if (r.error) throw new Error(r.error.message);
         id = r.data;
-        if (example) await window.Example.create(H.sb, id); else await window.Board.make(H.sb, id, f.board.value, name);
+        if (example) await window.Example.create(H.sb, id);
       } catch (err) {
         const left = id && await erase(id, name);        // never leave half an example behind
-        H.busy = false; go.disabled = false; go.textContent = $t("สร้าง");
+        wait(false);
         msg.textContent = $t("สร้างไม่สำเร็จ: ") + err.message + (left ? " · " + left.message : "");
         return;
       }
@@ -169,7 +164,8 @@
       d.close();
       await window.Project.load(H.sb);
       window.DS.toast($t`สร้าง ${name} แล้ว`, "ok");
-      enter(id, example ? "#dash" : "#setup");
+      if (steps) window.Setup.begin(id);
+      enter(id, example ? "#dash" : steps ? "#setup" : HOME);
     });
     f.name.focus();
   }

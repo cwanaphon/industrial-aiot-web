@@ -90,7 +90,7 @@
     dashio: { label: $t("เลือก I/O ลงแดชบอร์ด…"), run: async () => { if (page() !== "dash") { go("#dash"); await new Promise((r) => setTimeout(r, 60)); } press("d-io"); } },
     dashnew: { label: $t("แดชบอร์ดใหม่…"), run: async () => { if (page() !== "dash") { go("#dash"); await new Promise((r) => setTimeout(r, 60)); } if (!$("d-new").disabled) press("d-new"); } },
     timing: { label: $t("จังหวะการทำงาน…"), run: () => section("bd-sec-timing") },
-    usb: { label: $t("ติดตั้งลงบอร์ด (USB)…"), key: "F9", icon: I.upload, run: () => { if (designer()) section("bd-sec-usb"); else go("#setup"); } },
+    usb: { label: $t("ติดตั้งลงบอร์ด (USB)…"), key: "F9", icon: I.upload, run: () => window.Setup.go("install") },
     ai: { label: $t("ผู้ช่วย AI"), key: "Ctrl+I", run: () => press("ai-btn") },
     closetab: { label: $t("ปิดแท็บนี้"), key: "Alt+W", why: () => (pref.tabs.length > 1 ? "" : $t("เหลือแท็บเดียว")), run: () => closeTab(current()) },
     closeothers: { label: $t("ปิดแท็บอื่น"), why: () => (pref.tabs.length > 1 ? "" : $t("เหลือแท็บเดียว")), run: () => { pref.tabs = pref.tabs.filter((t) => t.id === current()); drawTabs(); } },

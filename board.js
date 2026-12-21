@@ -2,7 +2,7 @@
  * microcontroller, a PLC protocol otherwise; plc_model = the name of the model in the hardware catalogue.
  *   Board.catalog(kind)          [{ id, name, group }] of "iot" | "plc" | "mcu", for a list
  *   Board.find(name)             the model with this name: { id, name, kind } or null
- *   Board.picture(name)          the real picture of a model as <svg>, or ""
+ *   Board.picture(name)          the real picture of a model as <svg>, or "" (pictureOf: by id)
  *   Board.make(sb, project, id, title)   the row of a new project -> machine_id; throws
  *   Board.keep(id)               the model chosen on the page #setup is written down (the row is made when there is none)
  *   Board.kind / .prod           "direct" | "plc"; true when tags carry production roles (counters, cycle time …)
@@ -32,15 +32,18 @@ window.Board = (() => {
     const m = PLC.models.find((x) => plcName(x).toLowerCase() === n || x.name.toLowerCase() === n), b = !m && boards().find((x) => short(x).toLowerCase() === n || x.name.toLowerCase() === n);
     return m || b ? byId((m || b).id) : null;
   }
-  function picture(name) {
-    const x = find(name) || (/^esp32\b/i.test(name || "") ? byId(HW.board.id) : null), pic = window.HwArt?.symbols?.pic;
+  // the gradients of all pictures, first in the page: a picture that is hidden must not take them away from the others
+  if (window.HwArt) document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${window.HwArt.defs()}</svg>`);
+  const picture = (name) => pictureOf((find(name) || (/^esp32\b/i.test(name || "") ? byId(HW.board.id) : null))?.id);
+  function pictureOf(id) {
+    const x = id && byId(id), pic = window.HwArt?.symbols?.pic;
     if (!x || !pic) return "";
     let w, h, svg, pad = 40;
     if (x.kind === "plc") ({ w, h, svg } = pic.plc(PLC.byId.get(x.id)));
-    else { const u = HS.boardUnit(HR.board(x.id).def); w = u.size[0] * 10; h = u.size[1] * 10; svg = pic.board(u); if (u.art === "dinbox") pad = 90; }
+    else { const u = HS.boardUnit(HR.board(x.id).def); w = u.size[0] * 10; h = u.size[1] * 10; svg = pic.board(u); if (["dinbox", "uno"].includes(u.art)) pad = 90; }
     const turn = h > w * 1.2;                                            // a tall board lies down in the wide picture
-    return turn ? `<svg class="hb-board" viewBox="${-pad} ${-pad} ${h + 2 * pad} ${w + 2 * pad}" aria-hidden="true">${window.HwArt.defs()}<g transform="translate(0 ${w}) rotate(-90)">${svg}</g></svg>`
-      : `<svg class="hb-board" viewBox="${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}" aria-hidden="true">${window.HwArt.defs()}${svg}</svg>`;
+    return turn ? `<svg class="hb-board" viewBox="${-pad} ${-pad} ${h + 2 * pad} ${w + 2 * pad}" aria-hidden="true"><g transform="translate(0 ${w}) rotate(-90)">${svg}</g></svg>`
+      : `<svg class="hb-board" viewBox="${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}" aria-hidden="true">${svg}</svg>`;
   }
 
   // ---------------- the row of the project ----------------
@@ -97,5 +100,5 @@ window.Board = (() => {
   window.addEventListener("plc:empty", () => { S.prod = false; setTimeout(gates, 0); });
   window.addEventListener("plc:logout", () => { S.prod = false; });
 
-  return { DEFAULT: HW.board.id, catalog, find, byId, picture, make, keep, gates, get kind() { return kind(); }, get prod() { return S.prod; }, get model() { return machine()?.plc_model || ""; } };
+  return { DEFAULT: HW.board.id, catalog, find, byId, picture, pictureOf, make, keep, gates, get kind() { return kind(); }, get prod() { return S.prod; }, get model() { return machine()?.plc_model || ""; } };
 })();

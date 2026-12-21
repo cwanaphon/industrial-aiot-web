@@ -95,11 +95,11 @@
   // ---------------- editing ----------------
   const keyOf = (el) => el.closest("[data-key]")?.dataset.key;
   /** the pin gets a part of this type; what was there before goes, its name stays */
-  function assign(h, type) {
+  function assign(h, type, mode) {
     const U = B.curBoard(), was = usersOf(h), shared = was[0]?.pin && U.shared(was[0].pin.kind), pin = landing(U, type, h);
     if (pin === null) return;
     const old = !shared && was[0]?.p, name = old && old.tags?.length === 1 && old.tags[0].name !== PARTS[old.type].variants[old.variant]?.tags?.[0]?.name ? old.tags[0].name : "";
-    const r = B.edit(() => { if (old) B.remove(old.uid); return B.add(type, pin ? { to: h.key, pin, name } : {}); });
+    const r = B.edit(() => { if (old) B.remove(old.uid); const x = B.add(type, pin ? { to: h.key, pin, name } : {}); if (mode && x?.item && PARTS[type].modes?.some(([m]) => m === mode)) x.item.mode = mode; return x; });
     if (r?.why) DS.toast($t("ขาที่เลือกใช้ไม่ได้: ") + r.why, "error", 6000);
   }
   view.addEventListener("change", (e) => {
@@ -129,5 +129,5 @@
 
   B.onChange(render);
   window.addEventListener("shell:page", (e) => { if (e.detail.key === "pins") { drawn = ""; render(); } });
-  window.PinTable = { render, typesFor, classOf, landing };     // for tests
+  window.PinTable = { render, typesFor, classOf, landing, usersOf, assign, free };     // also for setup.js
 })();
