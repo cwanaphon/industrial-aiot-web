@@ -25,14 +25,14 @@
   // Firmware output & input sets (preserving AiotNode parity while covering all catalog switch/output types)
   const FW_OUT = new Set(["led_builtin", "led", "relay", "buzzer"]);
   const FW_IN = new Set(["button", "pir"]);
-  const BOARD_OUT_TYPES = new Set(["led_builtin", "led", "relay", "relay2", "relay4", "relay8", "ssr", "mosfet", "buzzer", "traffic", "rgb_led"]);
+  const BOARD_OUT_TYPES = new Set(["led_builtin", "led", "gpio_out", "relay", "relay2", "relay4", "relay8", "ssr", "mosfet", "buzzer", "traffic", "rgb_led"]);
   const BOARD_ACT_TYPES = new Set(["servo", "stepper", "l298n", "a4988", "neopixel"]);
   const BOARD_DISP_TYPES = new Set(["oled", "lcd1602", "lcd2004", "tft", "epaper", "tm1637"]);
-  const BOARD_IN_BOOL = new Set(["button", "pir", "toggle", "reed", "limit", "estop", "radar", "ir_obs", "line", "touch", "vibration", "hall", "flame", "float_sw"]);
+  const BOARD_IN_BOOL = new Set(["button", "pir", "gpio_in", "toggle", "reed", "limit", "estop", "radar", "ir_obs", "line", "touch", "vibration", "hall", "flame", "float_sw"]);
   const BOARD_HOLD = new Set(["button", "touch"]);
   const BOARD_PULSE_HOLD_MS = { pir: 3000, radar: 2500, vibration: 1500 };
 
-  const PLC_DISP_TYPES = new Set(["hmi", "meter", "tempctl", "vfd", "vfd_ana", "vfd_rtu", "servodrv", "fiber", "pulse_meter"]);
+  const PLC_DISP_TYPES = new Set(["hmi", "meter", "tempctl", "vfd", "vfd_ana", "vfd_rtu", "servo", "servodrv", "fiber", "pulse_meter"]);
   const PLC_HOLD = new Set(["pb", "foot"]);
 
   const UNITS = {
@@ -418,21 +418,17 @@
       activeRungs,
     };
 
-    return { values, meta, dead, drivenBy, itemState, plcState, boardState };
+    return { values, meta, dead, drivenBy, itemState, plcState, boardState, elapsedMs: state.elapsedMs };
   }
 
   // =====================================================================================
-  // PLC Industrial Control & Auto-Ladder
+  // PLC I/O Test Mode (No fabricated internal PLC program — manual I/O test + hardware checks only)
   // =====================================================================================
   function evalPlcStep(state, ctx, e) {
-    const { items, meta, values, web, real, dead, live, autoLogic, rules, plcState, activeRungs, drivenBy } = e;
-    const devOf = (key) => items.filter((d) => d.key === key && !dead.has(d.tags?.[0]?.key));
-    const valOf = (d, i = 0) => (d?.tags?.[i] ? values[d.tags[i].key] : undefined);
-    const keyOf = (d, i = 0) => d?.tags?.[i]?.key;
+    const { items, meta, values, web, real, dead, live, rules, plcState, activeRungs, drivenBy } = e;
 
-    // If PLC has no power or CPU is in STOP -> ALL web-simulated outputs drop to OFF/0, latches clear
+    // If PLC has no main power or CPU is in STOP -> all simulated outputs drop to OFF/0 (real hardware behavior)
     if (!live && (!plcState.powered || !plcState.run)) {
-      state.plcRunLatch = false;
       for (const [key, m] of meta) {
         if (!m.out) continue;
         values[key] = key in real ? real[key] : dead.has(key) ? null : m.tag.type === "bool" ? false : (m.range?.[0] ?? 0);
@@ -447,252 +443,21 @@
       return;
     }
 
-    if (live || !autoLogic) {
-      // Live read-only or Manual Force mode
-      for (const [key, m] of meta) {
-        if (!m.out) continue;
-        if (key in real) { values[key] = real[key]; continue; }
-        if (dead.has(key) || live || e.forcedNone?.has(key)) { values[key] = null; continue; }
-        values[key] = web[key] !== undefined ? (m.tag.type === "bool" ? bit(web[key]) : num(web[key])) : defaultValueFor(m.tag, { range: m.range, out: true });
-        drivenBy.set(key, "manual");
-      }
-      if (!live) {
-        // Still apply hardware-level safety interlocks on VFD FWD/REV & Dual-Coil Valve
-        applyPlcHardwareInterlocks(items, meta, values, dead);
-        applyCustomRules(state, rules, values, meta, dead, real, drivenBy);
-      }
-      return;
+    // Direct I/O values: outputs only change when explicitly toggled by the user (or read from real PLC / explicit custom rules)
+    for (const [key, m] of meta) {
+      if (!m.out) continue;
+      if (key in real) { values[key] = real[key]; continue; }
+      if (dead.has(key) || live || e.forcedNone?.has(key)) { values[key] = null; continue; }
+      values[key] = web[key] !== undefined ? (m.tag.type === "bool" ? bit(web[key]) : num(web[key])) : defaultValueFor(m.tag, { range: m.range, out: true });
+      drivenBy.set(key, "manual");
     }
 
-    // ---- Auto-Ladder Mode: synthesize realistic industrial control from wired devices ----
-    // 1. Safety & Fault Interlock Chain
-    const estops = devOf("estop");
-    const safetyRelays = devOf("safety_relay");
-    const curtains = devOf("curtain");
-    const overloads = devOf("overload");
-    const doors = devOf("door");
-
-    const estopTripped = estops.some((d) => !bit(valOf(d)));
-    const safetyTripped = safetyRelays.some((d) => !bit(valOf(d)));
-    const curtainTripped = curtains.some((d) => !bit(valOf(d)));
-    const overloadTripped = overloads.some((d) => (d.variant === "no" ? bit(valOf(d)) : !bit(valOf(d))));
-    const doorOpen = doors.some((d) => !bit(valOf(d)));
-
-    const safetyOk = !estopTripped && !safetyTripped && !curtainTripped && !overloadTripped;
-    if (!safetyOk) state.plcFaultLatch = true;
-
-    const pbs = devOf("pb");
-    const startBtns = pbs.filter((d) => d.variant === "start");
-    const stopBtns = pbs.filter((d) => d.variant === "stop");
-    const resetBtns = pbs.filter((d) => d.variant === "reset");
-    const otherBtns = pbs.filter((d) => d.variant !== "start" && d.variant !== "stop" && d.variant !== "reset");
-    const foots = devOf("foot");
-    const keys = devOf("key");
-    const sel2s = devOf("sel2");
-    const sel3s = devOf("sel3");
-
-    const startPressed = startBtns.some((d) => bit(valOf(d)));
-    const stopPressed = stopBtns.some((d) => !bit(valOf(d))); // NC button: pressed -> 0
-    const resetPressed = resetBtns.some((d) => bit(valOf(d)));
-    const footPressed = foots.some((d) => bit(valOf(d)));
-    const keyOn = !keys.length || keys.some((d) => bit(valOf(d)));
-
-    // Reset clears latched fault only once safety chain is healthy again
-    if (resetPressed && safetyOk) state.plcFaultLatch = false;
-    // If no explicit reset button exists on panel, fault clears automatically when E-Stop/Overload is restored
-    if (!resetBtns.length && safetyOk) state.plcFaultLatch = false;
-
-    const fault = !safetyOk || state.plcFaultLatch;
-    plcState.estopTripped = estopTripped;
-    plcState.overloadTripped = overloadTripped;
-    plcState.curtainTripped = curtainTripped;
-    plcState.safetyOk = safetyOk;
-    plcState.fault = fault;
-
-    // Selector mode: HAND / OFF / AUTO
-    let selMode = "auto";
-    if (sel3s.length) {
-      const h = sel3s.some((d) => bit(valOf(d, 0)));
-      const a = sel3s.some((d) => bit(valOf(d, 1)));
-      selMode = h ? "hand" : a ? "auto" : "off";
-    } else if (sel2s.length) {
-      selMode = sel2s.some((d) => bit(valOf(d))) ? "auto" : "hand";
+    if (!live) {
+      // Apply only explicit user-created custom rules (if any) and physical hardware mutual interlocks
+      applyCustomRules(state, rules, values, meta, dead, real, drivenBy);
+      applyPlcHardwareInterlocks(items, meta, values, dead);
+      plcState.running = [...meta.values()].some((m) => m.out && (m.tag.type === "bool" ? bit(values[m.key]) : num(values[m.key], 0) > (m.range?.[0] ?? 0)));
     }
-
-    // 2. Main Run Latch (3-Wire Seal-In Start/Stop)
-    const hasStartStop = startBtns.length > 0 || stopBtns.length > 0;
-    const sensorsBool = items.filter((d) => ["prox", "prox_cap", "photo", "photo_retro", "fiber", "limit", "pressure_sw", "flow_sw", "float"].includes(d.key) && !dead.has(keyOf(d)));
-    const activeSensor = sensorsBool.some((d) => {
-      const v = bit(valOf(d));
-      const isNc = d.key === "limit" && d.variant === "nc";
-      return isNc ? !v : v;
-    });
-
-    if (fault || !keyOn || selMode === "off" || (doors.length && doorOpen && (devOf("contactor").length || devOf("vfd").length))) {
-      state.plcRunLatch = false;
-    } else if (hasStartStop) {
-      if (stopPressed) state.plcRunLatch = false;
-      else if (startPressed) state.plcRunLatch = true;
-    } else if (sel3s.length) {
-      state.plcRunLatch = selMode === "hand" || (selMode === "auto" && (activeSensor || !sensorsBool.length));
-    } else if (sel2s.length) {
-      state.plcRunLatch = selMode === "auto" || footPressed || otherBtns.some((d) => bit(valOf(d)));
-    } else if (foots.length || otherBtns.length) {
-      state.plcRunLatch = footPressed || otherBtns.some((d) => bit(valOf(d)));
-    } else if (sensorsBool.length) {
-      state.plcRunLatch = activeSensor;
-    } else if (keys.length) {
-      state.plcRunLatch = keyOn;
-    } else if (estops.length || safetyRelays.length || curtains.length || overloads.length) {
-      // Only safety devices wired: system runs whenever safety is OK
-      state.plcRunLatch = safetyOk;
-    } else {
-      state.plcRunLatch = false;
-    }
-
-    const running = state.plcRunLatch && !fault;
-    plcState.running = running;
-
-    // Build human-readable ladder rungs for UI transparency
-    if (estops.length || overloads.length || curtains.length || safetyRelays.length) {
-      activeRungs.push({
-        id: "safety",
-        active: safetyOk && !fault,
-        text: fault
-          ? (resetBtns.length && safetyOk ? $t("วงจรนิรภัย: รอกดปุ่ม RESET เพื่อล้าง Alarm") : $t("วงจรนิรภัยตัดการทำงาน (E-Stop / โอเวอร์โหลด / ม่านแสง)"))
-          : $t("วงจรนิรภัยปกติ — อนุญาตให้เดินเครื่อง"),
-        targets: [],
-      });
-    }
-    if (hasStartStop) {
-      activeRungs.push({
-        id: "latch",
-        active: running,
-        text: $t("วงจร Start/Stop ค้างสถานะ (Seal-in) → RUN"),
-        targets: [],
-      });
-    }
-    if (sel3s.length || sel2s.length) {
-      activeRungs.push({
-        id: "selector",
-        active: selMode !== "off",
-        text: selMode === "off" ? $t("ซีเล็กเตอร์: OFF (หยุดระบบ)") : selMode === "hand" ? $t("ซีเล็กเตอร์: HAND (สั่งมือ)") : $t("ซีเล็กเตอร์: AUTO (ทำงานตามเซนเซอร์)"),
-        targets: [],
-      });
-    }
-
-    // Process sensors for thermal / level / analog coupling
-    const tempDev = items.find((d) => (d.key === "pt100" || d.key === "tck") && !dead.has(keyOf(d)));
-    const tempVal = tempDev ? num(valOf(tempDev), 26) : null;
-    const floatDev = items.find((d) => d.key === "float" && !dead.has(keyOf(d)));
-    const levelFull = floatDev ? bit(valOf(floatDev)) : false;
-    const txDev = items.find((d) => (d.key === "tx420" || d.key === "tx010") && !dead.has(keyOf(d)));
-    const txVal = txDev ? num(valOf(txDev), 50) : null;
-    const txRange = txDev ? meta.get(keyOf(txDev))?.range || [0, 100] : [0, 100];
-    const txPct = txVal !== null && txRange[1] > txRange[0] ? clamp(((txVal - txRange[0]) / (txRange[1] - txRange[0])) * 100, 0, 100) : null;
-
-    // 3. Drive every PLC output device intelligently
-    const setOut = (key, v, why = "auto") => {
-      if (!key || !meta.has(key)) return;
-      if (key in real) { values[key] = real[key]; return; }
-      if (dead.has(key)) { values[key] = null; return; }
-      values[key] = v;
-      drivenBy.set(key, why);
-    };
-
-    const hasAnyInput = items.some((d) => (d.tags || []).some((t) => t.io !== "output" && !dead.has(t.key)));
-
-    for (const d of items) {
-      const tags = d.tags || [];
-      if (!tags.length) continue;
-      const k0 = tags[0]?.key;
-      if (!meta.get(k0)?.out) continue;
-
-      if (!hasAnyInput) {
-        // No inputs on panel: fall back to direct manual control so user can still click outputs
-        for (const t of tags) {
-          const m = meta.get(t.key);
-          if (!m?.out) continue;
-          const v = web[t.key] !== undefined ? (t.type === "bool" ? bit(web[t.key]) : num(web[t.key])) : defaultValueFor(t, { range: m.range, out: true });
-          setOut(t.key, v, "manual");
-        }
-        continue;
-      }
-
-      if (d.key === "pilot") {
-        const v = d.variant || "green";
-        if (v === "red") setOut(k0, fault ? (state.faultBlink || !safetyOk) : false);
-        else if (v === "yellow") setOut(k0, !fault && !running && plcState.run);
-        else if (v === "blue" || v === "white") setOut(k0, plcState.run);
-        else setOut(k0, running); // green = RUN
-      } else if (d.key === "tower") {
-        // [red, yellow, green, buzzer]
-        setOut(tags[0]?.key, fault);
-        setOut(tags[1]?.key, !fault && !running);
-        setOut(tags[2]?.key, running);
-        setOut(tags[3]?.key, fault && state.faultBlink);
-      } else if (d.key === "buzzer") {
-        setOut(k0, fault ? state.faultBlink : (!estops.length && !overloads.length && !curtains.length && running));
-      } else if (d.key === "contactor" || d.key === "my2" || d.key === "lamp_ac") {
-        setOut(k0, running);
-      } else if (d.key === "ssr") {
-        if (tempVal !== null) {
-          const prevOn = !!state.ruleLatches[`__ssr:${d.uid}`];
-          const nextOn = running && (prevOn ? tempVal < 60 : tempVal < 50);
-          state.ruleLatches[`__ssr:${d.uid}`] = nextOn;
-          setOut(k0, nextOn);
-          activeRungs.push({ id: `heat:${d.uid}`, active: nextOn, text: $t("ควบคุมอุณหภูมิ: ต่ำกว่า 50 °C → เปิดฮีตเตอร์ (SSR)"), targets: [k0] });
-        } else {
-          setOut(k0, running);
-        }
-      } else if (d.key === "fan") {
-        if (tempVal !== null) {
-          const prevOn = !!state.ruleLatches[`__fan:${d.uid}`];
-          const nextOn = !fault && (prevOn ? tempVal > 35 : tempVal > 40);
-          state.ruleLatches[`__fan:${d.uid}`] = nextOn;
-          setOut(k0, nextOn);
-          activeRungs.push({ id: `cool:${d.uid}`, active: nextOn, text: $t("ระบายความร้อน: เกิน 40 °C → เปิดพัดลม"), targets: [k0] });
-        } else {
-          setOut(k0, running);
-        }
-      } else if (d.key === "valve_water") {
-        const fill = running && !levelFull;
-        setOut(k0, fill);
-        if (floatDev) activeRungs.push({ id: `tank:${d.uid}`, active: fill, text: $t("ควบคุมระดับน้ำ: เปิดวาล์วจนกว่าลูกลอยจะตัด"), targets: [k0] });
-      } else if (d.key === "valve") {
-        const trig = selMode === "auto" && sensorsBool.length ? (running && activeSensor) : running;
-        if (d.variant === "dual" && tags.length >= 2) {
-          setOut(tags[0].key, trig);
-          setOut(tags[1].key, !trig && !fault && plcState.run && (sensorsBool.length > 0 || hasStartStop));
-        } else {
-          setOut(k0, trig);
-        }
-      } else if (d.key === "valve_prop") {
-        const cmd = fault || !running ? 0 : (txPct !== null ? round(txPct, 1) : (web[k0] !== undefined ? clamp(num(web[k0]), 0, 100) : 75));
-        setOut(k0, cmd);
-      } else if (d.key === "vfd") {
-        // STF (FWD) / STR (REV) with mutual interlock
-        const wantRev = otherBtns.some((b) => bit(valOf(b)));
-        const fwd = running && !wantRev;
-        const rev = running && wantRev && tags.length > 1;
-        setOut(tags[0]?.key, fwd);
-        if (tags[1]) setOut(tags[1].key, rev);
-      } else if (d.key === "vfd_ana") {
-        const maxHz = meta.get(k0)?.range?.[1] ?? 50;
-        const cmd = fault || !running ? 0 : (txPct !== null ? round((txPct / 100) * maxHz, 1) : (web[k0] !== undefined ? clamp(num(web[k0]), 0, maxHz) : round(maxHz * 0.6, 1)));
-        setOut(k0, cmd);
-      } else if (d.key === "stepper" || d.key === "servo") {
-        setOut(tags[0]?.key, running);
-        if (tags[1]) setOut(tags[1].key, selMode === "hand");
-      } else {
-        for (const t of tags) if (meta.get(t.key)?.out) setOut(t.key, t.type === "bool" ? running : 0);
-      }
-    }
-
-    // Apply user custom rules (override auto-ladder on matched targets)
-    applyCustomRules(state, rules, values, meta, dead, real, drivenBy);
-    // Final electrical hardware interlocks
-    applyPlcHardwareInterlocks(items, meta, values, dead);
   }
 
   /** Hardware-level interlocks that prevent physically dangerous conflicting coil states */
@@ -1065,12 +830,12 @@
         if (kind === "vfd" || kind === "vfd_ana" || kind === "vfd_rtu") {
           const hz = Math.abs(kin.hz || 0);
           displayLines = [plcState.fault ? "Err" : `${hz.toFixed(1)}`, kin.hz < -0.1 ? "REV" : kin.hz > 0.1 ? "FWD" : "STOP"];
-        } else if (kind === "servodrv") {
+        } else if (kind === "servo" || kind === "servodrv") {
           displayLines = [active ? `${Math.abs(kin.steps % 9999)}` : "rdy"];
         } else if (kind === "tempctl") {
           const tPair = livePairs.find((x) => /temp/i.test(x.key));
           displayLines = [tPair ? `${tPair.num.toFixed(1)}` : "26.5", "50.0"];
-        } else if (kind === "powermeter") {
+        } else if (kind === "meter" || kind === "powermeter") {
           const vP = livePairs.find((x) => /volt|ac_v/i.test(x.key));
           const aP = livePairs.find((x) => /curr|ac_a/i.test(x.key));
           const wP = livePairs.find((x) => /pow|ac_w/i.test(x.key));

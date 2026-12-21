@@ -366,6 +366,20 @@
         lm2596: { label: "บั๊กคอนเวอร์เตอร์ LM2596 (จาก 12–24 V)", short: "LM2596", out: [5, 2000], pins: [P("OUT+", "source", { volts: 5, desc: "5 V ปรับก่อนต่อบอร์ด" }), gnd("OUT−"), nc("IN+ IN−", "ไฟเข้า 7–35 V")], facts: ["ปรับแรงดันออกเป็น 5.0 V ด้วยมัลติมิเตอร์ก่อนต่อบอร์ด"] },
         hlk: { label: "HLK-PM01 (จากไฟ 220 V)", short: "HLK-PM01", out: [5, 600], memo: true, pins: [P("+Vo", "source", { volts: 5, desc: "5 V" }), gnd("−Vo"), nc("AC", "ไฟ AC 100–240 V")], facts: ["ต้องมีฟิวส์และวาริสเตอร์ฝั่ง AC และอยู่ในกล่องปิด"] },
         batt: { label: "แบตเตอรี่ 18650 + วงจรชาร์จ/บูสต์", short: "18650", out: [5, 1000], memo: true, pins: [P("5V", "source", { volts: 5, desc: "5 V จากวงจรบูสต์" }), gnd("GND"), nc("USB", "ชาร์จ")] } }, tags: [] },
+
+    // ---- generic raw GPIO (quick ON/OFF / ADC testing without choosing a catalog module) ----
+    gpio_out: { name: "ขาออกดิจิทัล (ON/OFF ตรง)", short: "GPIO ออก (ON/OFF)", group: G.out, color: "#22c55e", fw: "led", modes: REMOTE, defaultMode: "remote",
+      desc: "ตั้งขา GPIO เป็นเอาต์พุตเปิด/ปิดตรง (HIGH = ON, LOW = OFF) ใช้ทดสอบขาโดยไม่ต้องเลือกรุ่นอุปกรณ์",
+      ...one({ label: "HIGH = ON (ต่อตรง)", short: "DO ตรง", pins: [sig("OUT", "led", "out", "ขาออก Digital (HIGH = ON, LOW = OFF)")] }),
+      tags: [bool("dout", "ขาออก")] },
+    gpio_in: { name: "ขาเข้าดิจิทัล (อ่าน ON/OFF ตรง)", short: "GPIO เข้า (ON/OFF)", group: G.in, color: "#38bdf8", fw: "pir",
+      desc: "อ่านสัญญาณดิจิทัล ON/OFF ตรงจากขา GPIO (HIGH = ON) ใช้ได้ทุกขารวมถึงขา Input-only",
+      ...one({ label: "HIGH = ON (ต่อตรง)", short: "DI ตรง", pins: [sig("IN", "out", "inAny", "ขาเข้า Digital (HIGH = ON, LOW = OFF)")] }),
+      tags: [bool("din", "ขาเข้า")] },
+    gpio_adc: { name: "ขาอ่านแอนะล็อก (ADC ตรง)", short: "GPIO แอนะล็อก (ADC)", group: G.ana, color: "#a855f7", fw: "pot",
+      desc: "อ่านสัญญาณแอนะล็อก 0–3.3 V ตรงจากขา ADC โดยไม่ต้องเลือกรุ่นเซนเซอร์",
+      ...one({ label: "ADC 0–3.3 V (ต่อตรง)", short: "ADC ตรง", pins: [sig("ADC", "wiper", "analog", "ขาอ่านแอนะล็อก 0–3.3 V")] }),
+      tags: [num("ain", "ขาแอนะล็อก", "%", 0)] },
   });
 
   /** firmware type a catalog part is read as ("multi" = several firmware parts, null = wiring design only) */

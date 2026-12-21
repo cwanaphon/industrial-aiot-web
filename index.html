@@ -113,6 +113,17 @@
       <button type="button" class="ds-brand" id="brand-home" title="โปรเจกต์ทั้งหมด" aria-label="โปรเจกต์ทั้งหมด"><span class="ds-brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.25 1.75 3.75 9H7.5l-1 5.25L12.25 6.75H8.4z"/></svg></span></button>
       <div class="fr-menus" id="fr-menus" role="menubar" aria-label="เมนูโปรแกรม"></div>
       <div class="fr-title" id="fr-title" aria-hidden="true"></div>
+      <div class="ds-usermenu fr-settings">
+        <button class="ds-btn ghost sm" id="settings-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-pop" aria-label="ตั้งค่า" title="ตั้งค่า"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></svg><span class="fr-set-lbl">ตั้งค่า</span></button>
+        <div class="ds-pop fr-settings-pop" id="settings-pop" role="menu" aria-label="ตั้งค่าและระบบ" hidden>
+          <div class="fr-settings-head">ตั้งค่าและระบบ</div>
+          <a class="ds-nav-item" id="nav-projset" hidden href="#projset" data-page="projset" role="menuitem" title="โปรเจกต์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.5V8l2.5 1.5"/></svg><span class="ds-nav-label">โปรเจกต์</span></a>
+          <a class="ds-nav-item" href="#users" data-page="users" role="menuitem" title="ผู้ใช้ &amp; สิทธิ์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="6" r="2.3"/><path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4"/><path d="M10.5 3.9a2.2 2.2 0 0 1 0 4.2M12 9.9c1 .5 1.7 1.6 2 3.1"/></svg><span class="ds-nav-label">ผู้ใช้ &amp; สิทธิ์</span><b class="ds-nav-n" id="nav-users-n" hidden></b></a>
+          <a class="ds-nav-item" id="nav-audit" hidden href="#audit" data-page="audit" role="menuitem" title="บันทึกการใช้งาน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h9v11h-9z"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg><span class="ds-nav-label">บันทึกการใช้งาน</span></a>
+          <a class="ds-nav-item" href="#system" data-page="system" role="menuitem" title="ระบบ"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10"/><circle cx="6" cy="4" r="1.4"/><circle cx="10.5" cy="8" r="1.4"/><circle cx="5" cy="12" r="1.4"/></svg><span class="ds-nav-label">ระบบ</span></a>
+          <a class="ds-nav-item" href="#account" data-page="account" role="menuitem" title="บัญชีของฉัน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 13.5c.7-2.6 2.6-4 5-4s4.3 1.4 5 4"/></svg><span class="ds-nav-label">บัญชีของฉัน</span></a>
+        </div>
+      </div>
       <div class="ds-usermenu">
         <a class="ds-nav-n" id="acc-n" href="#users" hidden></a>
         <button class="ds-btn ghost sm" id="user-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="user-pop"><span id="user-face"></span><span id="user-name">บัญชี</span> <span class="ds-tag" id="user-role">-</span></button>
@@ -185,16 +196,6 @@
       <div class="fr-branch">
         <a class="ds-nav-item" href="#alarms" data-page="alarms" title="Alarm"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5c-2.2 0-3.6 1.7-3.6 3.8v2.9L3 11h10l-1.4-1.8V6.3C11.6 4.2 10.2 2.5 8 2.5zM6.6 12.8a1.5 1.5 0 0 0 2.8 0"/></svg><span class="ds-nav-label">Alarm</span><span class="ds-count" id="nav-alarm-count"></span></a>
         <a class="ds-nav-item" href="#workflows" data-page="workflows" title="กฎอัตโนมัติ"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h4v3H3zM9 9h4v3H9zM7 5.5h3v3.5M11 4v2M5 10v2"/></svg><span class="ds-nav-label">กฎอัตโนมัติ</span></a>
-      </div>
-    </div>
-    <div class="ds-nav-group" data-group="setup">
-      <button class="ds-nav-title" type="button" aria-expanded="true" title="ตั้งค่า"><svg class="ds-ico fr-tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg><span>ตั้งค่า</span></button>
-      <div class="fr-branch">
-        <a class="ds-nav-item" id="nav-projset" hidden href="#projset" data-page="projset" title="โปรเจกต์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.5V8l2.5 1.5"/></svg><span class="ds-nav-label">โปรเจกต์</span></a>
-        <a class="ds-nav-item" href="#users" data-page="users" title="ผู้ใช้ &amp; สิทธิ์"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="6" r="2.3"/><path d="M2 13c.4-2.2 2-3.4 4-3.4s3.6 1.2 4 3.4"/><path d="M10.5 3.9a2.2 2.2 0 0 1 0 4.2M12 9.9c1 .5 1.7 1.6 2 3.1"/></svg><span class="ds-nav-label">ผู้ใช้ &amp; สิทธิ์</span><b class="ds-nav-n" id="nav-users-n" hidden></b></a>
-        <a class="ds-nav-item" id="nav-audit" hidden href="#audit" data-page="audit" title="บันทึกการใช้งาน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h9v11h-9z"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg><span class="ds-nav-label">บันทึกการใช้งาน</span></a>
-        <a class="ds-nav-item" href="#system" data-page="system" title="ระบบ"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10"/><circle cx="6" cy="4" r="1.4"/><circle cx="10.5" cy="8" r="1.4"/><circle cx="5" cy="12" r="1.4"/></svg><span class="ds-nav-label">ระบบ</span></a>
-        <a class="ds-nav-item" href="#account" data-page="account" title="บัญชีของฉัน"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 13.5c.7-2.6 2.6-4 5-4s4.3 1.4 5 4"/></svg><span class="ds-nav-label">บัญชีของฉัน</span></a>
       </div>
     </div>
       <p class="fr-none" id="fr-none" hidden>ไม่พบ</p>
@@ -516,7 +517,7 @@
 <!-- ============ Gateway & การสื่อสาร ============ -->
 <div id="tab-gateway" class="tab-page" hidden>
   <section class="ds-panel" aria-labelledby="gwf-h">
-    <div class="ds-panel-head"><h2 id="gwf-h">อุปกรณ์ Gateway ในโปรเจกต์</h2><div class="ds-panel-tools"><span class="ds-hint" id="gwf-count"></span></div></div>
+    <div class="ds-panel-head"><h2 id="gwf-h">อุปกรณ์ Gateway ในโปรเจกต์</h2><div class="ds-panel-tools"><span class="ds-hint" id="gwf-count"></span><a class="ds-btn sm primary" id="gwf-key-btn" href="#setup">สร้าง / หมุนคีย์</a></div></div>
     <div class="ds-table-wrap"><table class="ds-table">
       <thead><tr><th>อุปกรณ์</th><th>ชนิด</th><th>บอร์ด</th><th>สถานะ</th><th class="num">ติดต่อล่าสุด</th><th>เฟิร์มแวร์</th><th></th></tr></thead>
       <tbody id="gwf-body"><tr><td colspan="7"><div class="ds-empty">กำลังโหลด…</div></td></tr></tbody>
@@ -593,7 +594,12 @@
             <label>ชื่ออุปกรณ์ <input id="qi-name" class="ds-input" maxlength="60" required></label>
             <label>Wi-Fi SSID <input id="qi-ssid" class="ds-input" maxlength="32" spellcheck="false" required></label>
             <label>Wi-Fi Password <input id="qi-pass" class="ds-input" type="password" maxlength="64" autocomplete="new-password"></label>
-            <button class="ds-btn primary" type="submit" id="qi-go">ติดตั้ง</button>
+            <div class="ds-btn-row">
+              <button class="ds-btn primary" type="submit" id="qi-go">ติดตั้งผ่าน USB</button>
+              <button class="ds-btn" type="button" id="qi-key-btn">ออกโทเคน (คีย์)</button>
+              <button class="ds-btn ghost" type="button" id="qi-serial-btn">Serial Monitor</button>
+            </div>
+            <div id="qi-key-box" hidden></div>
             <p class="ds-hint" id="qi-why" hidden></p>
             <progress id="qi-bar" max="1" value="0" hidden></progress>
             <pre id="qi-log" class="bd-log" hidden aria-live="polite"></pre>

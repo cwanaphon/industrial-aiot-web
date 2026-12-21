@@ -65,8 +65,10 @@
       const { data, error } = P.list.length > 1 ? await P.sb.from("projects").select("id").order("created_at").limit(1) : { data: [{ id }] };
       const owner = data?.[0]?.id;
       if (!error && owner) for (const k of old) {
-        if (!empty(read(`${k}:${owner}`))) continue;
-        try { localStorage.setItem(`${k}:${owner}`, read(k)); localStorage.removeItem(k); moved ||= owner === id; } catch { /* storage full: stays where it is */ }
+        const val = read(k);
+        if (empty(val)) { try { localStorage.removeItem(k); } catch { /* ignore */ } continue; }
+        if (!empty(read(`${k}:${owner}`))) { try { localStorage.removeItem(k); } catch { /* ignore */ } continue; }
+        try { localStorage.setItem(`${k}:${owner}`, val); localStorage.removeItem(k); moved ||= owner === id; } catch { /* storage full: stays where it is */ }
       }
     }
     if (read(KEY) !== id || (P.boot === id && !moved)) return false;

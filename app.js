@@ -184,6 +184,11 @@
     state.minutes = Number($("f-window").value);
     if (!state.machine) {                                      // no machine yet (new account / new project)
       if (state.channel) { window.Project.again(); return; }   // the last machine was deleted: no page may keep its values
+      state.latest = null;
+      for (const id of ["k-oee", "k-a", "k-p", "k-q", "k-kwh", "k-cost", "k-co2", "k-window", "k-a-sub", "k-p-sub", "k-q-sub", "k-kwh-sub", "k-cost-sub"]) {
+        if ($(id)) $(id).textContent = "-";
+      }
+      Object.values(state.charts).forEach((ch) => { ch.data.datasets[0].data = []; ch.data.datasets[1].data = []; ch.update("none"); });
       window.dispatchEvent(new CustomEvent("plc:empty", { detail: { sb } }));
       return;
     }

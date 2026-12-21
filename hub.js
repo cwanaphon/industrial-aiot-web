@@ -303,7 +303,7 @@
   // ---------------- opening ----------------
   function show(on) { $("hub-view").hidden = !on; $("app-view").inert = on; }
   async function enter(id, page = HOME) {
-    if (!H.done && id !== window.Project.boot) return await window.Project.reopen(id, page);      // another project was open: the page loads again
+    if (id !== window.Project.boot) return await window.Project.reopen(id, page);      // always reboot cleanly when switching or creating a project so zero state leaks
     window.Project.use(id);
     sessionStorage.setItem(OPEN, "1");
     H.gone = false;

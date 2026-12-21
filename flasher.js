@@ -54,10 +54,12 @@
     return CHIPS[key] ? key : null;
   }
 
+  async function loadEsptool() { return await import(ESPTOOL); }
+
   /** Writes the firmware. chip = the chip of the design, log(text) for progress lines, progress(0..1).
    *  Returns { chip, version, known }: known = ports that were there before, for writeSettings(). */
   async function flash(port, { chip = "", log = () => {}, progress = () => {} } = {}) {
-    const { ESPLoader, Transport } = await import(ESPTOOL);
+    const { ESPLoader, Transport } = await loadEsptool();
     let firmware = CHIPS[chip] ? await loadFirmware(chip) : null;   // before the board is stopped
     const known = await granted();
     const transport = new Transport(port, false);
@@ -271,5 +273,148 @@
     }
   }
 
-  window.AiotFlasher = { supported, requestPort, flash, writeSettings, monitor, chipKey };
+  /** Flashes a user-supplied compiled .bin directly to an ESP32 over USB (Web Serial + esptool-js). */
+  async function flashBin(port, bytes, { address = 0x10000, chip = "", eraseAll = false, log = () => {}, progress = () => {} } = {}) {
+    const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || 0);
+    if (!data.length) throw new Error($t("ไฟล์ .bin ว่างเปล่า"));
+    const { ESPLoader, Transport } = await loadEsptool();
+    const transport = new Transport(port, false);
+    const terminal = { clean() {}, writeLine: (t) => log(String(t)), write: () => {} };
+    const loader = new ESPLoader({ transport, baudrate: BAUD_FLASH, terminal });
+    let connected = false;
+    try {
+      let description;
+      try { description = String(await loader.main()); } catch (e) {
+        const m = e?.message || String(e);
+        throw new Error(/open/i.test(m) ? $t("เปิดพอร์ต USB ไม่ได้ ปิดโปรแกรมอื่นที่ใช้พอร์ตนี้อยู่แล้วทำใหม่") : $t`ต่อกับบอร์ดไม่ได้ (${m}) · กดปุ่ม BOOT ค้าง กด RESET หนึ่งครั้ง ปล่อย BOOT แล้วทำใหม่`);
+      }
+      connected = true;
+      const found = chipKey(loader.chip?.CHIP_NAME, description);
+      log($t("พบชิป: ") + description);
+      if (chip && found && found !== chip) log($t`คำเตือน: บอร์ดเป็น ${CHIPS[found]} (ผังเลือก ${CHIPS[chip] || chip})`);
+      log($t`กำลังเขียนไฟล์ ${(data.length / 1024).toFixed(0)} KB ที่ 0x${Number(address).toString(16).toUpperCase()}…`);
+      await loader.writeFlash({
+        fileArray: [{ data, address: Number(address) }],
+        flashMode: "keep", flashFreq: "keep", flashSize: "keep", eraseAll: !!eraseAll, compress: true,
+        reportProgress: (_i, sent, of) => progress(Math.min(1, of ? sent / of : 0)),
+      });
+      progress(1);
+      log($t("เขียนไฟล์ลงบอร์ดเสร็จแล้ว กำลังรีเซ็ตบอร์ด…"));
+      return { chip: found, description };
+    } finally {
+      if (connected) try { await loader.after("hard_reset"); } catch (e) { /* reset on unplug/button */ }
+      try { await transport.disconnect(); } catch (e) { /* already closed */ }
+    }
+  }
+
+  /** Interactive live Web Serial Monitor session (streaming read, send command, DTR/RTS reset, clean close). */
+  async function openSerial(port, { baudRate = BAUD_RUN, onData = () => {}, onLine = () => {}, onClose = () => {} } = {}) {
+    if (!supported()) throw new Error($t("เบราว์เซอร์นี้ต่อ USB ไม่ได้ ใช้ Chrome หรือ Edge บนคอมพิวเตอร์"));
+    if (!port.readable) await port.open({ baudRate: Number(baudRate) || BAUD_RUN });
+    const enc = new TextEncoder(), dec = new TextDecoder();
+    const signals = async (dtr, rts) => { try { await port.setSignals({ dataTerminalReady: dtr, requestToSend: rts }); } catch (e) { /* unsupported */ } };
+    if (inside(port)) await (usbOf(port).usbProductId === USB_JTAG ? signals(false, false) : signals(true, true));
+    const reader = port.readable.getReader();
+    const writer = port.writable.getWriter();
+    writer.closed.catch(() => {});
+    let closed = false, buf = "";
+    const pump = (async () => {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const chunk = dec.decode(value, { stream: true });
+          if (chunk) {
+            onData(chunk);
+            buf += chunk;
+            for (let i; (i = buf.indexOf("\n")) >= 0; buf = buf.slice(i + 1)) onLine(buf.slice(0, i).replace(/\r$/, ""));
+          }
+        }
+      } catch (e) { /* disconnected */ }
+      if (!closed) { closed = true; onClose(); }
+    })();
+    return {
+      port,
+      get closed() { return closed; },
+      async write(text) { if (!closed) await writer.write(enc.encode(String(text))); },
+      async restart() {
+        if (closed) return;
+        await signals(false, false); await sleep(60);
+        await signals(false, true); await sleep(120);
+        await signals(false, false);
+        if (inside(port)) await (usbOf(port).usbProductId === USB_JTAG ? signals(false, false) : signals(true, true));
+      },
+      async close() {
+        if (closed) return;
+        closed = true;
+        try { await reader.cancel(); } catch (e) { /* ignore */ }
+        await pump;
+        try { reader.releaseLock(); } catch (e) { /* ignore */ }
+        try { writer.releaseLock(); } catch (e) { /* ignore */ }
+        try { await port.close(); } catch (e) { /* ignore */ }
+        onClose();
+      },
+    };
+  }
+
+  /** Uploads a MicroPython script directly to main.py over Web Serial Raw REPL (ESP32 MicroPython / RP2040). */
+  async function uploadMicroPython(port, code, { baudRate = BAUD_RUN, filename = "main.py", log = () => {}, progress = () => {} } = {}) {
+    let acc = "";
+    const session = await openSerial(port, { baudRate, onData: (s) => { acc += s; } });
+    const waitText = async (needle, ms = 2500) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        if (acc.includes(needle)) return true;
+        await sleep(40);
+      }
+      return false;
+    };
+    try {
+      log($t("กำลังเชื่อมต่อ MicroPython REPL…"));
+      await session.write("\r\x03\x03");
+      await sleep(200);
+      acc = "";
+      await session.write("\r\x01"); // Ctrl+A: enter Raw REPL
+      if (!(await waitText("raw REPL", 2500))) {
+        await session.restart();
+        await sleep(600);
+        await session.write("\r\x03\x03");
+        await sleep(200);
+        acc = "";
+        await session.write("\r\x01");
+        if (!(await waitText("raw REPL", 3000))) throw new Error($t("ไม่พบ MicroPython REPL บนพอร์ตนี้ · ตรวจว่าบอร์ดติดตั้งเฟิร์มแวร์ MicroPython แล้ว"));
+      }
+      const bytes = new TextEncoder().encode(String(code || ""));
+      let binStr = "";
+      for (let i = 0; i < bytes.length; i++) binStr += String.fromCharCode(bytes[i]);
+      const b64 = btoa(binStr);
+      const chunks = [];
+      for (let i = 0; i < b64.length; i += 384) chunks.push(b64.slice(i, i + 384));
+      const execRaw = async (cmd) => {
+        acc = "";
+        await session.write(cmd + "\x04");
+        if (!(await waitText("\x04>", 4000))) throw new Error($t("บอร์ดไม่ตอบระหว่างเขียนไฟล์"));
+        const errPart = acc.split("\x04")[1] || "";
+        if (errPart.trim()) throw new Error(errPart.trim());
+      };
+      const safeName = String(filename || "main.py").replace(/[^A-Za-z0-9._-]/g, "_");
+      log($t`กำลังเขียน ${safeName} (${bytes.length} ไบต์)…`);
+      await execRaw(`import ubinascii\n_f=open('${safeName}','wb')`);
+      for (let i = 0; i < chunks.length; i++) {
+        await execRaw(`_f.write(ubinascii.a2b_base64('${chunks[i]}'))`);
+        progress((i + 1) / Math.max(1, chunks.length));
+      }
+      await execRaw(`_f.close()\ndel _f`);
+      progress(1);
+      log($t`อัปโหลด ${safeName} เสร็จแล้ว กำลังรีบูตบอร์ด…`);
+      await session.write("\x02"); // Ctrl+B: exit Raw REPL
+      await sleep(80);
+      await session.write("\x04"); // Ctrl+D: soft reboot to run main.py
+      await sleep(150);
+    } finally {
+      await session.close();
+    }
+  }
+
+  window.AiotFlasher = { supported, requestPort, flash, flashBin, uploadMicroPython, openSerial, writeSettings, monitor, chipKey };
 })();

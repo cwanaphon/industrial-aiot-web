@@ -10,14 +10,14 @@
   const shown = () => tab.dataset.view === "pins" && !tab.hidden && st.mode === "board";
   const option = (v, text, on, off) => `<option value="${esc(v)}"${on ? " selected" : ""}${off ? " disabled" : ""}>${esc(text)}</option>`;
 
-  // ---------------- functions: one class per kind of signal, with the part that stands for it at first ----------------
-  const CLASS = [["di", "Digital input", "button"], ["do", "Digital output", "relay"], ["ai", "Analog input", "pot"], ["data", $t("เซนเซอร์ดิจิทัล"), "dht22"], ["i2c", "I²C", "bme280"], ["spi", "SPI", "max6675"], ["uart", "UART", "pzem"]];
+  // ---------------- functions: one class per kind of signal, with generic raw GPIO as clean defaults ----------------
+  const CLASS = [["di", "Digital input", "gpio_in"], ["do", "Digital output", "gpio_out"], ["ai", "Analog input", "gpio_adc"], ["data", $t("เซนเซอร์ดิจิทัล"), "dht22"], ["i2c", "I²C", "bme280"], ["spi", "SPI", "max6675"], ["uart", "UART", "pzem"]];
   const CAP_OF = { di: ["DI"], do: ["DO"], ai: ["ADC1", "ADC2"], data: ["DI", "DO"], i2c: ["I2C"], spi: ["SPI"], uart: ["UART"] };
   const signals = (type) => { const d = PARTS[type]; return d.variants[d.defaultVariant].pins.filter((p) => p.type === "signal"); };
   function classOf(type) {
     const kinds = signals(type).map((p) => p.kind), has = (...k) => kinds.some((x) => k.includes(x));
     if (PARTS[type].modes) return "do";
-    return has("analog") ? "ai" : has("sda", "scl") ? "i2c" : has("sck", "mosi", "miso", "cs") ? "spi" : has("urx", "utx") ? "uart" : kinds.every((k) => k === "in" || k === "pulse") ? "di" : "data";
+    return has("analog") ? "ai" : has("sda", "scl") ? "i2c" : has("sck", "mosi", "miso", "cs") ? "spi" : has("urx", "utx") ? "uart" : kinds.every((k) => k === "in" || k === "inAny" || k === "pulse") ? "di" : "data";
   }
   const known = Object.keys(PARTS).filter((t) => { const fw = HW.fwOf ? HW.fwOf(t) : t; return fw === "multi" || HR.FW_TYPES.has(fw); });
   /** GPIO of a shared line (I2C, SPI): the one in use, else the default of the board */
@@ -67,7 +67,9 @@
     const device = shared ? `<span class="pn-shared" title="${esc(users.map((u) => PARTS[u.p.type].name).join(" · "))}">${esc(users.map((u) => PARTS[u.p.type].short || PARTS[u.p.type].name).join(" · "))}</span>`
       : lead ? $t`<select data-pn="type" aria-label="อุปกรณ์ที่ ${label}" data-fk="${h.key}|type">${typeOptions([...new Set([p.type, ...types.filter((x) => classOf(x) === cls)])], p.type)}</select>` : `<span class="pn-shared">${esc(PARTS[p.type].short || PARTS[p.type].name)}</span>`;
     const tag = t && !shared && lead ? $t`<input data-pn="name" data-i="${i}" value="${esc(t.name)}" aria-label="ชื่อของ ${label}" data-fk="${h.key}|name">` : "";
-    const live = t && !shared && lead ? `<span class="io-live none" data-live="${esc(p.uid)}|${i}" data-side="${PARTS[p.type].modes ? "out" : "in"}">-</span>` : "";
+    const isOut = !!PARTS[p.type].modes && t?.type === "bool";
+    const testBtns = isOut && !shared && lead ? `<span class="pn-test" role="group" aria-label="${esc($t`ทดสอบ ${label}`)}"><button type="button" class="ds-btn sm ghost" data-pn-test="1" data-key="${esc(t.key)}" title="${esc($t("ทดสอบเปิดขา"))}">ON</button><button type="button" class="ds-btn sm ghost" data-pn-test="0" data-key="${esc(t.key)}" title="${esc($t("ทดสอบปิดขา"))}">OFF</button></span>` : "";
+    const live = t && !shared && lead ? `<span class="pn-live-wrap"><span class="io-live none" data-live="${esc(p.uid)}|${i}" data-side="${PARTS[p.type].modes ? "out" : "in"}">-</span>${testBtns}</span>` : "";
     return `<tr data-key="${esc(h.key)}" data-uid="${esc(p.uid)}" class="used${st.selected === p.uid ? " sel" : ""}${mark ? " " + mark.level : ""}"${mark ? ` title="${esc(mark.text)}"` : ""}>${head}
       <td>${fn}</td><td>${device}${shared || !lead ? `<em>${esc(pin.name)}</em>` : ""}</td><td>${tag}</td><td>${live}</td>
       <td class="io-del">${$t`<button class="ds-btn sm ghost" type="button" data-pn-free aria-label="ล้างหน้าที่ของ ${label}" title="ล้าง">✕</button>`}</td></tr>`;
@@ -117,10 +119,28 @@
     if (!users.length) return;
     B.edit(() => { for (const u of shared ? users : users.slice(0, 1)) B.remove(u.p.uid); });
   }
+  async function testOutput(uid, key, on) {
+    const p = B.itemOf(uid);
+    if (!p) return;
+    const d = st.devices[0], online = d?.last_seen_at && Date.now() - Date.parse(d.last_seen_at) < 30000;
+    const savedRemote = d?.node_config?.parts?.some((x) => x.mode === "remote" && (x.keys || []).includes(key));
+    if (!window.Sim?.on && online && savedRemote && window.OutCmd && window.Project?.sb) {
+      const err = await window.OutCmd.press(window.Project.sb, d.gateway_id, key, on);
+      if (err) DS.toast($t("สั่งไม่สำเร็จ: ") + err.message, "error", 6000);
+      else DS.toast(`${key}: ${on ? "ON" : "OFF"}`, "ok", 2000);
+      return;
+    }
+    if (p.mode !== "remote") { B.edit(() => { p.mode = "remote"; }); }
+    if (window.Sim && !window.Sim.on) window.Sim.start("sim");
+    window.Sim?.set?.(key, on);
+    window.IoTable?.paintLive();
+  }
   view.addEventListener("click", (e) => {
+    const tb = e.target.closest("[data-pn-test]");
+    if (tb) { const uid = tb.closest("[data-uid]")?.dataset.uid; if (uid) testOutput(uid, tb.dataset.key, tb.dataset.pnTest === "1"); return; }
     const h = B.curBoard().HEADER.get(keyOf(e.target)), uid = e.target.closest("[data-uid]")?.dataset.uid;
     if (h && e.target.closest("[data-pn-free]")) { free(h); return; }
-    if (uid && !e.target.closest("select, input")) B.select(uid);
+    if (uid && !e.target.closest("select, input, button")) B.select(uid);
   });
   view.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); e.target.blur(); }

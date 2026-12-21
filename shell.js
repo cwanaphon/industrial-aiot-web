@@ -189,15 +189,44 @@
   setInterval(loadAlarms, 60000);
   window.addEventListener("plc:alarms-changed", () => { loadAlarms(); });
 
-  // ---------------- AI drawer, user menu, mobile nav ----------------
+  // ---------------- AI drawer, settings menu, user menu, mobile nav ----------------
   const ai = DS.drawer($("ai-drawer"));
   $("ai-btn").addEventListener("click", ai.open);
   const pop = $("user-pop"), ub = $("user-btn");
-  const setPop = (open) => { pop.hidden = !open; ub.setAttribute("aria-expanded", open ? "true" : "false"); };
+  const spop = $("settings-pop"), sbBtn = $("settings-btn");
+  const setPop = (open) => { pop.hidden = !open; ub.setAttribute("aria-expanded", open ? "true" : "false"); if (open) setSettings(false); };
+  const setSettings = (open, focus) => {
+    if (!spop || !sbBtn) return;
+    spop.hidden = !open;
+    sbBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      setPop(false);
+      if (focus) {
+        const items = [...spop.querySelectorAll("a:not([hidden])")];
+        (focus === "last" ? items.at(-1) : items[0])?.focus();
+      }
+    }
+  };
   ub.addEventListener("click", (e) => { e.stopPropagation(); setPop(pop.hidden); });
+  sbBtn?.addEventListener("click", (e) => { e.stopPropagation(); setSettings(spop.hidden, e.detail === 0 ? "first" : ""); });
+  sbBtn?.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setSettings(true, e.key === "ArrowUp" ? "last" : "first"); }
+  });
+  spop?.addEventListener("click", (e) => { if (e.target.closest("a")) setSettings(false); });
+  spop?.addEventListener("keydown", (e) => {
+    const items = [...spop.querySelectorAll("a:not([hidden])")], at = items.indexOf(document.activeElement);
+    if (!items.length) return;
+    const to = { ArrowDown: (at + 1) % items.length, ArrowUp: (at - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); items[to].focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); setSettings(false); sbBtn.focus(); }
+    else if (e.key === "Tab") setSettings(false);
+  });
   $("user-account-link")?.addEventListener("click", () => setPop(false));
-  document.addEventListener("click", (e) => { if (!pop.hidden && !pop.contains(e.target)) setPop(false); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setPop(false); });
+  document.addEventListener("click", (e) => {
+    if (!pop.hidden && !pop.contains(e.target) && !ub.contains(e.target)) setPop(false);
+    if (spop && !spop.hidden && !spop.contains(e.target) && !sbBtn.contains(e.target)) setSettings(false);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { setPop(false); setSettings(false); } });
   DS.navToggle($("app-view"), $("menu-btn"));
 
   window.Shell = { PAGES, get page() { return S.page; }, get machine() { return S.machine; }, get machines() { return S.machines; }, get row() { return S.row; }, stateChip };

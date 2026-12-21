@@ -175,7 +175,7 @@
   const undo = () => stepBack(st.undo, st.redo, $t("ไม่มีขั้นให้ย้อน"), $t("ย้อนกลับหนึ่งขั้น"));
   const redo = () => stepBack(st.redo, st.undo, $t("ไม่มีขั้นให้ทำซ้ำ"), $t("ทำซ้ำหนึ่งขั้น"));
   function saveLocal() {
-    if (!st.ready) return;
+    if (!st.ready || (window.Project && !window.Project.boot && window.Project.enabled)) return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         v: 4, setup: st.setup, mode: st.mode, boardId: st.boardId, plcId: st.plcId, customPlc: st.customPlc,
@@ -1924,7 +1924,7 @@
 
   // ---------------- start ----------------
   function start(draft) {
-    if (!restoreDraft(draft) && !window.Project?.boot) blinkDesign();      // a new project starts with the board alone
+    restoreDraft(draft);                                                    // new projects start clean with zero pre-filled parts
     st.ready = true;
     $("bd-read").value = st.readMs; $("bd-blinkms").value = st.blinkMs; $("bd-send").value = st.sendMs;
     syncModeUI();

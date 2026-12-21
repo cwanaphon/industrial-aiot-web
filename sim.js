@@ -206,15 +206,16 @@
     if (!S.on || !S.snap) {
       if (S.lastSvg || layer.firstChild) { layer.innerHTML = ""; S.lastSvg = ""; }
       const svg = $("bd-svg");
-      svg?.classList.remove("sim", "sim-led");
+      svg?.classList.remove("sim", "sim-sym", "sim-led");
       return;
     }
     const scene = B.hooks.scene?.();
+    const look = B.look || window.HwArt?.style || "symbol";
     const nextSvg = V ? V.render({
       items: B.items(),
       isPlc: plc(),
       live: live(),
-      look: B.look || window.HwArt?.style || "symbol",
+      look,
       scene,
       snap: S.snap,
       plcRules: plc() ? B.curPlc() : null,
@@ -229,6 +230,7 @@
     }
     const svg = $("bd-svg");
     svg?.classList.toggle("sim", S.on);
+    svg?.classList.toggle("sim-sym", S.on && look === "symbol" && !!V);
     svg?.classList.toggle("sim-led", S.on && !plc() && !!S.snap.boardState?.ledOn);
   }
 
@@ -291,7 +293,7 @@
       cpuBtn.disabled = !pwr;
     }
     if (autoBtn) {
-      autoBtn.hidden = !isSim;
+      autoBtn.hidden = !isSim || plc();
       autoBtn.textContent = S.autoLogic ? $t("ลอจิกอัตโนมัติ") : $t("บังคับมือ");
       autoBtn.setAttribute("aria-pressed", String(S.autoLogic));
     }
@@ -432,11 +434,6 @@
 
   async function output(key, on) {
     if (sourceOf(key) === "web") {
-      // If PLC Auto-Ladder is actively driving this output, switch cleanly to Manual Force so the user's click works immediately
-      if (plc() && S.autoLogic && S.snap?.drivenBy?.get(key) === "auto") {
-        S.autoLogic = false;
-        DS.toast($t("สลับเป็นโหมดบังคับมือเพื่อสั่งเอาต์พุตตรง"), "info");
-      }
       // On PLC VFD FWD/REV or Dual Solenoid, automatically clear the opposite coil for clean UX
       if (plc() && on) {
         const m = S.snap?.meta?.get(key);

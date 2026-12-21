@@ -35,7 +35,7 @@
     float: (nc) => contact(nc, null, l("M0 -9V-16", INK, 2.4) + o(0, -24, 8) + l("M-18 -24H-8M8 -24H18", INK, 2.4)),
     press: (nc) => contact(nc, null, l("M0 -9V-18", INK, 2.4) + l("M-13 -18A13 13 0 0 1 13 -18Z")),
     flow: (nc) => contact(nc, null, l("M0 -9V-30L14 -24L0 -18", INK, 2.4)),
-    therm: () => NC + l("M2 -8V-16M-10 -16H2V-24H14V-16H2", INK, 2.4),
+    therm: (nc) => (nc === false ? NO : NC) + l("M2 -8V-16M-10 -16H2V-24H14V-16H2", INK, 2.4),
     reed: (nc) => contact(nc, null, `<rect x="-30" y="-27" width="60" height="38" rx="18" fill="none" stroke="${ACC}" stroke-width="2.4"/>`),
     pulse: () => NO + l("M-18 -26H-8V-34H4V-26H18", ACC, 2.4),
     coil: () => l("M-46 0H-20M20 0H46") + box(-20, -15, 40, 30),
@@ -97,11 +97,14 @@
     psu: () => box(-34, -24, 68, 48) + l("M-34 24L34 -24") + t(-17, -5, "~", 24) + l("M6 10H26M6 17H26", ACC),
     loop: (_, s) => o(0, 0, 28) + t(0, -2, s, 17) + t(0, 15, "mA", 12, "middle", ACC),
     hmi: () => box(-40, -26, 80, 52, 4) + l("M-28 10V-2M-16 10V-12M-4 10V2", ACC, 5) + o(22, -8, 8) + l("M12 12H32"),
+    gout: () => box(-32, -20, 44, 40, 6) + t(-10, 7, "DO", 16) + l("M12 0H34M26 -8L36 0L26 8", ACC, 3),
+    gin: () => l("M-36 0H-14M-22 -8L-12 0L-22 8", ACC, 3) + box(-12, -20, 44, 40, 6) + t(10, 7, "DI", 16),
     chip: () => box(-24, -20, 48, 40, 3) + l("M-34 -10H-24M-34 0H-24M-34 10H-24M24 -10H34M24 0H34M24 10H34"),
   };
 
   // ---------------- what stands for what: [glyph, text, "2" = two terminals on one line, NC as delivered] ----------------
   const PARTS = {
+    gpio_out: ["gout"], gpio_in: ["gin"], gpio_adc: ["adc", "GPIO"],
     led: ["led", "", 2], relay: ["relay"], relay2: ["relay", "×2"], relay4: ["relay", "×4"], relay8: ["relay", "×8"], ssr: ["ssr"], mosfet: ["fet"], buzzer: ["horn"],
     button: ["push", "", 2], toggle: ["turn", "", 2], reed: ["reed", "", 2], limit: ["limit", "", 2], estop: ["mushroom", "", 2], float_sw: ["float", "", 2], rain_gauge: ["pulse", "", 2], ntc: ["ntc", "", 2],
     pot: ["pot"], ldr: ["light", "LDR"], soil: ["drop", "%"], pir: ["motion", "PIR"], radar: ["motion", "24 GHz"], ir_obs: ["photo"], line: ["photo"], touch: ["prox"], vibration: ["vib"], hall: ["hall"], flame: ["flame"], sound: ["mic"],
@@ -128,12 +131,14 @@
   /** pins: [{ name, dir }], k: scale -> the interface of HwArt.part */
   function symbol(def, pins, k, nc, title) {
     const [g, text = "", two, arg] = def || ["chip", ""], glyph = (G[g] || G.chip)(nc, arg ?? text);
-    let s = "", w, h;
+    let s = "", w, h, gx, gy;
     const at = [], dir = pins[0]?.dir || "B";
-    if (two === 2 && pins.length === 2 && pins.every((p) => pinText(p.name).length < 6) && pins.every((p) => p.dir === dir) && dir !== "R") {
+    const isTwo = two === 2 && pins.length === 2 && pins.every((p) => pinText(p.name).length < 6) && pins.every((p) => p.dir === dir) && dir !== "R";
+    if (isTwo) {
       w = 132; h = 74;
       const y = dir === "B" ? 44 : 38, x = [20, 112], tip = dir === "B" ? h + LEAD : -LEAD;
-      s = `<rect x="0" y="0" width="${w}" height="${h}" rx="4" fill="${BG}" fill-opacity=".01"/><g transform="translate(66 ${y})">${glyph}</g>` + x.map((q) => l(`M${q} ${y}V${tip}`)).join("");
+      gx = 66; gy = y;
+      s = `<rect x="0" y="0" width="${w}" height="${h}" rx="4" fill="${BG}" fill-opacity=".01"/><g class="sy-glyph" transform="translate(${gx} ${gy})">${glyph}</g>` + x.map((q) => l(`M${q} ${y}V${tip}`)).join("");
       pins.forEach((p, i) => { at.push({ name: p.name, x: x[i], y: tip, dir }); s += t(x[i] + (i ? 7 : -7), dir === "B" ? h + 20 : -12, pinText(p.name), 15, i ? "start" : "end"); });
     } else {
       const side = (d) => pins.filter((p) => p.dir === d), row = { T: side("T"), B: side("B"), R: side("R") }, len = (q) => pinText(q.name).length * 9.4 + 12;
@@ -142,7 +147,8 @@
       w = Math.max(124, Math.max(row.T.length, row.B.length) * STEP + 26, 116 + right);
       h = top + bot + Math.max(gh, row.R.length * STEP + 12);
       const cx = row.R.length ? (w - right) / 2 : w / 2, cy = top + (h - top - bot) / 2 - (gh > 84 ? 9 : 0);
-      s = box(0, 0, w, h, 3) + `<g transform="translate(${n(cx)} ${n(cy)})">${glyph}</g>` + (gh > 84 ? t(cx, cy + 52, text, text.length > 8 ? 14 : 16, "middle", ACC) : "");
+      gx = cx; gy = cy;
+      s = box(0, 0, w, h, 3) + `<g class="sy-glyph" transform="translate(${n(cx)} ${n(cy)})">${glyph}</g>` + (gh > 84 ? t(cx, cy + 52, text, text.length > 8 ? 14 : 16, "middle", ACC) : "");
       for (const d of ["T", "B"]) row[d].forEach((p, i) => {
         const x = n(w / 2 + (i - (row[d].length - 1) / 2) * STEP), y = d === "B" ? h : 0, tip = d === "B" ? h + LEAD : -LEAD;
         s += l(`M${x} ${n(y)}V${n(tip)}`) + `<g transform="rotate(-90 ${x} ${n(d === "B" ? h - 7 : 7)})">${t(x, (d === "B" ? h - 7 : 7) + 5.5, pinText(p.name), 15.5, d === "B" ? "start" : "end")}</g>`;
@@ -155,7 +161,12 @@
       });
     }
     const z = (v) => n(v * k), has = (d) => at.some((p) => p.dir === d);
-    return { w: z(w), h: z(h), svg: `<g transform="scale(${k})">${s}</g>`, pins: at.map((p) => ({ ...p, x: z(p.x), y: z(p.y) })), top: has("T") ? z(LEAD) : 0, bot: has("B") ? z(LEAD) : 0, over: [0, has("R") ? z(LEAD) : 0], title };
+    return {
+      w: z(w), h: z(h), svg: `<g transform="scale(${k})">${s}</g>`,
+      pins: at.map((p) => ({ ...p, x: z(p.x), y: z(p.y) })),
+      top: has("T") ? z(LEAD) : 0, bot: has("B") ? z(LEAD) : 0, over: [0, has("R") ? z(LEAD) : 0], title,
+      sym: { g, cx: gx, cy: gy, k, text, arg: arg ?? text, two: isTwo ? 2 : 0, nc: !!nc, w, h },
+    };
   }
 
   const pic = { part: H.part, device: H.device, board: H.board, resistor: H.prim.resistor, plc: H.plc, rail: H.rail, adapter: H.adapter, psu24: H.psu24 };
@@ -165,8 +176,8 @@
     if (!d) return null;
     const k = d.variants[vk] ? vk : d.defaultVariant, id = `p/${type}/${k}`;
     if (!cache.has(id)) {
-      if (type === "led_builtin") cache.set(id, { w: 150, h: 84, svg: `<g transform="translate(75 46)">${G.led()}</g>`, pins: [], top: 0, over: [0, 0] });
-      else cache.set(id, symbol(PARTS[type], d.variants[k].pins.filter((p) => p.type !== "nc").map((p) => ({ name: p.name, dir: "B" })), 1.15, /(^|_)nc($|_)/.test(k)));
+      if (type === "led_builtin") cache.set(id, { w: 150, h: 84, svg: `<g class="sy-glyph" transform="translate(75 46)">${G.led()}</g>`, pins: [], top: 0, over: [0, 0], sym: { g: "led", cx: 75, cy: 46, k: 1, text: "", arg: "", two: 0, nc: false, w: 150, h: 84 } });
+      else cache.set(id, symbol(PARTS[type], d.variants[k].pins.filter((p) => p.type !== "nc").map((p) => ({ name: p.name, dir: "B" })), 1.15, type === "estop" || /(^|_)nc($|_)/.test(k)));
     }
     return cache.get(id);
   }
@@ -176,7 +187,8 @@
     const k = d.variants[vk] ? vk : d.def, id = `d/${key}/${k}`;
     if (!cache.has(id)) {
       const wired = (d.variants[k]?.pins || d.pins || []).filter((p) => p.k !== "nc").map((p) => p.n);
-      cache.set(id, symbol(DEVICES[key], g.pins.filter((p) => wired.includes(p.name)).map((p) => ({ name: p.name, dir: p.dir })), 2.1, /(^|_)nc($|_)/.test(k)));
+      const isNc = !!(d.variants[k]?.nc ?? d.nc ?? /(^|_)nc($|_)/.test(k));
+      cache.set(id, symbol(DEVICES[key], g.pins.filter((p) => wired.includes(p.name)).map((p) => ({ name: p.name, dir: p.dir })), 2.1, isNc));
     }
     return cache.get(id);
   }

@@ -119,10 +119,12 @@
     if (!B.busy) {
       const why = login || (!window.AiotFlasher?.supported() ? $t("ต่อ USB ได้ใน Chrome หรือ Edge บนคอมพิวเตอร์") : "");
       for (const id of ["qi-go", "bd-install-btn", "bd-setonly-btn", "bd-monitor-btn"]) $(id).disabled = !!why;
+      if ($("qi-key-btn")) $("qi-key-btn").disabled = !!login;
       $("qi-why").hidden = !why; $("qi-why").textContent = why;
       const own = st.devices[0];                              // one project = one board: an installed one keeps its name
       $("qi-name").readOnly = !!own;
       if (own) $("qi-name").value = own.gateway_id; else if (!named && document.activeElement !== $("qi-name")) $("qi-name").value = B.nextDeviceId();
+      if ($("qi-key-btn")) $("qi-key-btn").textContent = own ? $t("ออกโทเคนใหม่") : $t("ออกโทเคน (คีย์)");
     }
     if (plc) {
       const own = W.gw, why = login || (!machineId() ? $t("ยังไม่ได้เลือกรุ่น") : "");
@@ -191,7 +193,38 @@
     drawInstall();
   });
   /** a key or a password does not stay on a page that was left */
-  function forget() { $("wz-gw-key").hidden = true; $("wz-gw-key").textContent = ""; if (!B.busy) $("qi-pass").value = ""; }
+  function forget() {
+    $("wz-gw-key").hidden = true; $("wz-gw-key").textContent = "";
+    if ($("qi-key-box")) { $("qi-key-box").hidden = true; $("qi-key-box").textContent = ""; }
+    if (!B.busy) $("qi-pass").value = "";
+  }
+  $("qi-serial-btn")?.addEventListener("click", () => {
+    location.hash = "#code";
+    setTimeout(() => document.getElementById("cg-ser-connect")?.focus(), 120);
+  });
+  $("qi-key-btn")?.addEventListener("click", async () => {
+    if (!window.Project?.sb || !window.Project?.id) { DS.toast($t("เข้าสู่ระบบก่อน"), "info"); return; }
+    if (!B.canEng()) { DS.toast($t("เฉพาะ Engineer ขึ้นไป"), "info"); return; }
+    const own = st.devices[0], rawName = $("qi-name").value.trim(), id = own ? own.gateway_id : B.deviceIdOf(rawName || B.nextDeviceId());
+    if (own && !(await DS.confirm({ title: $t`ออกโทเคนใหม่ให้ ${id}?`, body: $t("โทเคนเดิมของบอร์ดนี้จะหยุดทำงานทันที"), okText: $t("ออกโทเคน"), danger: true }))) return;
+    if (!own && !(await DS.confirm({ title: $t`ออกโทเคนให้ ${id}`, body: $t("โทเคนแสดงครั้งเดียว เก็บไว้ใส่ในบอร์ด"), okText: $t("ออกโทเคน") }))) return;
+    const btn = $("qi-key-btn");
+    btn.disabled = true;
+    try {
+      let mid = machineId();
+      if (!mid) mid = await window.Board.keep(st.boardId);
+      const { data, error } = await window.Project.sb.rpc("create_device_token", { p_device_id: id, p_machine_id: mid, p_label: rawName || "ESP32 AiotNode" });
+      if (error) { DS.toast($t("สร้างโทเคนไม่สำเร็จ: ") + error.message, "error", 8000); return; }
+      const box = $("qi-key-box");
+      box.hidden = false;
+      box.innerHTML = $t`<h3>โทเคนบอร์ด (แสดงครั้งเดียว)</h3><div class="ds-input-unit"><input class="ds-input ds-key-input" readonly aria-label="โทเคน"><button class="ds-btn" type="button">คัดลอก</button></div><p class="ds-hint">Serial Monitor 115200: <code>set token …</code> · <code>reload</code></p>`;
+      const f = box.querySelector("input");
+      f.value = String(data || "");
+      box.querySelector("button").addEventListener("click", async () => { try { await navigator.clipboard.writeText(f.value); DS.toast($t("คัดลอกแล้ว"), "ok"); } catch { f.select(); } });
+      await B.loadDevices();
+      drawInstall();
+    } finally { btn.disabled = false; }
+  });
   $("wz-code-go").addEventListener("click", () => { location.hash = "#code"; });
   $("bd-go-install").addEventListener("click", () => go("install"));
 

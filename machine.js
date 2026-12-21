@@ -21,6 +21,13 @@
     }
     render();
   });
+  window.addEventListener("plc:empty", () => {
+    Object.assign(M, { machine: null, tags: [], row: null });
+    if ($("mv-readouts")) $("mv-readouts").innerHTML = "";
+    if ($("mv-model")) $("mv-model").textContent = "";
+    if ($("mv-alarm")) { $("mv-alarm").hidden = true; $("mv-alarm").innerHTML = ""; }
+    if ($("mv-age")) $("mv-age").textContent = "-";
+  });
   window.addEventListener("plc:tags", (e) => { M.tags = e.detail || []; render(); });
   window.addEventListener("plc:row", (e) => { M.row = e.detail; update(); });
   window.addEventListener("plc:logout", () => { M.sb = null; M.alarmNames = null; });

@@ -71,6 +71,9 @@
       await window.UserPrefs?.load(sb);
     }
     if (first || projChanged) {
+      stopRotate();
+      Object.values(D.charts).forEach((c) => c.destroy());
+      Object.assign(D, { list: [], current: null, charts: {}, tags: {}, latest: {}, devices: {} });
       await Promise.all([loadDashboards(window.__plcDashRoute?.dashId), loadTemplates()]);
       D.ready = true;
     }
@@ -78,7 +81,10 @@
   });
   window.addEventListener("plc:empty", async (e) => {
     const first = !D.sb;
-    Object.assign(D, { sb: e.detail.sb, machines: [], projectId: window.Project?.id || null });
+    stopRotate();
+    Object.values(D.charts).forEach((c) => c.destroy());
+    Object.assign(D, { sb: e.detail.sb, machines: [], projectId: window.Project?.id || null, list: [], current: null, charts: {}, tags: {}, latest: {}, devices: {} });
+    $("d-grid").innerHTML = "";
     if (first) {
       const { data } = await D.sb.auth.getUser();
       D.userId = data?.user?.id || null;
@@ -171,14 +177,15 @@
     let rows = res.data || [];
     D.hasV3Cols = rows.length ? ("layout" in rows[0] && "visibility" in rows[0]) : true;
     if (D.hasV3Cols && D.projectId) {
-      rows = rows.filter((d) => !d.project_id || d.project_id === D.projectId);
+      rows = rows.filter((d) => d.project_id === D.projectId);
     }
     D.list = rows.map((d) => ({ ...d, widgets: L.normalize(d.widgets || [], layoutOf(d).pages[0].id) }));
     if (!D.list.length) {
       const created = await createDashboard($t("แดชบอร์ดของฉัน"), await starterWidgets());
       if (created) D.list = [created];
     }
-    const pref = selectId || window.__plcDashRoute?.dashId || window.UserPrefs?.get()?.default_dashboard || localStorage.getItem("plc-dash");
+    const dashKey = window.Project?.key?.("plc-dash") || "plc-dash";
+    const pref = selectId || window.__plcDashRoute?.dashId || localStorage.getItem(dashKey) || window.UserPrefs?.get()?.default_dashboard;
     D.current = D.list.find((d) => d.id === pref) || D.list[0] || null;
     D.pageId = layoutOf(D.current).pages[0].id;
     renderSelect();
@@ -267,7 +274,7 @@
     stopEdit();
     D.current = D.list.find((d) => d.id === $("d-select").value) || null;
     D.pageId = layoutOf(D.current).pages[0].id;
-    localStorage.setItem("plc-dash", D.current?.id || "");
+    localStorage.setItem(window.Project?.key?.("plc-dash") || "plc-dash", D.current?.id || "");
     window.UserPrefs?.save({ default_dashboard: D.current?.id || null });
     renderPages(); refreshAll();
   });

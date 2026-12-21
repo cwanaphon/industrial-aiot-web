@@ -113,26 +113,33 @@ test("compute(): preserves blink, follow, remote, off, dead, real & E-Stop cut-o
   assert.equal(r3.buzz, null);
 });
 
-// ---------------- 2. PLC Power & CPU RUN/STOP gating ----------------
-test("PLC: unpowered PLC keeps all outputs OFF; STOP keeps inputs live but drops outputs", () => {
+// ---------------- 2. PLC Power & CPU RUN/STOP gating (No fabricated internal PLC program) ----------------
+test("PLC: no fabricated internal PLC program; unpowered/STOP drops outputs; manual ON/OFF & X/Y LEDs work", () => {
   const unpowered = makePlc([["pb", { variant: "start" }], ["contactor", { variant: "dc" }]], { power: false });
   const st0 = E.createState();
-  const s0 = tickPlc(st0, unpowered, { pb_start: true });
+  const s0 = tickPlc(st0, unpowered, { pb_start: true, motor: true });
   assert.equal(s0.plcState.powered, false);
   assert.equal(s0.plcState.run, false);
   assert.equal(s0.values.motor, null); // dead without PLC power
 
   const powered = makePlc([["pb", { variant: "start" }], ["contactor", { variant: "dc" }]], { power: true });
   const st1 = E.createState();
-  const sRun = tickPlc(st1, powered, { pb_start: true }, { cpuRun: true });
-  assert.equal(sRun.plcState.powered, true);
-  assert.equal(sRun.plcState.run, true);
+  // Pressing START alone must NOT auto-drive contactor (no hidden fabricated PLC ladder program!)
+  const sIdle = tickPlc(st1, powered, { pb_start: true }, { cpuRun: true });
+  assert.equal(sIdle.plcState.powered, true);
+  assert.equal(sIdle.plcState.run, true);
+  assert.equal(sIdle.values.pb_start, true);
+  assert.equal(sIdle.values.motor, false, "PLC must NOT fabricate an internal ladder program driving motor");
+  assert.equal(sIdle.plcState.xState.get("X0"), true);
+  assert.equal(sIdle.plcState.yState.get("Y0"), false);
+
+  // Manual toggle of PLC output energizes contactor & Y0 LED
+  const sRun = tickPlc(st1, powered, { pb_start: true, motor: true }, { cpuRun: true });
   assert.equal(sRun.values.motor, true);
-  assert.equal(sRun.plcState.xState.get("X0"), true);
   assert.equal(sRun.plcState.yState.get("Y0"), true);
 
   // Switch PLC CPU to STOP: input X0 still reads true, output Y0 drops to false!
-  const sStop = tickPlc(st1, powered, { pb_start: true }, { cpuRun: false });
+  const sStop = tickPlc(st1, powered, { pb_start: true, motor: true }, { cpuRun: false });
   assert.equal(sStop.plcState.run, false);
   assert.equal(sStop.values.pb_start, true);
   assert.equal(sStop.values.motor, false);
@@ -140,82 +147,44 @@ test("PLC: unpowered PLC keeps all outputs OFF; STOP keeps inputs live but drops
   assert.equal(sStop.plcState.yState.get("Y0"), false);
 });
 
-// ---------------- 3. PLC 3-Wire Start/Stop Latch + E-Stop + Overload + Reset ----------------
-test("PLC Auto-Ladder: Start/Stop seal-in latch, E-Stop fault latch, RESET clears only when safe", () => {
+// ---------------- 3. PLC Contactor Aux Feedback + Tower Light Manual Test ----------------
+test("PLC: contactor auxiliary contact feedback and explicit custom rules work without hidden PLC program", () => {
   const sys = makePlc([
     ["pb", { variant: "start" }],
-    ["pb", { variant: "stop" }],
-    ["pb", { variant: "reset" }],
-    ["estop"],
-    ["overload", { variant: "nc" }],
     ["contactor", { variant: "dc" }],
     ["aux"],
     ["tower"],
   ]);
   const st = E.createState();
-  const web = { pb_start: false, pb_stop_ok: true, pb_reset: false, estop_ok: true, ol_ok: true };
+  const web = { pb_start: true };
 
-  // Idle -> standby yellow ON, motor OFF
+  // Without explicit rule or manual output toggle, contactor stays OFF
   let s = tickPlc(st, sys, web);
   assert.equal(s.values.motor, false);
-  assert.equal(s.values.motor_run, false); // aux follows contactor
-  assert.equal(s.values.tl_yellow, true);
-  assert.equal(s.values.tl_green, false);
-  assert.equal(s.values.tl_red, false);
+  assert.equal(s.values.motor_run, false);
 
-  // Press START momentarily -> latches RUN
-  web.pb_start = true;
+  // Toggle contactor ON manually -> auxiliary feedback contact closes!
+  web.motor = true;
+  web.tl_green = true;
   s = tickPlc(st, sys, web);
   assert.equal(s.values.motor, true);
-  assert.equal(s.values.motor_run, true);
-  assert.equal(s.values.tl_green, true);
-  assert.equal(s.values.tl_yellow, false);
-
-  // Release START -> stays latched ON!
-  web.pb_start = false;
-  s = tickPlc(st, sys, web);
-  assert.equal(s.values.motor, true);
+  assert.equal(s.values.motor_run, true, "contactor aux contact follows energized contactor");
   assert.equal(s.values.tl_green, true);
 
-  // Press STOP (NC -> false) -> drops latch cleanly without fault
-  web.pb_stop_ok = false;
+  // Toggle contactor OFF -> aux opens
+  web.motor = false;
   s = tickPlc(st, sys, web);
   assert.equal(s.values.motor, false);
-  assert.equal(s.plcState.fault, false);
-  web.pb_stop_ok = true;
+  assert.equal(s.values.motor_run, false);
 
-  // Restart, then press E-Stop (NC -> false) -> trips motor & latches FAULT + Red Tower
-  web.pb_start = true; tickPlc(st, sys, web); web.pb_start = false;
-  web.estop_ok = false;
-  s = tickPlc(st, sys, web);
-  assert.equal(s.values.motor, false);
-  assert.equal(s.plcState.fault, true);
-  assert.equal(s.values.tl_red, true);
-
-  // Press RESET while E-Stop is still pressed -> CANNOT clear fault!
-  web.pb_reset = true;
-  s = tickPlc(st, sys, web);
-  assert.equal(s.plcState.fault, true);
-  web.pb_reset = false;
-
-  // Release E-Stop -> fault remains latched until RESET is pressed
-  web.estop_ok = true;
-  s = tickPlc(st, sys, web);
-  assert.equal(s.plcState.fault, true);
-
-  // Press RESET -> clears fault, now START works again!
-  web.pb_reset = true;
-  s = tickPlc(st, sys, web);
-  assert.equal(s.plcState.fault, false);
-  assert.equal(s.values.tl_red, false);
-  web.pb_reset = false;
-  web.pb_start = true;
-  s = tickPlc(st, sys, web);
-  assert.equal(s.values.motor, true);
+  // Explicit user-defined rule works cleanly on PLC when user opts in
+  const rules = [{ id: "r_plc", enabled: true, srcKey: "pb_start", op: "on", value: 1, dstKey: "motor", action: "follow" }];
+  s = tickPlc(st, sys, { pb_start: true }, { rules });
+  assert.equal(s.values.motor, true, "explicit user rule drives target output");
 });
 
-// ---------------- 4. PLC 3-Pos Selector, Pneumatic Cylinder + Reed, VFD Ramp, Mutual Interlocks ----------------
-test("PLC: 3-position selector mutual exclusion, valve->cylinder reed travel, VFD ramp & interlocks", () => {
+// ---------------- 4. PLC 3-Pos Selector, Pneumatic Cylinder + Reed, VFD Ramp, Hardware Interlocks ----------------
+test("PLC: 3-position selector mutual exclusion, valve->cylinder reed travel, VFD ramp & hardware interlocks", () => {
   const sys = makePlc([
     ["sel3"],
     ["prox"],
@@ -227,17 +196,18 @@ test("PLC: 3-position selector mutual exclusion, valve->cylinder reed travel, VF
   const st = E.createState();
   const web = {};
 
-  // Selector OFF -> everything stopped
+  // Selector mutual exclusion
   E.setSel3(web, sys.design.devices[0], 0);
   assert.equal(web.sel_hand, false);
   assert.equal(web.sel_auto, false);
-  let s = tickPlc(st, sys, web);
-  assert.equal(s.values.valve, false);
-  assert.equal(s.values.vfd_fwd, false);
-
-  // Selector AUTO + Prox ON -> valve energizes, cylinder extends over ~600ms and triggers reed switch!
   E.setSel3(web, sys.design.devices[0], 1);
-  web.prox = true;
+  assert.equal(web.sel_hand, false);
+  assert.equal(web.sel_auto, true);
+
+  // Manual valve ON + VFD FWD ON -> cylinder extends over ~600ms and triggers reed switch; VFD ramps smoothly!
+  web.valve = true;
+  web.vfd_fwd = true;
+  let s;
   for (let i = 0; i < 8; i++) s = tickPlc(st, sys, web, {}, 100);
   assert.equal(s.values.valve, true);
   assert.equal(s.values.cyl_out, true, "cylinder fully extended triggers reed switch");
@@ -245,43 +215,32 @@ test("PLC: 3-position selector mutual exclusion, valve->cylinder reed travel, VF
   assert.equal(s.values.vfd_rev, false);
   assert(s.itemState.get(sys.design.devices[4].uid).kin.hz > 10, "VFD ramps Hz smoothly");
 
-  // Manual force: attempting to force VFD FWD and REV simultaneously -> hardware interlock keeps REV off
+  // Attempting to energize VFD FWD and REV simultaneously -> hardware mutual interlock keeps REV off
   web.vfd_fwd = true;
   web.vfd_rev = true;
-  s = tickPlc(st, sys, web, { autoLogic: false });
+  s = tickPlc(st, sys, web);
   assert.equal(s.values.vfd_fwd, true);
   assert.equal(s.values.vfd_rev, false, "VFD mutual interlock prevents FWD + REV conflict");
 });
 
-// ---------------- 5. PLC Thermal & Tank Level Control ----------------
-test("PLC: PT100 thermal hysteresis (SSR heater + cooling fan) and water valve + float switch", () => {
-  const sys = makePlc([
-    ["pb", { variant: "start" }],
-    ["pt100"],
-    ["ssr"],
-    ["fan"],
-    ["float"],
-    ["valve_water", { variant: "dc" }],
-  ], { model: "fx5u-32mr-es" });
-  // Add 4pt adapter so PT100 wires cleanly
-  sys.design.addons = ["4pt"];
-  sys.L.autoWire(sys.design, sys.design.devices[1]);
+// ---------------- 5. Generic Raw GPIO Parts (gpio_out, gpio_in, gpio_adc) ----------------
+test("ESP32 Raw GPIO: 1-wire gpio_out / gpio_in / gpio_adc wire cleanly, toggle ON/OFF, and round-trip node_config", () => {
+  const b = makeBoard(["gpio_out", "gpio_in", "gpio_adc"]);
+  assert.equal(b.B.check(b.parts).filter((x) => x.level === "error").length, 0, "raw GPIO parts have zero wiring errors");
+  const cfg = b.B.toNodeConfig(b.parts);
+  assert.equal(cfg.parts.length, 3);
+  assert.equal(cfg.parts[0].type, "led");
+  assert.equal(cfg.parts[0].mode, "remote");
+  assert.equal(cfg.parts[1].type, "pir");
+  assert.equal(cfg.parts[2].type, "pot");
+  const back = b.B.fromNodeConfig(cfg);
+  assert.equal(back.parts.map((p) => p.type).join(","), "gpio_out,gpio_in,gpio_adc");
 
   const st = E.createState();
-  const web = { pb_start: true, temp_pt: 25, level_high: false };
-  let s = tickPlc(st, sys, web);
-  assert.equal(s.values.heater, true, "cold (<50°C) turns SSR heater ON");
-  assert.equal(s.values.fan, false, "cold keeps cooling fan OFF");
-  assert.equal(s.values.water_valve, true, "not full opens water valve");
-
-  // Rise to 65°C + float full -> heater turns OFF, fan turns ON, water valve closes!
-  web.pb_start = false;
-  web.temp_pt = 65;
-  web.level_high = true;
-  s = tickPlc(st, sys, web);
-  assert.equal(s.values.heater, false);
-  assert.equal(s.values.fan, true);
-  assert.equal(s.values.water_valve, false);
+  const s1 = tickBoard(st, b, { dout: true, din: true, ain: 75 });
+  assert.equal(s1.values.dout, true);
+  assert.equal(s1.values.din, true);
+  assert.equal(s1.values.ain, 75);
 });
 
 // ---------------- 6. ESP32 Multi-channel, Virtual Actuators, Keypad, Encoder, Physics & Displays ----------------
@@ -406,6 +365,127 @@ test("SimVisual: renders valid SVG with interactive controls in BOTH picture and
     assert(svgP.includes('data-sim-act="sel3:'), `plc ${look} has 3-pos selector controls`);
     assert(svgP.includes('class="sim-wire'), `plc ${look} renders energized wires`);
   }
+});
+
+// ---------------- 9. Exhaustive Live IEC Symbol Coverage: ALL ESP32 parts + ALL PLC devices ----------------
+test("Live IEC Symbols: ALL 98+ ESP32 parts & ALL 49 PLC devices (74 variants) animate dynamically with zero blank/NaN", () => {
+  HA.style = "symbol";
+  const allParts = Object.keys(ctx.window.HW_CATALOG.parts);
+  const allDevs = Object.keys(ctx.window.HW_PLC.devices);
+  const STATIC_ONLY = new Set(["rs485", "can", "w5500", "sim", "lora", "nrf24", "rfid", "nfc", "sd", "pcf8574", "mcp23017", "psu", "gw_wt32", "sw_eth"]);
+  let partChecked = 0, partChanged = 0, devChecked = 0, devChanged = 0;
+
+  for (const type of allParts) {
+    const partDef = ctx.window.HW_CATALOG.parts[type];
+    const b = makeBoard([[type, partDef.modes ? { mode: "remote" } : {}]]);
+    const p = b.parts[0];
+    const sc = HS.board(b.B, b.parts);
+    assert(sc.parts.get(p.uid)?.g?.sym, `part ${type} must expose sym metadata`);
+
+    const makeWeb = (high) => {
+      const w = {};
+      for (const t of p.tags || []) {
+        if (t.type === "bool") w[t.key] = high;
+        else { const [lo, hi] = E.rangeOf(t); w[t.key] = high ? hi : lo; }
+      }
+      for (const vt of E.virtualTagsOf(p, false)) {
+        if (vt.type === "bool") w[vt.key] = high;
+        else { const [lo, hi] = vt.range || [0, 100]; w[vt.key] = high ? hi : lo; }
+      }
+      return w;
+    };
+
+    const stLo = E.createState(), stHi = E.createState();
+    const sLo = tickBoard(stLo, b, makeWeb(false), {}, 150);
+    // Advance multiple ticks for kinematic / clock devices (past 1000ms so blink/count advances too)
+    let sHi = tickBoard(stHi, b, makeWeb(true), {}, 250);
+    for (let i = 0; i < 6; i++) sHi = tickBoard(stHi, b, makeWeb(true), {}, 200);
+
+    const renderOne = (snap) => V.render({
+      items: b.parts, isPlc: false, live: false, look: "symbol", scene: sc, snap,
+      placeOf: (x) => { const r = HS.partRect(b.B, x); return { ...r, cx: r.x + r.w / 2, ty: r.y, below: false }; },
+      textOf: (k) => String(snap.values[k] ?? "–"), srcText: () => "WEB", sourceOf: () => "web",
+    });
+
+    const svgLo = renderOne(sLo);
+    const svgHi = renderOne(sHi);
+    assert(svgLo.includes('class="sim-sym-glyph'), `part ${type} renders live symbol glyph (low)`);
+    assert(svgHi.includes('class="sim-sym-glyph'), `part ${type} renders live symbol glyph (high)`);
+    assert(!/NaN|undefined|\[object/.test(svgLo + svgHi), `part ${type} symbol SVG has NaN/undefined`);
+
+    // Dead / unwired state must ALSO render a dimmed symbol (never blank!)
+    const bDead = makeBoard([[type, { unwired: true }]]);
+    const sDead = tickBoard(E.createState(), bDead, {});
+    const svgDead = V.render({
+      items: bDead.parts, isPlc: false, live: false, look: "symbol", scene: HS.board(bDead.B, bDead.parts), snap: sDead,
+      placeOf: (x) => { const r = HS.partRect(bDead.B, x); return { ...r, cx: r.x + r.w / 2, ty: r.y, below: false }; },
+      textOf: (k) => String(sDead.values[k] ?? "–"), srcText: () => "WEB", sourceOf: () => "web",
+    });
+    assert(svgDead.includes('class="sim-sym-glyph'), `part ${type} renders dimmed symbol when unwired`);
+    assert(!/NaN|undefined|\[object/.test(svgDead), `part ${type} dead symbol has NaN/undefined`);
+
+    partChecked++;
+    if (svgLo !== svgHi) partChanged++;
+    else if (!STATIC_ONLY.has(type) && !E.BOARD_DISP_TYPES.has(type)) {
+      assert.fail(`part ${type} live symbol did not visually change between low and high states!`);
+    }
+  }
+
+  // Now check ALL 49 PLC devices across ALL 74 variants!
+  for (const key of allDevs) {
+    const devDef = ctx.window.HW_PLC.devices[key];
+    for (const vk of Object.keys(devDef.variants)) {
+      const model = (key === "stepper" || key === "servo" || vk === "sink") ? "fx5u-32mt-es"
+        : vk === "source" ? "fx5u-32mt-ess" : "fx5u-32mr-es";
+      const sys = makePlc([[key, { variant: vk }]], { model });
+      const needAddon = devDef.need || (vk === "ma" ? (key === "valve_prop" || key === "vfd_ana" ? "4da" : "4ad") : key === "tx420" ? "4ad" : null);
+      if (needAddon) {
+        sys.design.addons = [needAddon];
+        sys.L.autoWire(sys.design, sys.design.devices[0]);
+      }
+      const d = sys.design.devices[0];
+      const sc = HS.plc(sys.L, sys.design);
+      assert(sc.devices.get(d.uid)?.g?.sym, `PLC ${key}/${vk} must expose sym metadata`);
+
+      const makeWeb = (high) => {
+        const w = {};
+        if (key === "sel3") { E.setSel3(w, d, high ? 1 : -1); return w; }
+        for (const t of d.tags || []) {
+          if (t.type === "bool") w[t.key] = high;
+          else { const [lo, hi] = E.rangeOf(t); w[t.key] = high ? hi : lo; }
+        }
+        return w;
+      };
+
+      const stLo = E.createState(), stHi = E.createState();
+      const sLo = tickPlc(stLo, sys, makeWeb(false), { autoLogic: false }, 150);
+      let sHi = tickPlc(stHi, sys, makeWeb(true), { autoLogic: false }, 150);
+      for (let i = 0; i < 6; i++) sHi = tickPlc(stHi, sys, makeWeb(true), { autoLogic: false }, 120);
+      if (key === "encoder") {
+        for (let i = 0; i < 4; i++) E.stepEncoder(stHi, makeWeb(true), d, true, 1);
+        sHi = tickPlc(stHi, sys, makeWeb(true), { autoLogic: false }, 120);
+      }
+
+      const renderOne = (snap) => V.render({
+        items: sys.design.devices, isPlc: true, live: false, look: "symbol", scene: sc, snap, plcRules: sys.L,
+        placeOf: (x) => { const r = HS.devRect(sys.L, sys.design, x); return { ...r, cx: r.x + r.w / 2, ty: r.y, below: false }; },
+        textOf: (k) => String(snap.values[k] ?? "–"), srcText: () => "WEB", sourceOf: () => "web",
+      });
+
+      const svgLo = renderOne(sLo);
+      const svgHi = renderOne(sHi);
+      assert(svgLo.includes('class="sim-sym-glyph'), `PLC ${key}/${vk} renders live symbol glyph (low)`);
+      assert(svgHi.includes('class="sim-sym-glyph'), `PLC ${key}/${vk} renders live symbol glyph (high)`);
+      assert(!/NaN|undefined|\[object/.test(svgLo + svgHi), `PLC ${key}/${vk} symbol SVG has NaN/undefined`);
+
+      devChecked++;
+      if (svgLo !== svgHi) devChanged++;
+      else if (!STATIC_ONLY.has(key) && !E.PLC_DISP_TYPES.has(key)) {
+        assert.fail(`PLC ${key}/${vk} live symbol did not visually change between low and high states!`);
+      }
+    }
+  }
+  assert(partChecked >= 98 && devChecked >= 74, `Checked ${partChecked} ESP32 parts (${partChanged} animated) & ${devChecked} PLC device variants (${devChanged} animated)`);
 });
 
 console.log(`\nsim_test: ${passed} passed`);

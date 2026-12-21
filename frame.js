@@ -9,13 +9,27 @@
   const app = $("app-view");
   if (!app || !$("fr-menus")) return;
   const { esc } = DS, PAGES = window.Shell.PAGES, KEY = "plc.frame";
+  const TABS_KEY = () => window.Project?.key?.("plc.tabs") || "plc.tabs";
   const B = () => window.Builder;
   const PHONE = window.matchMedia("(max-width: 600px)"), NARROW = window.matchMedia("(max-width: 1200px)");
-  const pref = { keys: {}, tree: null, treeW: 236, props: false, side: true, messages: false, closed: ["setup"], tabs: [] };
-  try { Object.assign(pref, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* unreadable: start again */ }
-  pref.tabs = (Array.isArray(pref.tabs) ? pref.tabs : []).filter((t) => t && typeof t.hash === "string" && PAGES[pageOf(t.hash)]);
+  const pref = { keys: {}, tree: null, treeW: 236, props: false, side: true, messages: false, closed: [], tabs: [] };
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
+    delete raw.tabs;                                                               // tabs are isolated per project
+    Object.assign(pref, raw);
+  } catch { /* unreadable: start again */ }
+  try {
+    const savedTabs = JSON.parse(localStorage.getItem(TABS_KEY()) || "[]");
+    pref.tabs = (Array.isArray(savedTabs) ? savedTabs : []).filter((t) => t && typeof t.hash === "string" && PAGES[pageOf(t.hash)]);
+  } catch { pref.tabs = []; }
   if (!Array.isArray(pref.closed)) pref.closed = [];
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pref)); } catch { /* storage full or blocked */ } };
+  const save = () => {
+    try {
+      const { tabs: _t, ...ui } = pref;
+      localStorage.setItem(KEY, JSON.stringify(ui));
+      localStorage.setItem(TABS_KEY(), JSON.stringify(pref.tabs));
+    } catch { /* storage full or blocked */ }
+  };
   function pageOf(hash) { const p = decodeURIComponent(hash.replace(/^#/, "").split("?")[0]); return PAGES[p] ? p : p.split("/")[0]; }
 
   // ---------------- commands ----------------
@@ -94,6 +108,7 @@
     ai: { label: $t("ผู้ช่วย AI"), key: "Ctrl+I", run: () => press("ai-btn") },
     closetab: { label: $t("ปิดแท็บนี้"), key: "Alt+W", why: () => (pref.tabs.length > 1 ? "" : $t("เหลือแท็บเดียว")), run: () => closeTab(current()) },
     closeothers: { label: $t("ปิดแท็บอื่น"), why: () => (pref.tabs.length > 1 ? "" : $t("เหลือแท็บเดียว")), run: () => { pref.tabs = pref.tabs.filter((t) => t.id === current()); drawTabs(); } },
+    closeall: { label: $t("ปิดทุกแท็บ"), key: "Alt+Shift+W", why: () => (pref.tabs.length > 1 ? "" : $t("เหลือแท็บเดียว")), run: closeAllTabs },
     nexttab: { label: $t("แท็บถัดไป"), key: "Alt+PageDown", why: () => (pref.tabs.length > 1 ? "" : $t("เหลือแท็บเดียว")), run: () => step(1) },
     prevtab: { label: $t("แท็บก่อนหน้า"), key: "Alt+PageUp", why: () => (pref.tabs.length > 1 ? "" : $t("เหลือแท็บเดียว")), run: () => step(-1) },
     guide: { label: $t("คู่มือ"), run: () => window.open("home.html", "_blank", "noopener") },
@@ -120,7 +135,7 @@
     [$t("บอร์ด"), ["go:setup", "go:pins", "go:builder", "go:code", "go:gateway", "go:devices", "-", "addin", "addout", "addmod", "timing", "-", "mon", "sim", "usb"]],
     [$t("ข้อมูล"), ["go:machine/overview", "go:dash", "dashio", "dashnew", "-", "go:trend", "go:report", "-", "go:alarms", "go:workflows"]],
     [$t("เครื่องมือ"), ["ai", "-", "go:projset", "go:users", "go:audit", "go:system", "go:account"]],
-    [$t("หน้าต่าง"), ["nexttab", "prevtab", "-", "closetab", "closeothers", "-", "@tabs"]],
+    [$t("หน้าต่าง"), ["nexttab", "prevtab", "-", "closetab", "closeothers", "closeall", "-", "@tabs"]],
     [$t("วิธีใช้"), ["guide", "palette", "keys", "-", "install"]],
   ];
   const TOOLBAR = ["save", "undo", "redo", "|", "addin", "addout", "auto", "|", "mon", "sim", "usb", "|", "export"];
@@ -341,8 +356,11 @@
   const current = () => PAGES[page()].nav;
   const labelOf = (t) => { const p = PAGES[pageOf(t.hash)]; return p.tab || p.title; };
   function drawTabs() {
-    const on = current(), html = pref.tabs.map((t) => `<div class="fr-tab${t.id === on ? " on" : ""}" role="presentation"><button type="button" role="tab" aria-selected="${t.id === on}" aria-controls="main" tabindex="${t.id === on ? 0 : -1}" data-tab="${esc(t.id)}" title="${esc(PAGES[pageOf(t.hash)].title)}">${esc(labelOf(t))}</button>`
-      + (pref.tabs.length > 1 ? $t`<button type="button" class="fr-x" data-close="${esc(t.id)}" tabindex="-1" aria-label="ปิด ${esc(labelOf(t))}">✕</button>` : "") + `</div>`).join("");
+    const on = current(), multi = pref.tabs.length > 1;
+    tabs.hidden = !multi;
+    const html = pref.tabs.map((t) => `<div class="fr-tab${t.id === on ? " on" : ""}" role="presentation"><button type="button" role="tab" aria-selected="${t.id === on}" aria-controls="main" tabindex="${t.id === on ? 0 : -1}" data-tab="${esc(t.id)}" title="${esc(PAGES[pageOf(t.hash)].title)}">${esc(labelOf(t))}</button>`
+      + (multi ? $t`<button type="button" class="fr-x" data-close="${esc(t.id)}" tabindex="-1" aria-label="ปิด ${esc(labelOf(t))}">✕</button>` : "") + `</div>`).join("")
+      + (multi ? $t`<button type="button" class="fr-tabs-clear" data-close-all title="ปิดทุกแท็บ">ปิดทั้งหมด</button>` : "");
     if (tabs.innerHTML !== html) { const f = tabs.contains(document.activeElement); tabs.innerHTML = html; if (f) tabs.querySelector('[aria-selected="true"]')?.focus(); }
     tabs.querySelector(".on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     save();
@@ -356,8 +374,17 @@
     if (was) openTab(pref.tabs[Math.min(i, pref.tabs.length - 1)].id);
     drawTabs();
   }
+  function closeAllTabs() {
+    pref.tabs = [{ id: "machine", hash: "#machine/overview" }];
+    if (page() !== "machine/overview") go("#machine/overview");
+    drawTabs();
+  }
   function step(d) { const i = pref.tabs.findIndex((t) => t.id === current()); openTab(pref.tabs[(i + d + pref.tabs.length) % pref.tabs.length].id); }
-  tabs.addEventListener("click", (e) => { const x = e.target.closest("[data-close]"), t = e.target.closest("[data-tab]"); if (x) closeTab(x.dataset.close); else if (t) openTab(t.dataset.tab); });
+  tabs.addEventListener("click", (e) => {
+    if (e.target.closest("[data-close-all]")) { closeAllTabs(); return; }
+    const x = e.target.closest("[data-close]"), t = e.target.closest("[data-tab]");
+    if (x) closeTab(x.dataset.close); else if (t) openTab(t.dataset.tab);
+  });
   tabs.addEventListener("auxclick", (e) => { const t = e.target.closest(".fr-tab")?.querySelector("[data-tab]"); if (t && e.button === 1) { e.preventDefault(); closeTab(t.dataset.tab); } });
   tabs.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });      // no scroll mode of the middle button
   tabs.addEventListener("keydown", (e) => {
