@@ -693,7 +693,9 @@
         <div id="bd-live" class="ds-sr" aria-live="polite"></div>
         <p id="bd-help" class="ds-sr">ลากชิ้นงานเพื่อย้าย · ใช้ปุ่มลูกศรเมื่อเลือกชิ้นงาน · ลากพื้นหลังเพื่อเลื่อน · หมุนลูกกลิ้งหรือดับเบิลคลิกเพื่อซูม · คลิกขาสองฝั่งหรือลากจากขาไปขาเพื่อต่อสาย · Delete เพื่อถอดหรือลบ · Ctrl+Z ย้อนกลับ · Ctrl+Y ทำซ้ำ · Esc ออกจากเต็มจอ</p>
       </div>
-      <div class="sim-box draw-only" id="sim-box" hidden><div class="sim-head"><h3 id="sim-title">การจำลอง</h3><span class="ds-state idle" id="sim-state"></span></div>
+      <div class="sim-box draw-only" id="sim-box" hidden><div class="sim-head"><h3 id="sim-title">การจำลอง</h3><div class="sim-tools"><button class="ds-btn sm" type="button" id="sim-cpu" aria-pressed="true" hidden>▶ RUN</button><button class="ds-btn sm" type="button" id="sim-auto" aria-pressed="true" hidden>ลอจิกอัตโนมัติ</button><button class="ds-btn sm" type="button" id="sim-rules-btn" aria-pressed="false" hidden>กติกาควบคุม</button><button class="ds-btn sm ghost" type="button" id="sim-reset" hidden>รีเซ็ต</button></div><span class="ds-state idle" id="sim-state"></span></div>
+        <div class="sim-rungs" id="sim-rungs" hidden></div>
+        <div class="sim-rules-panel" id="sim-rules-panel" hidden></div>
         <div class="sim-scroll"><table><thead><tr><th>ชื่อ</th><th>ค่า</th><th>ควบคุม</th><th>ที่มา</th><th></th></tr></thead><tbody></tbody></table></div></div>
       <div class="ds-panel-body bd-checkbox"><h3>ผลการตรวจ</h3><ul id="bd-check" class="bd-check"></ul></div>
     </section>
@@ -1462,6 +1464,8 @@
 <script src="builder.js"></script>
 <script src="iotable.js"></script>
 <script src="pins.js"></script>
+<script src="sim_engine.js"></script>
+<script src="sim_visual.js"></script>
 <script src="sim.js"></script>
 <script src="setup.js"></script>
 <script src="code.js"></script>

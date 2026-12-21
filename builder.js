@@ -352,7 +352,7 @@
   // ---------------- canvas: places and SVG come from hw_scene.js, one <g> per layer, only changed layers are replaced ----------------
   const cv = $("bd-canvas");
   const LAYERS = ["unit", "rails", "wires", "tags", "items"];
-  const hooks = { layer: () => layer?.sim, rect: (p) => rectOf(p.uid) };      // test run (sim.js): press, release, tap, moved
+  const hooks = { layer: () => layer?.sim, rect: (p) => rectOf(p.uid), scene: () => scene, toSvg: (x, y) => toSvg(x, y) };      // test run (sim.js): press, release, tap, moved, simDown/Move/Up/Wheel
   let layer = null, drawn = {}, scene = null, lastUi = {};
   function canvasSvg() {
     if (!layer) {
@@ -966,6 +966,8 @@
   });
   cv.addEventListener("wheel", (e) => {
     e.preventDefault();
+    const simW = window.Sim?.on && e.target.closest?.("[data-sim-wheel]");
+    if (simW && hooks.simWheel?.(simW, e)) return;
     zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * 0.0026), e.clientX, e.clientY);
   }, { passive: false });
   $("bd-zin").addEventListener("click", () => zoomBy(1 / 1.3));
@@ -1061,6 +1063,7 @@
   const fingers = new Map();
   cv.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 && e.button !== 1) return;
+    if (e.pointerType !== "touch") fingers.clear();
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size > 1) {                 // two fingers: zoom
       if (act?.kind === "item") { act.item.x = act.x0; act.item.y = act.y0; renderCanvas(); }
@@ -1074,7 +1077,11 @@
     const pin = e.button === 0 ? pinEl(e.target) || pinAt(e.clientX, e.clientY, st.pending ? 14 : body ? 0 : 8) : null;
     act = { sx: e.clientX, sy: e.clientY, moved: false };
     const grip = e.button === 0 ? e.target.closest?.("[data-grip]") : null;
-    if (grip) Object.assign(act, { kind: "grip", end: Number(grip.dataset.grip), pin: wireEnds()[grip.dataset.grip] });
+    const simAct = e.button === 0 && window.Sim?.on ? e.target.closest?.("[data-sim-act]") : null;
+    if (simAct) {
+      Object.assign(act, { kind: "sim", el: simAct });
+      hooks.simDown?.(simAct, e, toSvg(e.clientX, e.clientY));
+    } else if (grip) Object.assign(act, { kind: "grip", end: Number(grip.dataset.grip), pin: wireEnds()[grip.dataset.grip] });
     else if (pin) Object.assign(act, { kind: "pin", pin });
     else if (body && itemOf(body.dataset.drag)) {
       const item = itemOf(body.dataset.drag), pt = toSvg(e.clientX, e.clientY);
@@ -1096,6 +1103,11 @@
       return;
     }
     if (!act) { if (st.pending) rubber(e.clientX, e.clientY); return; }
+    if (act.kind === "sim") {
+      if (!act.moved && Math.hypot(e.clientX - act.sx, e.clientY - act.sy) >= 4) act.moved = true;
+      hooks.simMove?.(act.el, e, toSvg(e.clientX, e.clientY));
+      return;
+    }
     if (!act.moved && Math.hypot(e.clientX - act.sx, e.clientY - act.sy) < 4) return;
     const first = !act.moved;
     act.moved = true;
@@ -1132,6 +1144,7 @@
     if (!a || (a.kind === "pinch" && fingers.size)) return;
     act = null;
     cv.classList.remove("panning", "gripping", "shift-x", "shift-y");
+    if (a.kind === "sim") { hooks.simUp?.(a.el, e, cancel, a.moved); return; }
     hooks.release?.();
     if ((a.kind === "wire" || a.ref) && !a.moved) {           // a click selects the wire
       if (cancel) return;
@@ -1165,6 +1178,7 @@
   cv.addEventListener("pointerup", (e) => endGesture(e, false));
   cv.addEventListener("pointercancel", (e) => endGesture(e, true));
   cv.addEventListener("dblclick", (e) => {
+    if (window.Sim?.on && e.target.closest?.("[data-sim-act]")) return;
     const line = e.target.closest?.("[data-wire]");
     if (line) straighten(refOf(line.dataset.wire)); else if (!pinEl(e.target)) zoomBy(1 / 1.8, e.clientX, e.clientY);
   });
