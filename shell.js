@@ -120,9 +120,9 @@
     if (first) {
       const { data } = await S.sb.auth.getUser();
       $("user-name").textContent = window.Profile?.name || data?.user?.email?.split("@")[0] || $t("บัญชี");
-      subscribeAlarms();
-      loadAlarms();
     }
+    if (!S.alarmChannel) subscribeAlarms();
+    if (first || S.machines.length) loadAlarms();
   });
   window.addEventListener("plc:empty", async (e) => {         // no machine in the chosen project (or no project at all)
     const first = !S.sb;

@@ -77,6 +77,7 @@
     const sel = $("bd-unit-sel"), opts = [...sel.querySelectorAll("option")].filter((o) => o.value), sign = opts.map((o) => o.value + o.textContent).join("|");
     if (W.sign !== sign) {
       W.sign = sign;
+      see.disconnect();
       $("wz-cards").innerHTML = opts.map((o) => `<button type="button" class="wz-card" data-unit="${esc(o.value)}"><span class="wz-cardpic"></span><b>${esc(o.textContent)}</b><small>${esc(o.parentElement.label || "")}</small></button>`).join("") || $t`<p class="ds-empty">ไม่พบรุ่นที่ค้นหา</p>`;
       for (const p of $("wz-cards").querySelectorAll(".wz-cardpic")) see.observe(p);
     }

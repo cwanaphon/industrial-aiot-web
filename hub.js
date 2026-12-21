@@ -9,7 +9,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id), { esc } = window.DS;
   const OPEN = "plc.open", HOME = "#machine/overview", RANK = { viewer: 1, operator: 2, engineer: 3, admin: 4 }, ROLE = { viewer: $t("ผู้ชม"), operator: "Operator", engineer: "Engineer", admin: "Admin" };
-  const H = { sb: null, info: new Map(), images: new Map(), boards: new Map(), done: null, busy: false };
+  const H = { sb: null, info: new Map(), images: new Map(), boards: new Map(), done: null, busy: false, loading: null };
   const list = () => window.Project.list || [];
   const can = (p, min) => (RANK[p.role] || 0) >= RANK[min];
   const fail = (text, error) => window.DS.toast(text + error.message, "error", 8000);
@@ -45,15 +45,18 @@
     $("hb-join").hidden = all.length > 0;
     $("hb-mail").textContent = window.Role.email || "";
   }
-  async function load() {
+  function load() {
     draw();
-    const [info, pics, rows] = await Promise.all([H.sb.rpc("project_overview"), H.sb.from("project_images").select("project_id, image"),
-      H.sb.from("machines").select("project_id, machine_id, plc_model, protocol").order("machine_id")]);
-    H.info = new Map((info.data || []).map((x) => [x.project_id, x]));
-    H.images = new Map((pics.data || []).map((x) => [x.project_id, x.image]));
-    H.boards = new Map();
-    for (const m of rows.data || []) H.boards.set(m.project_id, [...(H.boards.get(m.project_id) || []), m]);
-    if (!$("hub-view").hidden) draw();
+    const job = Promise.all([H.sb.rpc("project_overview"), H.sb.from("project_images").select("project_id, image"),
+      H.sb.from("machines").select("project_id, machine_id, plc_model, protocol").order("machine_id")]).then(([info, pics, rows]) => {
+      H.info = new Map((info.data || []).map((x) => [x.project_id, x]));
+      H.images = new Map((pics.data || []).map((x) => [x.project_id, x.image]));
+      H.boards = new Map();
+      for (const m of rows.data || []) H.boards.set(m.project_id, [...(H.boards.get(m.project_id) || []), m]);
+      if (!$("hub-view").hidden) draw();
+    }).catch(() => {}).finally(() => { if (H.loading === job) H.loading = null; });
+    H.loading = job;
+    return job;
   }
 
   // ---------------- dialogs ----------------
@@ -121,10 +124,15 @@
   const steps = (at) => `<ol class="wz-steps">${STEPS.map(([k, text], i) => `<li class="${i < at ? "ok" : i === at ? "on" : ""}">${i < at
     ? `<button type="button" class="wz-step" data-step="${k}">` : `<span class="wz-step"${i === at ? ' aria-current="step"' : ""}>`}<i>${i + 1}</i><span>${esc(text)}</span>${i < at ? "</button>" : "</span>"}</li>`).join("")}</ol>`;
   const pics = new Map();
-  function create() {
+  async function create() {
+    if (H.busy) return;
+    if (H.loading && !H.info.size && list().length) {
+      H.busy = true; $("hub-view").setAttribute("aria-busy", "true");
+      try { await H.loading; } finally { H.busy = false; $("hub-view").removeAttribute("aria-busy"); }
+    }
     const orgs = [...new Map(list().filter((p) => H.info.get(p.project_id)?.org_admin).map((p) => [p.org_slug, p.org_name]))];
     const B = { step: 0, kind: "iot", maker: "", q: "", unit: null };
-    const d = dialog($t`<form class="wz-new"><header class="hb-top">${document.querySelector("#hub-view .en-name").outerHTML}<button class="ds-btn sm ghost" type="button" data-cancel>ยกเลิก</button></header>
+    const d = dialog($t`<form class="wz-new"><header class="hb-top">${document.querySelector("#hub-view .en-name").outerHTML}<h1 id="wz-dlg-title" class="ds-sr">สร้างโปรเจกต์</h1><button class="ds-btn sm ghost" type="button" data-cancel>ยกเลิก</button></header>
       <div data-steps></div>
       <div class="wz-page wz-first" data-page="0"><div class="hb-form">
         <label class="ds-field">ชื่อโปรเจกต์ <input class="ds-input" name="name" maxlength="80" required autocomplete="off"></label>
@@ -132,13 +140,13 @@
         <label class="ds-field" data-neworg${orgs.length ? " hidden" : ""}>ชื่อองค์กร <input class="ds-input" name="orgname" maxlength="80" autocomplete="off"></label>
       </div></div>
       <div class="wz-page" data-page="1" hidden>
-        <div class="wz-bar"><div class="wz-kinds" role="tablist" aria-label="ประเภทอุปกรณ์หลัก">${KINDS.map(([k, t]) => `<button type="button" role="tab" data-kind="${k}">${esc(t)}</button>`).join("")}</div>
+        <div class="wz-bar"><div class="wz-kinds" role="tablist" aria-label="ประเภทอุปกรณ์หลัก">${KINDS.map(([k, t]) => `<button type="button" role="tab" id="wz-tab-${k}" data-kind="${k}" aria-selected="${k === B.kind}" tabindex="${k === B.kind ? 0 : -1}">${esc(t)}</button>`).join("")}</div>
           <label class="ds-inline">ยี่ห้อ <select class="ds-select" data-maker></select></label>
           <label class="ds-inline">ค้นหารุ่น <input class="ds-input" type="search" data-q autocomplete="off"></label></div>
         <p class="wz-chosen"><b data-unit></b></p>
-        <div class="wz-cards" data-cards role="group" aria-label="รุ่น"></div></div>
-      <p class="msg wz-msg" role="alert"></p>
-      <footer class="wz-foot"><button class="ds-btn" type="button" data-back hidden>กลับ</button><span></span><button class="ds-btn primary" type="submit" data-next>ถัดไป</button></footer></form>`, "wz-dialog");
+        <div class="wz-cards" data-cards role="tabpanel" aria-labelledby="wz-tab-${B.kind}"></div></div>
+      <footer class="wz-foot"><p class="msg wz-msg" role="alert"></p><button class="ds-btn" type="button" data-back hidden>กลับ</button><span></span><button class="ds-btn primary" type="submit" data-next>ถัดไป</button></footer></form>`, "wz-dialog");
+    d.setAttribute("aria-labelledby", "wz-dlg-title");
     const form = d.querySelector("form"), f = form.elements, own = d.querySelector("[data-neworg]"), msg = d.querySelector(".msg"), next = d.querySelector("[data-next]"), back = d.querySelector("[data-back]");
     const q = (s) => d.querySelector(s), cardsEl = q("[data-cards]");
     const orgField = () => { own.hidden = f.org.value !== ""; f.orgname.required = !own.hidden; };
@@ -146,13 +154,25 @@
     const see = new IntersectionObserver((l) => {
       for (const x of l) if (x.isIntersecting) { see.unobserve(x.target); const id = x.target.parentElement.dataset.unit; if (!pics.has(id)) pics.set(id, window.Board.pictureOf(id)); x.target.innerHTML = pics.get(id); }
     }, { root: d, rootMargin: "300px" });
+    d.addEventListener("close", () => see.disconnect());
+    function pickKind(kind, focusTab = false) {
+      if (B.kind !== kind) { B.kind = kind; B.unit = null; q("[data-unit]").textContent = ""; if (B.step === 1) next.disabled = true; }
+      B.maker = ""; B.q = ""; q("[data-q]").value = "";
+      cards();
+      if (focusTab) q(`#wz-tab-${kind}`)?.focus();
+    }
     function cards() {
       const all = window.Board.catalog(B.kind), makers = [...new Set(all.map((x) => x.group))];
       if (!makers.includes(B.maker)) B.maker = "";
       q("[data-maker]").innerHTML = `<option value="">${esc($t("ทุกยี่ห้อ"))}</option>` + makers.map((m) => `<option${m === B.maker ? " selected" : ""}>${esc(m)}</option>`).join("");
       const words = B.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const hit = all.filter((x) => (!B.maker || x.group === B.maker) && words.every((w) => `${x.name} ${x.group} ${x.id}`.toLowerCase().includes(w)));
-      for (const t of d.querySelectorAll("[data-kind]")) t.setAttribute("aria-selected", String(t.dataset.kind === B.kind));
+      for (const t of d.querySelectorAll("[data-kind]")) {
+        const on = t.dataset.kind === B.kind;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+      }
+      cardsEl.setAttribute("aria-labelledby", `wz-tab-${B.kind}`);
       see.disconnect();
       cardsEl.innerHTML = hit.map((x) => `<button type="button" class="wz-card" data-unit="${esc(x.id)}" aria-pressed="${x.id === B.unit}"><span class="wz-cardpic">${pics.get(x.id) || ""}</span><b>${esc(x.name)}</b><small>${esc(x.group)}</small></button>`).join("") || $t`<p class="ds-empty">ไม่พบรุ่นที่ค้นหา</p>`;
       for (const p of cardsEl.querySelectorAll(".wz-cardpic:empty")) see.observe(p);
@@ -173,41 +193,69 @@
     d.addEventListener("click", (e) => {
       const k = e.target.closest("[data-kind]"), c = e.target.closest("[data-unit]"), s = e.target.closest("[data-step]");
       if (H.busy) return;
-      if (k) { B.kind = k.dataset.kind; B.maker = ""; B.q = ""; q("[data-q]").value = ""; cards(); }
+      if (k) pickKind(k.dataset.kind);
       else if (c?.classList.contains("wz-card")) {
         B.unit = c.dataset.unit;
         for (const x of cardsEl.querySelectorAll("[data-unit]")) x.setAttribute("aria-pressed", String(x === c));
-        q("[data-unit]").textContent = window.Board.byId(B.unit)?.name || ""; next.disabled = false;
+        q("[data-unit]").textContent = window.Board.byId(B.unit)?.name || ""; next.disabled = false; msg.textContent = "";
       }
       else if (s || e.target === back) show(0);
+    });
+    q(".wz-kinds").addEventListener("keydown", (e) => {
+      if (H.busy) return;
+      const tabs = [...d.querySelectorAll("[data-kind]")], i = tabs.indexOf(e.target.closest("[data-kind]"));
+      if (i < 0) return;
+      const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      pickKind(tabs[to].dataset.kind, true);
     });
     cardsEl.addEventListener("dblclick", (e) => { if (e.target.closest("[data-unit]") && B.unit) form.requestSubmit(next); });
     q("[data-maker]").addEventListener("change", (e) => { B.maker = e.target.value; cards(); });
     q("[data-q]").addEventListener("input", (e) => { B.q = e.target.value; cards(); });
-    // Enter in a field = the main button, not the first one of the form
-    form.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input:not([type=search])")) { e.preventDefault(); form.requestSubmit(next); } });
+    // Enter in a field = the main button, not the first one of the form; search never submits
+    form.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      if (e.target.matches("input[type=search]")) { e.preventDefault(); return; }
+      if (e.target.matches("input")) { e.preventDefault(); form.requestSubmit(next); }
+    });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (H.busy) return;
       const name = f.name.value.trim();
-      if (!name || (!own.hidden && !f.orgname.value.trim())) { show(0); msg.textContent = $t("ใส่ชื่อก่อน"); f.name.focus(); return; }
+      if (!name || (!own.hidden && !f.orgname.value.trim())) { show(0); msg.textContent = $t("ใส่ชื่อก่อน"); (!name ? f.name : f.orgname).focus(); return; }
       if (B.step === 0) { show(1); return; }
       if (!B.unit) return;
-      const wait = (on) => { H.busy = on; next.disabled = back.disabled = on; next.textContent = on ? $t("กำลังสร้าง…") : $t("เสร็จ"); };
+      const wait = (on) => {
+        H.busy = on;
+        next.disabled = on || (B.step === 1 && !B.unit);
+        back.disabled = on;
+        for (const b of d.querySelectorAll("[data-cancel], [data-step]")) b.disabled = on;
+        next.textContent = on ? $t("กำลังสร้าง…") : $t("เสร็จ");
+      };
       wait(true); msg.textContent = "";
-      const r = await H.sb.rpc("new_project", { p_org_slug: f.org.value || null, p_org_name: f.orgname.value.trim() || null, p_name: name });
-      if (r.error) { wait(false); msg.textContent = $t("สร้างไม่สำเร็จ: ") + r.error.message; return; }
-      const id = r.data;
-      try { await window.Board.make(H.sb, id, B.unit, name); } catch (err) {
-        const left = await erase(id, name);              // a project without its board is not left behind
-        wait(false); msg.textContent = $t("สร้างไม่สำเร็จ: ") + err.message + (left ? " · " + left.message : "");
-        return;
+      let ok = false, id = null;
+      try {
+        const r = await H.sb.rpc("new_project", { p_org_slug: f.org.value || null, p_org_name: f.orgname.value.trim() || null, p_name: name });
+        if (r.error) { msg.textContent = $t("สร้างไม่สำเร็จ: ") + r.error.message; return; }
+        id = r.data;
+        try { await window.Board.make(H.sb, id, B.unit, name); } catch (err) {
+          let left = null;
+          try { left = await erase(id, name); } catch (e2) { left = e2; }             // a project without its board is not left behind
+          msg.textContent = $t("สร้างไม่สำเร็จ: ") + (err?.message || err) + (left ? " · " + (left.message || left) : "");
+          return;
+        }
+        await window.Project.load(H.sb);
+        ok = true;
+      } catch (err) {
+        msg.textContent = $t("สร้างไม่สำเร็จ: ") + (err?.message || err);
+      } finally {
+        if (!ok) wait(false); else H.busy = false;
       }
-      await window.Project.load(H.sb);
-      H.busy = false;
+      if (!ok) return;
       d.close();
       window.DS.toast($t`สร้าง ${name} แล้ว`, "ok");
-      enter(id, HOME);
+      if (!(await enter(id, HOME))) load();
     });
     show(0);
   }
@@ -223,7 +271,6 @@
     return new Error("too many rows");
   }
   async function remove(p) {
-    const i = H.info.get(p.project_id);
     const text = await typed({ title: $t`ลบ ${p.name}?`, body: $t`ลบบอร์ด พร้อมแท็ก แดชบอร์ด ผังวงจร Alarm และข้อมูลย้อนหลังทั้งหมด กู้คืนไม่ได้`, text: p.name });
     if (!text) return;
     H.busy = true; $("hub-view").setAttribute("aria-busy", "true");
@@ -256,13 +303,14 @@
   // ---------------- opening ----------------
   function show(on) { $("hub-view").hidden = !on; $("app-view").inert = on; }
   async function enter(id, page = HOME) {
-    if (!H.done && id !== window.Project.boot) { await window.Project.reopen(id, page); return; }      // another project was open: the page loads again
+    if (!H.done && id !== window.Project.boot) return await window.Project.reopen(id, page);      // another project was open: the page loads again
     window.Project.use(id);
     sessionStorage.setItem(OPEN, "1");
     H.gone = false;
     show(false);
     if ((location.hash || HOME) !== page) location.hash = page;
     if (H.done) { const f = H.done; H.done = null; f(); } else window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: {} }));
+    return true;
   }
   function open() {
     if (!H.sb || !window.Project.enabled || !$("hub-view").hidden) return;

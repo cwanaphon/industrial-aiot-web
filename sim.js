@@ -110,9 +110,12 @@
     if (dev !== S.dev || mid !== S.machine) Object.assign(S, { dev, machine: mid, seen: 0, at: 0, live: {}, want: {}, kept: 0 });
     if (c && mid && (dev || plc()) && !document.hidden) {
       if (plc() && S.tagsOf !== mid) { const { data } = await c.from("plc_tags").select("tag_key, device").eq("machine_id", mid); S.rows = data || []; S.tagsOf = data ? mid : null; }
+      const src = $("f-source")?.value || "";
+      let tq = c.from("telemetry").select("tag_values, received_at").eq("machine_id", mid);
+      if (src) tq = tq.eq("source", src);
       const [g, r] = await Promise.all([
         dev ? c.from("gateways").select("gateway_id, last_seen_at, node_out").eq("gateway_id", dev).limit(1).maybeSingle() : {},
-        c.from("telemetry").select("tag_values, received_at").eq("machine_id", mid).eq("source", "real").order("received_at", { ascending: false }).limit(1).maybeSingle(),
+        tq.order("received_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (S.dev === dev && S.machine === mid && S.on) Object.assign(S, { seen: g.data?.last_seen_at ? Date.parse(g.data.last_seen_at) : 0, want: g.data?.node_out || {}, live: plc() ? plcValues(r.data?.tag_values || {}) : r.data?.tag_values || {}, at: r.data?.received_at ? Date.parse(r.data.received_at) : 0 });
       // while the test run is open the board talks to the cloud more often
@@ -207,7 +210,7 @@
       if (v?.wait) b.textContent = v.late ? $t("บอร์ดยังไม่ตอบ") : $t("กำลังสั่ง…");
     }
     const dev = plc() ? S.machine : device(), state = $("sim-state");
-    state.textContent = !dev ? (plc() ? $t("ไม่มีบอร์ด") : $t("ไม่มีบอร์ด")) : `${dev} · ${online() ? $t("ออนไลน์") : $t("ออฟไลน์")}`;
+    state.textContent = !dev ? $t("ไม่มีบอร์ด") : `${dev} · ${online() ? $t("ออนไลน์") : $t("ออฟไลน์")}`;
     state.className = "ds-state " + (dev && online() ? "run" : "idle");
   }
   let told = "";

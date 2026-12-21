@@ -51,7 +51,9 @@
     $("user-name").textContent = nameOf(p);
     $("user-face").innerHTML = face(p, "sm");
     $("acc-card").innerHTML = $t`${face(p, "lg")}<div><b>${esc(nameOf(p))}</b>${what ? `<span>${esc(what)}</span>` : ""}<span class="mono" id="acc-email">${esc(p.email)}</span></div><button class="ds-btn sm" type="button" data-profile>${p.display_name ? $t("แก้ไขโปรไฟล์") : $t("สร้างโปรไฟล์")}</button>`;
-    $("hb-me").innerHTML = `${face(p, "sm")}<span>${esc(p.display_name || $t("สร้างโปรไฟล์"))}</span>`;
+    const meBtn = $("hb-me"), meLabel = p.display_name || $t("สร้างโปรไฟล์");
+    meBtn.innerHTML = `${face(p, "sm")}<span>${esc(meLabel)}</span>`;
+    meBtn.setAttribute("aria-label", p.display_name ? `${p.display_name} — ${$t("โปรไฟล์ของฉัน")}` : meLabel);
   }
   /** reads the own profile; the start page calls it before any project is open */
   async function load(sb) {

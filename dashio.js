@@ -116,12 +116,23 @@ window.DashIo = (() => {
     d.showModal();
     q(named ? "#dio-name" : "#dio-q").focus();
     return new Promise((resolve) => {
+      let saving = false;
       const done = async (ok) => {
+        if (saving) return;
         const name = named ? q("#dio-name").value.trim() : "";
         if (ok && named && !name) { q("#dio-name").focus(); return; }
+        if (ok) {
+          saving = true;
+          const okBtn = q("[data-ok]"), noBtn = q("[data-no]");
+          okBtn.disabled = noBtn.disabled = true;
+          let ready = false;
+          try { ready = await makeRemote(sb, groups, new Set([...on].filter(([, v]) => v === "switch").map(([k]) => k))); }
+          catch (err) { DS.toast($t("ตั้งขาไม่สำเร็จ: ") + (err?.message || err), "error", 7000); }
+          finally { saving = false; okBtn.disabled = !named && !on.size; noBtn.disabled = false; }
+          if (!ready) return;
+        }
         const out = ok ? { name, shared: !!q("#dio-share")?.checked, widgets: [...all].filter(([k]) => on.has(k)).map(([k, { g, r }]) => widgetOf(g.machine, r, on.get(k))) } : null;
         d.close(); d.remove();
-        if (ok) await makeRemote(sb, groups, new Set([...on].filter(([, v]) => v === "switch").map(([k]) => k)));
         resolve(out);
       };
       d.addEventListener("click", (e) => {
