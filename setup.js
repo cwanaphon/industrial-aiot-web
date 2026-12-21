@@ -1,11 +1,8 @@
-/* Page #setup ("Board setup"). A new project is made in two steps: its name (hub.js) and its board, picked from the real
- * pictures here, over the whole window. That is the end of making it: the pins are given in the menu "Pins", and the board is
- * installed here, from the menu "Board setup" (USB for an ESP32, the key of the Gateway for a PLC, the code for other boards).
- * The board of a project stays: the page shows the cards again only for a project that has none.
+/* Page #setup ("Board setup"): the installation of the board of the project (USB for an ESP32, the key of the Gateway for a PLC
+ * with its expansion modules, the code for other boards). A new project gets its board in the window that makes it (hub.js);
+ * the cards are shown here only for a project that has none. The pins are given in the menu "Pins".
  * Until a board is chosen the pins, the table, the diagram and the code stay closed (their entries in the project tree are hidden too).
  * Also decides which view of #tab-builder is seen: data-view = setup | pins | io | builder | code.
- *   Setup.steps(current)   the line with the two steps of a new project, as HTML (step 1 is drawn by hub.js)
- *   Setup.begin(project)   the next time this project opens, the board is asked over the whole window
  *   Setup.go(step)         opens the page at "board" | "install"
  */
 (() => {
@@ -13,9 +10,8 @@
   const B = window.Builder, $ = (id) => document.getElementById(id);
   if (!B || !$("su")) return;
   const { st } = B, { esc } = DS;
-  const tab = $("tab-builder"), su = $("su"), VIEWS = ["setup", "pins", "io", "builder", "code"], FLAG = "plc.wizard", HOME = "#machine/overview", POLL_MS = 5000, STALE_S = 60;
-  const STEPS = [["project", $t("โปรเจกต์")], ["board", $t("บอร์ด")]];
-  const W = { step: "board", picked: false, full: false, done: {}, gw: null, state: {}, timer: 0, drawn: {} };
+  const tab = $("tab-builder"), su = $("su"), VIEWS = ["setup", "pins", "io", "builder", "code"], POLL_MS = 5000, STALE_S = 60;
+  const W = { step: "board", picked: false, done: {}, gw: null, state: {}, timer: 0, drawn: {} };
   const board = () => st.mode === "board", showing = () => tab.dataset.view === "setup" && !tab.hidden;
   const machineId = () => window.Shell?.machine?.machine_id || st.machines?.[0]?.machine_id || null;
   /** writes the HTML only when it changed */
@@ -25,24 +21,14 @@
     return true;
   }
 
-  // ---------------- steps ----------------
-  const steps = (cur) => {
-    const at = STEPS.findIndex(([k]) => k === cur);
-    const tag = (k, i) => (i < at && k === "project" ? ["button", ' type="button" data-step="project"'] : ["span", i === at ? ' aria-current="step"' : ""]);
-    return `<ol class="wz-steps">${STEPS.map(([k, text], i) => { const [t, a] = tag(k, i); return `<li class="${i < at ? "ok" : i === at ? "on" : ""}"><${t} class="wz-step"${a}><i>${i + 1}</i><span>${esc(text)}</span></${t}></li>`; }).join("")}</ol>`;
-  };
   function draw() {
     if (!showing()) return;
     const s = W.step;
-    $("wz-steps").hidden = !W.full;
-    if (W.full) put("wz-steps", steps("board").replace(/^<ol class="wz-steps">|<\/ol>$/g, ""));
-    $("wz-project").textContent = window.Project?.name || "";
     for (const p of su.querySelectorAll("[data-wz]")) p.hidden = p.dataset.wz !== s;
     const slot = su.querySelector(`[data-wz="${s}"] .wz-slot`);                // the chosen board (and the modules of a PLC) above either page
     if (slot && $("wz-chosen").parentElement !== slot) slot.appendChild($("wz-chosen"));
     $("wz-foot").hidden = s !== "board";
-    $("wz-back").hidden = !W.full;
-    $("wz-next").textContent = W.full ? $t("เสร็จ") : $t("ใช้บอร์ดนี้");
+    $("wz-next").textContent = $t("ใช้บอร์ดนี้");
     if (!wait) $("wz-next").disabled = !!st.kind;
     if (s === "board") { cards(); renderOpen(); } else drawInstall();
   }
@@ -53,26 +39,13 @@
     return st.setup;
   }
   /** the install page for a project with its board; the cards only while it has none */
-  const has = () => !W.full && ready() && (!!window.Shell?.machine || !window.Project?.id);
+  const has = () => ready() && (!!window.Shell?.machine || !window.Project?.id);
   function go(step) {
     if (step === "install" && !has()) step = "board";
     if (W.step !== step) { W.step = step; su.scrollTop = 0; $("main").scrollTop = 0; }
     if (!showing()) location.hash = "#setup"; else draw();
     poll();
   }
-  /** over the whole window: what is behind it cannot be reached with the keyboard either */
-  function cover(on) {
-    W.full = on;
-    document.documentElement.classList.remove("wz-boot");
-    su.classList.toggle("full", on);
-    for (let el = su; el && el.id !== "app-view"; el = el.parentElement) for (const x of el.parentElement.children) {
-      if (x === el) continue;
-      if (on && !x.inert) { x.inert = true; x.dataset.wzInert = ""; } else if (!on && "wzInert" in x.dataset) { x.inert = false; delete x.dataset.wzInert; }
-    }
-  }
-  function end() { sessionStorage.removeItem(FLAG); cover(false); }
-  if (!sessionStorage.getItem(FLAG)) document.documentElement.classList.remove("wz-boot");
-  const begin = (project) => { sessionStorage.setItem(FLAG, project); W.step = "board"; };
 
   // ---------------- the board ----------------
   const fail = (m) => DS.toast($t("บันทึกไม่สำเร็จ: ") + m, "error", 7000);
@@ -88,22 +61,14 @@
   /** a second press while the first one is still saving does nothing */
   const once = (f) => async (...a) => {
     if (wait || B.busy) return;
-    wait = true; $("wz-next").disabled = $("wz-back").disabled = true;
-    try { await f(...a); } finally { wait = false; $("wz-next").disabled = $("wz-back").disabled = false; draw(); }
+    wait = true; $("wz-next").disabled = true;
+    try { await f(...a); } finally { wait = false; $("wz-next").disabled = false; draw(); }
   };
   const next = once(async () => {
     if (W.step !== "board" || !(await keepBoard())) return;
-    if (W.full) { end(); location.hash = HOME; } else { W.step = "install"; draw(); poll(); }
+    W.step = "install"; draw(); poll();
   });
   $("wz-next").addEventListener("click", next);
-  /** back to step 1: the name and the picture of the project that was just made */
-  const back = once(async () => { if (W.full && window.Hub?.edit) await window.Hub.edit(window.Project.id); });
-  $("wz-back").addEventListener("click", back);
-  $("wz-steps").addEventListener("click", (e) => { if (e.target.closest("[data-step=project]")) back(); });
-  const leave = (then) => () => { if (wait || B.busy) return; W.picked = false; end(); location.hash = HOME; then?.(); };
-  $("wz-close").addEventListener("click", leave());
-  $("wz-home").addEventListener("click", leave(() => window.Hub?.open()));
-
   const see = new IntersectionObserver((list) => {
     for (const x of list) if (x.isIntersecting) { see.unobserve(x.target); x.target.innerHTML = window.Board.pictureOf(x.target.parentElement.dataset.unit); }
   }, { rootMargin: "300px" });
@@ -133,7 +98,7 @@
     const when = (t) => (t ? new Date(t).toLocaleDateString(I18n.locale) : "");
     const list = [...st.devices.filter((d) => d.node_config).map((d) => row("device", d.gateway_id, d.gateway_id, [$t("บอร์ด IoT"), when(d.node_updated_at)].filter(Boolean).join(" · "))),
       ...st.designs.map((d) => row("design", d.id, d.name, [d.kind === "plc" ? "PLC" : $t("บอร์ด"), when(d.updated_at)].filter(Boolean).join(" · ")))];
-    $("wz-old").hidden = W.full || !list.length;
+    $("wz-old").hidden = !list.length;
     put("su-open", list.join(""));
   }
   $("su-open").addEventListener("click", (e) => {
@@ -241,21 +206,18 @@
   B.onChange(() => { gates(); if (tab.dataset.view === "pins" && !tab.hidden && !board()) location.replace("#io"); draw(); });
   for (const b of document.querySelectorAll("[data-bd-kind]")) b.addEventListener("click", () => { gates(); draw(); });
   const fresh = () => setTimeout(() => {
-    const flag = sessionStorage.getItem(FLAG);
-    if (flag && window.Project?.id) { if (flag !== window.Project.id) end(); else if (showing()) cover(true); }
     if (showing()) W.step = has() ? "install" : "board";
     gates(); draw(); poll();
   }, 0);
   window.addEventListener("plc:context", fresh);
   window.addEventListener("plc:empty", fresh);
-  window.addEventListener("plc:logout", () => { end(); forget(); Object.assign(W, { step: "board", picked: false, done: {}, gw: null, state: {} }); });
+  window.addEventListener("plc:logout", () => { forget(); Object.assign(W, { step: "board", picked: false, done: {}, gw: null, state: {} }); });
   window.addEventListener("shell:page", (e) => {
     const key = e.detail.key;
     if (key !== "setup") {
       if (tab.dataset.view === "setup" && W.picked && !st.kind && !window.Shell?.machine) keepBoard();      // a board was chosen, then the page was left by the menu
       W.picked = false;
       forget();
-      if (W.full) end();
     }
     if (!VIEWS.includes(key)) return;
     if (key !== "setup" && !ready()) { e.stopImmediatePropagation(); W.step = "board"; location.replace("#setup"); return; }
@@ -271,5 +233,5 @@
   document.addEventListener("pointerdown", (e) => { if (more.open && !more.contains(e.target)) more.open = false; });
   more.addEventListener("keydown", (e) => { if (e.key === "Escape" && more.open) { e.stopPropagation(); more.open = false; more.querySelector("summary").focus(); } });
   gates();
-  window.Setup = { steps, begin, go, get step() { return W.step; }, get full() { return W.full; } };
+  window.Setup = { go, get step() { return W.step; } };
 })();

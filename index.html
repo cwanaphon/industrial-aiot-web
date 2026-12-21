@@ -9,9 +9,6 @@
     (function () { try { var t = localStorage.getItem("plc-theme") || "light";
       if (t === "auto") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", t); } catch (e) {} })();
-    // a new project is opening at its board (setup.js): nothing of the program shows before the board step does
-    (function () { try { if (sessionStorage.getItem("plc.wizard")) { document.documentElement.classList.add("wz-boot");
-      setTimeout(function () { document.documentElement.classList.remove("wz-boot"); }, 8000); } } catch (e) {} })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -565,8 +562,6 @@
 <!-- ============ ผู้ใช้ & สิทธิ์ (users.js) ============ -->
 <div id="tab-builder" class="tab-page" hidden>
   <section class="su" id="su" aria-label="ตั้งค่าบอร์ด">
-    <header class="hb-top wz-top"><button type="button" class="en-name wz-home" id="wz-home" title="โปรเจกต์ทั้งหมด"><span class="bolt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.25 1.75 3.75 9H7.5l-1 5.25L12.25 6.75H8.4z"/></svg></span><b id="wz-project"></b></button><button class="ds-btn sm ghost" type="button" id="wz-close">ปิดหน้าต่าง</button></header>
-    <ol class="wz-steps" id="wz-steps"></ol>
 
     <div class="wz-page" data-wz="board">
       <div class="wz-bar">
@@ -625,7 +620,7 @@
       <div class="ds-panel wz-state"><div class="wz-pic" id="wz-pic"></div><div class="wz-checks"><ul id="wz-checks" aria-live="polite"></ul><dl id="wz-values"></dl></div></div>
     </div>
 
-    <footer class="wz-foot" id="wz-foot"><button class="ds-btn" type="button" id="wz-back">กลับ</button><span></span><button class="ds-btn primary" type="button" id="wz-next">ถัดไป</button></footer>
+    <footer class="wz-foot" id="wz-foot"><span></span><button class="ds-btn primary" type="button" id="wz-next">ถัดไป</button></footer>
   </section>
 
   <div class="bd-topbar ds-panel">

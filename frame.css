@@ -392,6 +392,5 @@ td .sim-src, .dw-web { display: inline-block; padding: 0 5px; border: 1px solid 
 .wz-install > .wz-slot { grid-column: 1 / -1; } .wz-install .wz-chosen { margin: 0; } .wz-install #bd-plc-custom-btn { display: none; }
 button.ds-brand, button.wz-home { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } button.ds-brand:focus-visible, button.wz-home:focus-visible { outline: 2px solid var(--ds-mark); outline-offset: 2px; }
 .wz-steps .wz-step { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 4px 8px 0; color: var(--ds-text-2); font: 400 14px var(--ds-font); } .wz-steps .ok .wz-step, .wz-steps .on .wz-step { color: var(--ds-text); } .wz-steps .on .wz-step { font-weight: 600; }
-/* a new project opening at its board: only the board step (or a dialog) is seen until it is drawn */
-html.wz-boot body { background: var(--en-paper); } html.wz-boot body > :not(dialog, .ds-toasts) { visibility: hidden; } html.wz-boot .su.full { visibility: visible; }
 .wz-steps button.wz-step { border: 0; background: none; text-align: left; cursor: pointer; } .wz-steps button.wz-step:hover span { text-decoration: underline; }
+.wz-dialog [hidden] { display: none !important; } .wz-dialog .wz-msg { max-width: 1240px; margin: 0 auto; padding: 0 28px; color: var(--ds-danger, #b42318); } .wz-dialog .wz-msg:empty { display: none; }

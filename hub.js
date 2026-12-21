@@ -1,5 +1,5 @@
 /* Start page (#hub-view): the projects of the user as cards, before the program opens. A project is one board (board.js) with its
- * own tags, diagram, dashboards, alarms, rules and members. Here one is opened, created (its name, then its board: setup.js), gets a
+ * own tags, diagram, dashboards, alarms, rules and members. Here one is opened, created (its name, then its board), gets a
  * picture (the board's until then) or another name in the ⋯ menu of its card, and is deleted. The bolt at the top left of the program opens this page.
  *   window.Hub = { gate(sb), open(), typed({title, body, text, okText}), dialog(html, class), shrink(file, options), pickFile() }
  *   gate: called by app.js after sign-in; waits until a project is open (not for a link to a page, nor when the tab had one open).
@@ -113,61 +113,103 @@
   }
 
   // ---------------- new project ----------------
-  /** step 1 of 2: the name only. Step 2 (the board) belongs to the opened project: setup.js. The card shows the picture of the
-   *  board until another one is chosen in its ⋯ menu. With edit = { id, name } the project exists already (back from step 2): its
-   *  name is changed, the dialog closes, step 2 stays. Resolves on closing. */
-  function create(edit = null) {
-    const orgs = edit ? [] : [...new Map(list().filter((p) => H.info.get(p.project_id)?.org_admin).map((p) => [p.org_slug, p.org_name]))];
+  /** Two steps in one window: the name, then the board (cards with the real picture). Nothing is made before Done: closing
+   *  the window at any step leaves no project. Done makes the project and its board row (Board.make), then opens it. The card
+   *  shows the picture of the board until another one is chosen in its ⋯ menu. */
+  const KINDS = [["iot", "ESP32"], ["plc", "PLC"], ["mcu", $t("บอร์ดอื่น")]];
+  const STEPS = [["project", $t("โปรเจกต์")], ["board", $t("บอร์ด")]];
+  const steps = (at) => `<ol class="wz-steps">${STEPS.map(([k, text], i) => `<li class="${i < at ? "ok" : i === at ? "on" : ""}">${i < at
+    ? `<button type="button" class="wz-step" data-step="${k}">` : `<span class="wz-step"${i === at ? ' aria-current="step"' : ""}>`}<i>${i + 1}</i><span>${esc(text)}</span>${i < at ? "</button>" : "</span>"}</li>`).join("")}</ol>`;
+  const pics = new Map();
+  function create() {
+    const orgs = [...new Map(list().filter((p) => H.info.get(p.project_id)?.org_admin).map((p) => [p.org_slug, p.org_name]))];
+    const B = { step: 0, kind: "iot", maker: "", q: "", unit: null };
     const d = dialog($t`<form class="wz-new"><header class="hb-top">${document.querySelector("#hub-view .en-name").outerHTML}<button class="ds-btn sm ghost" type="button" data-cancel>ยกเลิก</button></header>
-      ${window.Setup.steps("project")}
-      <div class="wz-page wz-first"><div class="hb-form">
+      <div data-steps></div>
+      <div class="wz-page wz-first" data-page="0"><div class="hb-form">
         <label class="ds-field">ชื่อโปรเจกต์ <input class="ds-input" name="name" maxlength="80" required autocomplete="off"></label>
-        <label class="ds-field"${orgs.length && !edit ? "" : " hidden"}>องค์กร <select class="ds-select" name="org">${orgs.map(([s, n]) => `<option value="${esc(s)}">${esc(n)}</option>`).join("")}<option value="">+ องค์กรใหม่</option></select></label>
-        <label class="ds-field" data-neworg${orgs.length || edit ? " hidden" : ""}>ชื่อองค์กร <input class="ds-input" name="orgname" maxlength="80" autocomplete="off"></label>
-        <p class="msg" role="alert"></p></div>
-</div>
-      <footer class="wz-foot"><span></span><button class="ds-btn primary" type="submit" data-next>ถัดไป</button></footer></form>`, "wz-dialog");
-    const form = d.querySelector("form"), f = form.elements, own = d.querySelector("[data-neworg]"), msg = d.querySelector(".msg"), next = d.querySelector("[data-next]");
-    const orgField = () => { own.hidden = !!edit || f.org.value !== ""; f.orgname.required = !own.hidden; };
+        <label class="ds-field"${orgs.length ? "" : " hidden"}>องค์กร <select class="ds-select" name="org">${orgs.map(([s, n]) => `<option value="${esc(s)}">${esc(n)}</option>`).join("")}<option value="">+ องค์กรใหม่</option></select></label>
+        <label class="ds-field" data-neworg${orgs.length ? " hidden" : ""}>ชื่อองค์กร <input class="ds-input" name="orgname" maxlength="80" autocomplete="off"></label>
+      </div></div>
+      <div class="wz-page" data-page="1" hidden>
+        <div class="wz-bar"><div class="wz-kinds" role="tablist" aria-label="ประเภทอุปกรณ์หลัก">${KINDS.map(([k, t]) => `<button type="button" role="tab" data-kind="${k}">${esc(t)}</button>`).join("")}</div>
+          <label class="ds-inline">ยี่ห้อ <select class="ds-select" data-maker></select></label>
+          <label class="ds-inline">ค้นหารุ่น <input class="ds-input" type="search" data-q autocomplete="off"></label></div>
+        <p class="wz-chosen"><b data-unit></b></p>
+        <div class="wz-cards" data-cards role="group" aria-label="รุ่น"></div></div>
+      <p class="msg wz-msg" role="alert"></p>
+      <footer class="wz-foot"><button class="ds-btn" type="button" data-back hidden>กลับ</button><span></span><button class="ds-btn primary" type="submit" data-next>ถัดไป</button></footer></form>`, "wz-dialog");
+    const form = d.querySelector("form"), f = form.elements, own = d.querySelector("[data-neworg]"), msg = d.querySelector(".msg"), next = d.querySelector("[data-next]"), back = d.querySelector("[data-back]");
+    const q = (s) => d.querySelector(s), cardsEl = q("[data-cards]");
+    const orgField = () => { own.hidden = f.org.value !== ""; f.orgname.required = !own.hidden; };
     f.org.addEventListener("change", orgField); orgField();
-    if (edit) f.name.value = edit.name;
+    const see = new IntersectionObserver((l) => {
+      for (const x of l) if (x.isIntersecting) { see.unobserve(x.target); const id = x.target.parentElement.dataset.unit; if (!pics.has(id)) pics.set(id, window.Board.pictureOf(id)); x.target.innerHTML = pics.get(id); }
+    }, { root: d, rootMargin: "300px" });
+    function cards() {
+      const all = window.Board.catalog(B.kind), makers = [...new Set(all.map((x) => x.group))];
+      if (!makers.includes(B.maker)) B.maker = "";
+      q("[data-maker]").innerHTML = `<option value="">${esc($t("ทุกยี่ห้อ"))}</option>` + makers.map((m) => `<option${m === B.maker ? " selected" : ""}>${esc(m)}</option>`).join("");
+      const words = B.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const hit = all.filter((x) => (!B.maker || x.group === B.maker) && words.every((w) => `${x.name} ${x.group} ${x.id}`.toLowerCase().includes(w)));
+      for (const t of d.querySelectorAll("[data-kind]")) t.setAttribute("aria-selected", String(t.dataset.kind === B.kind));
+      see.disconnect();
+      cardsEl.innerHTML = hit.map((x) => `<button type="button" class="wz-card" data-unit="${esc(x.id)}" aria-pressed="${x.id === B.unit}"><span class="wz-cardpic">${pics.get(x.id) || ""}</span><b>${esc(x.name)}</b><small>${esc(x.group)}</small></button>`).join("") || $t`<p class="ds-empty">ไม่พบรุ่นที่ค้นหา</p>`;
+      for (const p of cardsEl.querySelectorAll(".wz-cardpic:empty")) see.observe(p);
+    }
+    function show(step) {
+      B.step = step;
+      q("[data-steps]").innerHTML = steps(step);
+      for (const p of d.querySelectorAll("[data-page]")) p.hidden = +p.dataset.page !== step;
+      back.hidden = step === 0;
+      next.textContent = step ? $t("เสร็จ") : $t("ถัดไป");
+      next.disabled = H.busy || (step === 1 && !B.unit);
+      q("[data-unit]").textContent = B.unit ? window.Board.byId(B.unit)?.name || "" : "";
+      msg.textContent = "";
+      if (step === 1 && !cardsEl.childElementCount) cards();
+      d.scrollTop = 0;
+      (step ? q("[data-kind][aria-selected=true]") || q("[data-kind]") : f.name).focus();
+    }
+    d.addEventListener("click", (e) => {
+      const k = e.target.closest("[data-kind]"), c = e.target.closest("[data-unit]"), s = e.target.closest("[data-step]");
+      if (H.busy) return;
+      if (k) { B.kind = k.dataset.kind; B.maker = ""; B.q = ""; q("[data-q]").value = ""; cards(); }
+      else if (c?.classList.contains("wz-card")) {
+        B.unit = c.dataset.unit;
+        for (const x of cardsEl.querySelectorAll("[data-unit]")) x.setAttribute("aria-pressed", String(x === c));
+        q("[data-unit]").textContent = window.Board.byId(B.unit)?.name || ""; next.disabled = false;
+      }
+      else if (s || e.target === back) show(0);
+    });
+    cardsEl.addEventListener("dblclick", (e) => { if (e.target.closest("[data-unit]") && B.unit) form.requestSubmit(next); });
+    q("[data-maker]").addEventListener("change", (e) => { B.maker = e.target.value; cards(); });
+    q("[data-q]").addEventListener("input", (e) => { B.q = e.target.value; cards(); });
     // Enter in a field = the main button, not the first one of the form
-    form.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); form.requestSubmit(next); } });
+    form.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input:not([type=search])")) { e.preventDefault(); form.requestSubmit(next); } });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (H.busy) return;
       const name = f.name.value.trim();
-      if (!name || (!own.hidden && !f.orgname.value.trim())) { msg.textContent = $t("ใส่ชื่อก่อน"); return; }
-      const wait = (on) => { H.busy = on; next.disabled = on; next.textContent = on ? (edit ? $t("กำลังบันทึก…") : $t("กำลังสร้าง…")) : $t("ถัดไป"); };
+      if (!name || (!own.hidden && !f.orgname.value.trim())) { show(0); msg.textContent = $t("ใส่ชื่อก่อน"); f.name.focus(); return; }
+      if (B.step === 0) { show(1); return; }
+      if (!B.unit) return;
+      const wait = (on) => { H.busy = on; next.disabled = back.disabled = on; next.textContent = on ? $t("กำลังสร้าง…") : $t("เสร็จ"); };
       wait(true); msg.textContent = "";
-      if (edit) {
-        if (name !== edit.name) {
-          const { data, error } = await H.sb.from("projects").update({ name }).eq("id", edit.id).select("id");
-          if (error || !data?.length) { wait(false); msg.textContent = $t("บันทึกไม่สำเร็จ: ") + (error?.message || $t("ไม่มีสิทธิ์")); return; }
-        }
-        await window.Project.load(H.sb);
-        H.busy = false;
-        d.close();
-        return;
-      }
       const r = await H.sb.rpc("new_project", { p_org_slug: f.org.value || null, p_org_name: f.orgname.value.trim() || null, p_name: name });
       if (r.error) { wait(false); msg.textContent = $t("สร้างไม่สำเร็จ: ") + r.error.message; return; }
       const id = r.data;
-      window.Setup.begin(id);
-      document.documentElement.classList.add("wz-boot");        // the page may load again: nothing in between is shown
+      try { await window.Board.make(H.sb, id, B.unit, name); } catch (err) {
+        const left = await erase(id, name);              // a project without its board is not left behind
+        wait(false); msg.textContent = $t("สร้างไม่สำเร็จ: ") + err.message + (left ? " · " + left.message : "");
+        return;
+      }
       await window.Project.load(H.sb);
       H.busy = false;
       d.close();
-      enter(id, "#setup");
+      window.DS.toast($t`สร้าง ${name} แล้ว`, "ok");
+      enter(id, HOME);
     });
-    f.name.focus();
-    return new Promise((ok) => d.addEventListener("close", ok));
-  }
-  /** step 1 again for the project that was just made */
-  async function edit(id) {
-    const p = list().find((x) => x.project_id === id);
-    if (!H.sb || !p) return;
-    await create({ id, name: p.name });
+    show(0);
   }
 
   // ---------------- change and delete ----------------
@@ -256,5 +298,5 @@
   $("brand-home")?.addEventListener("click", open);
   window.addEventListener("plc:logout", () => { sessionStorage.removeItem(OPEN); H.done = null; show(false); });
 
-  window.Hub = { gate, open, edit, typed, dialog, shrink, pickFile };
+  window.Hub = { gate, open, typed, dialog, shrink, pickFile };
 })();
