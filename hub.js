@@ -1,6 +1,6 @@
 /* Start page (#hub-view): the projects of the user as cards, before the program opens. A project is one board (board.js) with its
- * own tags, diagram, dashboards, alarms, rules and members. Here one is opened, created (blank or with an example), gets a picture or
- * another name, and is deleted.
+ * own tags, diagram, dashboards, alarms, rules and members. Here one is opened, created (its name, then its board: setup.js), gets a
+ * picture or another name, and is deleted. The bolt at the top left of the program opens this page.
  *   window.Hub = { gate(sb), open(), typed({title, body, text, okText}), dialog(html, class), shrink(file, options), pickFile() }
  *   gate: called by app.js after sign-in; waits until a project is open (not for a link to a page, nor when the tab had one open).
  *   Database: migration 20261220150000 (project_overview, new_project, fill_example_data, set_project_image, delete_project).
@@ -113,9 +113,9 @@
   }
 
   // ---------------- new project ----------------
-  /** step 1 of 4. Steps 2 to 4 (board, pins, install) belong to the opened project: setup.js */
+  /** step 1 of 2. Step 2 (the board) belongs to the opened project: setup.js */
   function create() {
-    const C = window.Example.counts, orgs = [...new Map(list().filter((p) => H.info.get(p.project_id)?.org_admin).map((p) => [p.org_slug, p.org_name]))];
+    const orgs = [...new Map(list().filter((p) => H.info.get(p.project_id)?.org_admin).map((p) => [p.org_slug, p.org_name]))];
     let image = null;
     const d = dialog($t`<form class="wz-new"><header class="hb-top">${document.querySelector("#hub-view .en-name").outerHTML}<button class="ds-btn sm ghost" type="button" data-cancel>ยกเลิก</button></header>
       ${window.Setup.steps("project")}
@@ -123,17 +123,12 @@
         <label class="ds-field">ชื่อโปรเจกต์ <input class="ds-input" name="name" maxlength="80" required autocomplete="off"></label>
         <label class="ds-field"${orgs.length ? "" : " hidden"}>องค์กร <select class="ds-select" name="org">${orgs.map(([s, n]) => `<option value="${esc(s)}">${esc(n)}</option>`).join("")}<option value="">+ องค์กรใหม่</option></select></label>
         <label class="ds-field" data-neworg${orgs.length ? " hidden" : ""}>ชื่อองค์กร <input class="ds-input" name="orgname" maxlength="80" autocomplete="off"></label>
-        <fieldset class="wz-start"><legend>เริ่มจาก</legend>
-          <label><input type="radio" name="start" value="blank" checked><b>แบบเปล่า</b><span>เลือกบอร์ดและตั้งขาเอง</span></label>
-          <label><input type="radio" name="start" value="example"><b>มีตัวอย่าง</b><span>${[[$t("บอร์ด"), 1], [$t("แท็ก"), C.tags], [$t("ผังวงจร"), C.drawings], [$t("แดชบอร์ด"), C.dashboards], ["Alarm", C.alarms], ["Workflow", C.rules]].map(([n, k]) => `${n} ${k}`).join(" · ")} · ${$t`ข้อมูลย้อนหลัง ${C.hours} ชม. (จำลอง)`}</span></label></fieldset>
         <p class="msg" role="alert"></p></div>
         <div class="ds-field"><span>ภาพ</span><button type="button" class="hb-drop" data-image><span>เลือกภาพ</span></button></div></div>
-      <footer class="wz-foot"><span></span><button class="ds-btn" type="submit" data-quick>สร้างเลย</button><button class="ds-btn primary" type="submit" data-next>ถัดไป</button></footer></form>`, "wz-dialog");
-    const form = d.querySelector("form"), f = form.elements, drop = d.querySelector("[data-image]"), own = d.querySelector("[data-neworg]"), msg = d.querySelector(".msg"), quick = d.querySelector("[data-quick]"), next = d.querySelector("[data-next]");
+      <footer class="wz-foot"><span></span><button class="ds-btn primary" type="submit" data-next>ถัดไป</button></footer></form>`, "wz-dialog");
+    const form = d.querySelector("form"), f = form.elements, drop = d.querySelector("[data-image]"), own = d.querySelector("[data-neworg]"), msg = d.querySelector(".msg"), next = d.querySelector("[data-next]");
     const orgField = () => { own.hidden = f.org.value !== ""; f.orgname.required = !own.hidden; };
     f.org.addEventListener("change", orgField); orgField();
-    const label = () => { const ex = f.start.value === "example"; quick.hidden = ex; next.textContent = ex ? $t("สร้าง") : $t("ถัดไป"); };
-    for (const r of f.start) r.addEventListener("change", label);
     const take = async (file) => { const x = file && await shrink(file); if (!x) return; image = x; drop.innerHTML = `<img src="${esc(x)}" alt="">`; };
     drop.addEventListener("click", async () => take(await pickFile()));
     drop.addEventListener("dragover", (e) => e.preventDefault());
@@ -143,29 +138,20 @@
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (H.busy) return;
-      const name = f.name.value.trim(), example = f.start.value === "example", steps = !example && e.submitter !== quick;
+      const name = f.name.value.trim();
       if (!name || (!own.hidden && !f.orgname.value.trim())) { msg.textContent = $t("ใส่ชื่อก่อน"); return; }
-      const wait = (on) => { H.busy = on; quick.disabled = next.disabled = on; if (on) next.textContent = $t("กำลังสร้าง…"); else label(); };
+      const wait = (on) => { H.busy = on; next.disabled = on; next.textContent = on ? $t("กำลังสร้าง…") : $t("ถัดไป"); };
       wait(true); msg.textContent = "";
-      let id = null;
-      try {
-        const r = await H.sb.rpc("new_project", { p_org_slug: f.org.value || null, p_org_name: f.orgname.value.trim() || null, p_name: name });
-        if (r.error) throw new Error(r.error.message);
-        id = r.data;
-        if (example) await window.Example.create(H.sb, id);
-      } catch (err) {
-        const left = id && await erase(id, name);        // never leave half an example behind
-        wait(false);
-        msg.textContent = $t("สร้างไม่สำเร็จ: ") + err.message + (left ? " · " + left.message : "");
-        return;
-      }
+      const r = await H.sb.rpc("new_project", { p_org_slug: f.org.value || null, p_org_name: f.orgname.value.trim() || null, p_name: name });
+      if (r.error) { wait(false); msg.textContent = $t("สร้างไม่สำเร็จ: ") + r.error.message; return; }
+      const id = r.data;
       if (image) await setPicture(id, image);            // a refused picture is said, the project stays
       H.busy = false;
       d.close();
       await window.Project.load(H.sb);
       window.DS.toast($t`สร้าง ${name} แล้ว`, "ok");
-      if (steps) window.Setup.begin(id);
-      enter(id, example ? "#dash" : steps ? "#setup" : HOME);
+      window.Setup.begin(id);
+      enter(id, "#setup");
     });
     f.name.focus();
   }
@@ -253,6 +239,7 @@
   $("hb-back").addEventListener("click", () => show(false));
   $("hb-out").addEventListener("click", () => $("btn-logout").click());
   $("hb-q").addEventListener("input", draw);
+  $("brand-home")?.addEventListener("click", open);
   window.addEventListener("plc:logout", () => { sessionStorage.removeItem(OPEN); H.done = null; show(false); });
 
   window.Hub = { gate, open, typed, dialog, shrink, pickFile };

@@ -110,7 +110,7 @@
   <header class="ds-header fr-head">
     <div class="fr-menubar">
       <button class="ds-btn ghost ds-menu-btn" id="menu-btn" type="button" aria-label="เปิดโปรเจกต์" aria-expanded="false" aria-controls="sidebar">☰</button>
-      <div class="ds-brand" title="Industrial AIoT Platform"><span class="ds-brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.25 1.75 3.75 9H7.5l-1 5.25L12.25 6.75H8.4z"/></svg></span></div>
+      <button type="button" class="ds-brand" id="brand-home" title="โปรเจกต์ทั้งหมด" aria-label="โปรเจกต์ทั้งหมด"><span class="ds-brand-mark" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.25 1.75 3.75 9H7.5l-1 5.25L12.25 6.75H8.4z"/></svg></span></button>
       <div class="fr-menus" id="fr-menus" role="menubar" aria-label="เมนูโปรแกรม"></div>
       <div class="fr-title" id="fr-title" aria-hidden="true"></div>
       <div class="ds-usermenu">
@@ -562,7 +562,7 @@
 <!-- ============ ผู้ใช้ & สิทธิ์ (users.js) ============ -->
 <div id="tab-builder" class="tab-page" hidden>
   <section class="su" id="su" aria-label="ตั้งค่าบอร์ด">
-    <header class="hb-top wz-top"><div class="en-name"><span class="bolt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.25 1.75 3.75 9H7.5l-1 5.25L12.25 6.75H8.4z"/></svg></span><b id="wz-project"></b></div><button class="ds-btn sm ghost" type="button" id="wz-close">ปิดหน้าต่าง</button></header>
+    <header class="hb-top wz-top"><button type="button" class="en-name wz-home" id="wz-home" title="โปรเจกต์ทั้งหมด"><span class="bolt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.25 1.75 3.75 9H7.5l-1 5.25L12.25 6.75H8.4z"/></svg></span><b id="wz-project"></b></button><button class="ds-btn sm ghost" type="button" id="wz-close">ปิดหน้าต่าง</button></header>
     <ol class="wz-steps" id="wz-steps"></ol>
 
     <div class="wz-page" data-wz="board">
@@ -575,27 +575,19 @@
         <label class="ds-inline">ยี่ห้อ <select id="su-maker" class="ds-select"></select></label>
         <label class="ds-inline">ค้นหารุ่น <input id="bd-unit-q" class="ds-input" type="search" autocomplete="off"></label>
       </div>
-      <div class="wz-chosen"><b id="wz-unit"></b><span id="bd-unit-badges" class="bd-badges"></span>
+      <div class="wz-slot"><div class="wz-chosen" id="wz-chosen"><b id="wz-unit"></b><span id="bd-unit-badges" class="bd-badges"></span>
         <div class="bd-plc-bar" id="bd-plc-bar" hidden>
           <label class="bd-inline"><input type="checkbox" id="bd-ext24"> แหล่งจ่าย 24 V แยก</label>
           <div id="bd-addons" class="bd-addons"></div>
           <button class="ds-btn sm ghost" type="button" id="bd-plc-custom-btn">PLC กำหนดเอง…</button>
-        </div></div>
+        </div></div></div>
       <select id="bd-unit-sel" aria-label="รุ่น" hidden></select>
       <div class="wz-cards" id="wz-cards" role="group" aria-label="รุ่น"></div>
       <details class="ds-panel wz-old" id="wz-old" hidden><summary class="ds-panel-head"><h2>เปิดของเดิม</h2></summary><div class="su-open" id="su-open"></div></details>
     </div>
 
-    <div class="wz-page wz-pins" data-wz="pins">
-      <div class="ds-panel wz-board" id="wz-board"></div>
-      <div class="ds-panel wz-pin" id="wz-pin"></div>
-      <div class="wz-col">
-        <section class="ds-panel"><div class="ds-panel-head"><h2>ใช้งานอยู่</h2><span class="ds-hint" id="wz-used-n"></span></div><div id="wz-used" class="wz-used"></div></section>
-        <form class="ds-panel" id="wz-conf"><div class="ds-panel-head"><h2>คอนฟิก</h2></div><div class="ds-panel-body wz-form" id="wz-conf-body"></div></form>
-      </div>
-    </div>
-
     <div class="wz-page wz-install" data-wz="install">
+      <div class="wz-slot"></div>
       <div class="wz-col">
         <form class="ds-panel" id="qi" autocomplete="off">
           <div class="ds-panel-head"><h2>ติดตั้งลงบอร์ด</h2><span class="ds-hint">USB</span></div>
@@ -630,7 +622,7 @@
       <div class="ds-panel wz-state"><div class="wz-pic" id="wz-pic"></div><div class="wz-checks"><ul id="wz-checks" aria-live="polite"></ul><dl id="wz-values"></dl></div></div>
     </div>
 
-    <footer class="wz-foot"><button class="ds-btn" type="button" id="wz-back">กลับ</button><span></span><button class="ds-btn" type="button" id="wz-skip">ข้าม</button><button class="ds-btn primary" type="button" id="wz-next">ถัดไป</button></footer>
+    <footer class="wz-foot" id="wz-foot"><span></span><button class="ds-btn primary" type="button" id="wz-next">ถัดไป</button></footer>
   </section>
 
   <div class="bd-topbar ds-panel">
@@ -1483,7 +1475,6 @@
 <script src="audit.js"></script>
 <script src="workflows.js"></script>
 <script src="account.js"></script>
-<script src="example.js"></script>
 <script src="hub.js"></script>
 <script src="shell.js"></script>
 <script src="export_file.js"></script>

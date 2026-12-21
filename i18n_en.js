@@ -560,6 +560,8 @@ I18n.add({
 "คอนฟิก": "Configuration",
 "ตัวเลือกเพิ่มเติม": "More options",
 "เปิดโค้ด": "Open code",
+"เสร็จ": "Done",
+"ใช้บอร์ดนี้": "Use this board",
 // bots.js
 "ยังไม่เคย": "Never",
 "อ่าน + ขอสั่งงาน": "Read + request commands",

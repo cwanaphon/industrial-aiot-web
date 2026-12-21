@@ -51,11 +51,6 @@ t("every text in the hardware catalogues has English", () => {
   const c = load(["i18n.js", "i18n_en.js", "hw_catalog.js", "hw_parts.js", "hw_boards.js", "hw_plc.js"]);
   none([...c.I18n.keys(({ data }) => data([c.HW_CATALOG, c.HW_BOARDS, c.HW_PLC]))].filter(([k, d]) => !has(k, d)).map(([k]) => k), "catalogue texts");
 });
-t("the example project has English", () => {
-  const c = load(["i18n.js", "i18n_en.js"]), src = read("example.js"), at = src.indexOf("const DRAW"), end = src.indexOf("window.I18n?.data(");
-  const list = vm.runInContext(`(() => { ${src.slice(at, end)} return [DRAW, NAMES]; })()`, c);
-  none([...c.I18n.keys(({ data }) => data(list))].filter(([k, d]) => !has(k, d)).map(([k]) => k), "example texts");
-});
 t("values are the same in both languages and no Thai is left in the English", () => {
   const nums = (s) => (s.match(/\{\d+\}/g) || []).sort().join(), bad = [];
   base.I18n.add = (l) => { for (const k in l) if (nums(k) !== nums(l[k]) || (TH.test(l[k]) && k !== "ไทย")) bad.push(k + " => " + l[k]); };
