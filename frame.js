@@ -86,7 +86,7 @@
     unwire: { label: $t("ถอดสายทั้งหมด"), why: onDesign, run: () => press("bd-unwire") },
     clear: { label: $t("ล้างผัง"), why: onDesign, run: () => press("bd-clear") },
     auto: { label: $t("ต่อขาอัตโนมัติ"), key: "A", icon: I.auto, why: onDesign, run: () => press("bd-auto") },
-    find: { label: $t("ค้นหาในโปรเจกต์"), key: "Ctrl+K", run: () => { if (PHONE.matches) app.classList.add("nav-open"); else if (rail()) toggle("tree", true); $("fr-find").focus(); } },
+    find: { label: $t("ค้นหาในโปรเจกต์"), key: "Ctrl+K", run: () => { if (PHONE.matches) app.classList.add("nav-open"); else if (rail() || shut()) toggle("tree", true); $("fr-find").focus(); } },
     palette: { label: $t("ค้นหาคำสั่ง…"), key: "Ctrl+Shift+P", run: showPalette },
     look: { label: $t("สลับสัญลักษณ์ / ภาพจริง"), key: "L", why: () => (page() === "builder" ? "" : $t("ใช้ในหน้าผังวงจร")), run: () => B().setLook(B().look === "symbol" ? "picture" : "symbol") },
     sim: { label: $t("จำลอง / หยุดจำลอง"), key: "T", icon: "M5 3l8 5-8 5z", check: () => !!window.Sim?.on && window.Sim.mode === "sim", why: () => (page() === "builder" ? (window.Sim.on ? "" : window.Sim.can()) : $t("ใช้ในหน้าผังวงจร")), run: () => window.Sim.toggle("sim") },
@@ -94,7 +94,7 @@
     fit: { label: $t("ผังพอดีจอ"), key: "F", why: () => (page() === "builder" ? "" : $t("ใช้ในหน้าผังวงจร")), run: () => press("bd-zfit") },
     looksym: { label: $t("ผัง: สัญลักษณ์"), radio: true, check: () => B().look === "symbol", run: () => B().setLook("symbol") },
     lookpic: { label: $t("ผัง: ภาพจริง"), radio: true, check: () => B().look === "picture", run: () => B().setLook("picture") },
-    tree: { label: $t("โปรเจกต์"), key: "Ctrl+B", icon: I.tree, check: () => (PHONE.matches ? app.classList.contains("nav-open") : !rail()), run: () => toggle("tree") },
+    tree: { label: $t("โปรเจกต์"), key: "Ctrl+B", icon: I.tree, check: () => (PHONE.matches ? app.classList.contains("nav-open") : !rail() && !shut()), run: () => toggle("tree") },
     props: { label: $t("คุณสมบัติ"), key: "F4", icon: I.props, check: () => pref[designer() ? "side" : "props"], run: () => toggle("props") },
     messages: { label: $t("ช่องข้อความ"), key: "Ctrl+J", icon: I.messages, check: () => pref.messages, run: () => toggle("messages") },
     full: { label: $t("เต็มจอ"), key: "F11", fixed: true, check: () => !!document.fullscreenElement, run: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => DS.toast($t("เบราว์เซอร์ไม่ให้เปิดเต็มจอ"), "info")) },
@@ -394,16 +394,19 @@
 
   // ---------------- project tree ----------------
   const side = $("sidebar"), tree = $("fr-tree");
-  const rail = () => !PHONE.matches && (pref.tree === null ? NARROW.matches : pref.tree === false);
+  // left menu: closed by the user, else in full, or (never set) icons only where the window is narrow
+  const shut = () => !PHONE.matches && pref.tree === false, rail = () => !PHONE.matches && pref.tree === null && NARROW.matches;
   function toggle(what, on) {
     if (what === "tree") {
       if (PHONE.matches) { const open = on ?? !app.classList.contains("nav-open"); app.classList.toggle("nav-open", open); $("menu-btn").setAttribute("aria-expanded", String(open)); return; }
-      pref.tree = on ?? rail();
+      pref.tree = on ?? (rail() || shut());
     } else { const k = what === "props" && designer() ? "side" : what; pref[k] = on ?? !pref[k]; }
     save(); layout();
   }
   function layout() {
-    app.classList.toggle("rail", rail());
+    app.classList.toggle("rail", rail()); app.classList.toggle("no-nav", shut());
+    const mb = $("menu-btn"); mb.title = $t("เมนู") + (keyOf("tree") ? ` (${keyOf("tree")})` : "");
+    mb.setAttribute("aria-expanded", String(PHONE.matches ? app.classList.contains("nav-open") : !shut()));
     app.style.setProperty("--fr-tree-w", `${Math.min(420, Math.max(180, Number(pref.treeW) || 236))}px`);
     $("fr-out").hidden = !pref.messages;
     $("tab-builder").classList.toggle("no-props", !pref.side);
@@ -464,7 +467,7 @@
     if ([...sel.options].some((o) => o.value === id) && sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event("change", { bubbles: true })); }
   }
   tree.addEventListener("click", (e) => {
-    if (e.target.closest(".ds-nav-item")) { app.classList.remove("nav-open"); $("menu-btn").setAttribute("aria-expanded", "false"); }
+    if (e.target.closest(".ds-nav-item")) { app.classList.remove("nav-open"); if (PHONE.matches) $("menu-btn").setAttribute("aria-expanded", "false"); }
   });
   document.addEventListener("pointerdown", (e) => { if (app.classList.contains("nav-open") && !side.contains(e.target) && !$("menu-btn").contains(e.target)) toggle("tree", false); });
 
@@ -512,7 +515,6 @@
     if (t) t.hash = h; else pref.tabs.splice(pref.tabs.findIndex((x) => x.id === last) + 1 || pref.tabs.length, 0, { id: nav, hash: h });
     last = nav;
     app.dataset.page = e.detail.key;
-    $("menu-btn").setAttribute("aria-expanded", "false");
     drawTabs(); layout(); status();
   });
   let last = null;

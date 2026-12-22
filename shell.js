@@ -227,7 +227,6 @@
     if (spop && !spop.hidden && !spop.contains(e.target) && !sbBtn.contains(e.target)) setSettings(false);
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { setPop(false); setSettings(false); } });
-  DS.navToggle($("app-view"), $("menu-btn"));
 
   window.Shell = { PAGES, get page() { return S.page; }, get machine() { return S.machine; }, get machines() { return S.machines; }, get row() { return S.row; }, stateChip };
   route();

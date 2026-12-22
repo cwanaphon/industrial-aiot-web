@@ -4,13 +4,15 @@
 .ds-app:not([hidden]) { display: grid; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden;
   grid-template: "header header header" auto "nav center props" minmax(0, 1fr) "status status status" var(--fr-status-h) / var(--fr-tree-w, 236px) minmax(0, 1fr) auto; }
 .ds-app.rail { grid-template-columns: var(--ds-rail-w) minmax(0, 1fr) auto; }
+.ds-app.no-nav { grid-template-columns: 0 minmax(0, 1fr) auto; } .ds-app.no-nav .ds-sidebar { display: none; }
 
 /* ---- menu bar and toolbar ---- */
 .ds-header.fr-head { display: block; position: static; padding: 0; height: auto; min-width: 0; z-index: 20; }
 .fr-menubar, .fr-toolbar { display: flex; align-items: center; gap: var(--ds-2); min-width: 0; padding: 0 var(--ds-2); }
 .fr-menubar { height: var(--fr-menu-h); }
+.fr-menubar .ds-menu-btn { display: inline-flex; flex: none; width: 30px; height: 26px; min-height: 26px; padding: 0; justify-content: center; }
 .fr-toolbar { height: var(--fr-tool-h); border-top: 1px solid var(--ds-border); }
-.fr-menubar .ds-brand { width: auto; min-width: 0; height: auto; padding: 0 2px 0 4px; border: 0; flex: none; }
+.fr-menubar .ds-brand { display: flex; width: auto; min-width: 0; height: auto; padding: 0 2px 0 4px; border: 0; flex: none; }
 .ds-brand-mark { width: 20px; height: 20px; }
 .ds-brand-mark svg { width: 14px; height: 14px; }
 .fr-menus { display: flex; flex: none; }
@@ -335,7 +337,7 @@
 @media (max-width: 600px) {
   .ds-app:not([hidden]), .ds-app.rail { grid-template: "header" auto "center" minmax(0, 1fr) "status" var(--fr-status-h) / minmax(0, 1fr); }
   .ds-app .ds-sidebar { position: fixed; left: 0; top: var(--ds-header-h); bottom: 0; width: min(300px, 86vw); z-index: 45; }
-  .fr-menubar .ds-menu-btn { display: inline-flex; height: 28px; }
+  .fr-menubar .ds-menu-btn { height: 28px; }
   .fr-tree .ds-nav-title, .fr-tree .ds-nav-item, .fr-node { min-height: 38px; }
   .fr-split, .fr-tools { display: none; }
   .io-table .io-unit { display: none; } .io-table th:nth-last-child(2):not([colspan]) { width: 20%; } .io-sec { padding-left: var(--ds-2); padding-right: var(--ds-2); }
