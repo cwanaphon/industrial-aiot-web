@@ -7,8 +7,13 @@ import vm from "node:vm";
 const here = dirname(fileURLToPath(import.meta.url));
 const ctx = { window: {}, console };
 vm.createContext(ctx);
-vm.runInContext(readFileSync(join(here, "i18n.js"), "utf8"), ctx); vm.runInContext(readFileSync(join(here, "dash_layout.js"), "utf8"), ctx, { filename: "dash_layout.js" });
+vm.runInContext(readFileSync(join(here, "i18n.js"), "utf8"), ctx);
+vm.runInContext(readFileSync(join(here, "widgets.js"), "utf8"), ctx, { filename: "widgets.js" });
+vm.runInContext(readFileSync(join(here, "dash_layout.js"), "utf8"), ctx, { filename: "dash_layout.js" });
+vm.runInContext(readFileSync(join(here, "dashio.js"), "utf8"), ctx, { filename: "dashio.js" });
 const L = ctx.window.DashLayout;
+const W = ctx.window.PlcW;
+const IO = ctx.window.DashIo;
 
 let passed = 0;
 function t(name, fn) { fn(); passed++; console.log("ok -", name); }
@@ -92,6 +97,81 @@ t("parseDashHash handles #dash, #dash/<id>, #dash/<id>?kiosk and non-dash hashes
   assert(JSON.stringify(L.parseDashHash("#dash?kiosk=1")) === JSON.stringify({ isDash: true, dashId: null, kiosk: true }), "kiosk no id");
   assert(JSON.stringify(L.parseDashHash("#dash/abc?kiosk=0")) === JSON.stringify({ isDash: true, dashId: "abc", kiosk: false }), "kiosk=0 off");
   assert(!L.parseDashHash("#plant").isDash, "not dash");
+});
+
+t("all 10 multi-industry templates match diverse sensor tags cleanly with zero overlaps", () => {
+  assert(L.BUILTIN_TEMPLATES.length >= 10, "at least 10 industry templates");
+  const tags = [
+    { tag_key: "temp_c", name_th: "อุณหภูมิ", unit: "°C", data_type: "float32", enabled: true },
+    { tag_key: "humid_pct", name_th: "ความชื้น", unit: "%RH", data_type: "float32", enabled: true },
+    { tag_key: "soil_pct", name_th: "ความชื้นดิน", unit: "%", data_type: "float32", enabled: true },
+    { tag_key: "lux", name_th: "แสง", unit: "lx", data_type: "float32", enabled: true },
+    { tag_key: "pressure_bar", name_th: "แรงดัน", unit: "bar", data_type: "float32", enabled: true },
+    { tag_key: "flow_lpm", name_th: "อัตราไหล", unit: "L/min", data_type: "float32", enabled: true },
+    { tag_key: "co2_ppm", name_th: "CO2", unit: "ppm", data_type: "float32", enabled: true },
+    { tag_key: "power_w", name_th: "กำลังไฟ", unit: "W", data_type: "float32", enabled: true },
+    { tag_key: "soc_pct", name_th: "แบตเตอรี่", unit: "%", data_type: "float32", enabled: true },
+    { tag_key: "sp_temp", name_th: "ตั้งอุณหภูมิ", unit: "°C", device: "D1000", writable: true, data_type: "int16", enabled: true },
+  ];
+  let seq = 0;
+  for (const tpl of L.BUILTIN_TEMPLATES) {
+    assert(tpl.category && tpl.description && tpl.icon, tpl.id + " has metadata");
+    const ws = L.instantiateTemplate(tpl, "site01", tags, () => "t" + (++seq));
+    assert(ws.length >= 5, tpl.id + " instantiated >= 5 widgets");
+    assert(noOverlap(ws), tpl.id + " has zero overlaps");
+    assert(ws.every((w) => !w.match && !w.role), tpl.id + " cleaned match/role fields");
+    const sp = ws.find((w) => w.type === "setpoint");
+    if (sp) assert(sp.tag === "sp_temp", tpl.id + " matched writable setpoint tag, got " + sp.tag);
+    for (const grp of ws.filter((w) => w.type === "group" || w.type === "mchart")) {
+      assert(Array.isArray(grp.tags) && grp.tags.length >= 2, tpl.id + " " + grp.type + " populated tags");
+    }
+  }
+});
+
+t("PlcW renders all 14 multi-industry views, 3-tier thresholds, state map & icons without NaN/undefined", () => {
+  assert(W.VIEWS.length === 14, "14 tag views");
+  assert(Object.keys(W.ICONS).length >= 16, "16+ industry icons");
+  const numTag = { tag_key: "temp_c", name_th: "อุณหภูมิ", unit: "°C", data_type: "float32", min_value: 0, max_value: 100, decimals: 1 };
+  const boolTag = { tag_key: "pump_on", name_th: "ปั๊มน้ำ", unit: "", data_type: "bool" };
+  for (const [view] of W.VIEWS) {
+    const html = W.tagInner(view === "lamp" ? boolTag : numTag, view === "lamp" ? 1 : 62.5, view, "Test", "w1", {
+      color: "cyan", icon: "temp", warn_high: 60, crit_high: 80, on_label: "เปิดปั๊ม", off_label: "ปิดปั๊ม",
+    });
+    assert(html && html.length > 30, view + " rendered html");
+    assert(!/\bNaN\b|undefined/.test(html), view + " has no NaN/undefined: " + html);
+  }
+  // 3-tier threshold states
+  assert(W.tagState(numTag, 40, { warn_high: 60, crit_high: 80 }) === "ok", "40 is ok");
+  assert(W.tagState(numTag, 65, { warn_high: 60, crit_high: 80 }) === "warn_high", "65 is warn_high");
+  assert(W.tagState(numTag, 85, { warn_high: 60, crit_high: 80 }) === "high", "85 is high");
+  assert(W.tagState(numTag, 15, { warn_low: 20, crit_low: 10 }) === "warn_low", "15 is warn_low");
+  assert(W.tagState(numTag, 5, { warn_low: 20, crit_low: 10 }) === "low", "5 is low");
+  // State map & bool custom labels
+  assert(W.valueText(numTag, 2, { state_map: "0=หยุด, 1=เดิน, 2=พัก" }) === "พัก", "state_map lookup");
+  assert(W.valueText(boolTag, 1, { on_label: "เปิดวาล์ว", off_label: "ปิดวาล์ว" }) === "เปิดวาล์ว", "custom ON label");
+  assert(W.valueText(boolTag, 0, { on_label: "เปิดวาล์ว", off_label: "ปิดวาล์ว" }) === "ปิดวาล์ว", "custom OFF label");
+  // Native <progress> ring check
+  const ring = W.ringHtml(numTag, 75, { color: "green" });
+  assert(ring.includes('<progress class="w-ring" value="75"'), "progress ring uses native <progress>");
+});
+
+t("DashIo maps writable PLC numeric tags to setpoint widgets and supports all 14 views", () => {
+  const machines = [{ machine_id: "plc01", machine_name: "Boiler PLC", protocol: "slmp", plc_model: "FX5U" }];
+  const tags = [
+    { machine_id: "plc01", tag_key: "sp_temp", name_th: "ตั้งอุณหภูมิ", unit: "°C", device: "D1000", data_type: "int16", writable: true, enabled: true },
+    { machine_id: "plc01", tag_key: "pump_cmd", name_th: "สั่งปั๊ม", unit: "", device: "M1100", data_type: "bool", writable: true, enabled: true },
+    { machine_id: "plc01", tag_key: "tank_lvl", name_th: "ระดับน้ำ", unit: "%", device: "D100", data_type: "float32", writable: false, enabled: true },
+  ];
+  const groups = IO.rowsOf(machines, tags, [], true);
+  assert(groups.length === 1 && groups[0].rows.length === 3, "3 rows");
+  const spRow = groups[0].rows.find((r) => r.key === "sp_temp");
+  const swRow = groups[0].rows.find((r) => r.key === "pump_cmd");
+  assert(spRow.view === "setpoint" && spRow.sp === true, "writable numeric PLC tag defaults to setpoint");
+  assert(swRow.view === "switch" && swRow.plc === true, "writable bool PLC tag defaults to switch");
+  const spW = IO.widgetOf("plc01", spRow, "setpoint");
+  assert(spW.type === "setpoint" && spW.tag === "sp_temp" && spW.unit === "°C", "setpoint widget shape");
+  const dialW = IO.widgetOf("plc01", groups[0].rows.find((r) => r.key === "tank_lvl"), "dial");
+  assert(dialW.type === "tag" && dialW.view === "dial" && dialW.w === 3 && dialW.h === 3, "dial widget shape");
 });
 
 console.log(`\ndash_layout: ${passed} passed`);

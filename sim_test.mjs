@@ -148,7 +148,7 @@ test("PLC: no fabricated internal PLC program; unpowered/STOP drops outputs; man
 });
 
 // ---------------- 3. PLC Contactor Aux Feedback + Tower Light Manual Test ----------------
-test("PLC: contactor auxiliary contact feedback and explicit custom rules work without hidden PLC program", () => {
+test("PLC: contactor auxiliary contact feedback works with direct manual I/O test", () => {
   const sys = makePlc([
     ["pb", { variant: "start" }],
     ["contactor", { variant: "dc" }],
@@ -158,7 +158,7 @@ test("PLC: contactor auxiliary contact feedback and explicit custom rules work w
   const st = E.createState();
   const web = { pb_start: true };
 
-  // Without explicit rule or manual output toggle, contactor stays OFF
+  // Without manual output toggle, contactor stays OFF
   let s = tickPlc(st, sys, web);
   assert.equal(s.values.motor, false);
   assert.equal(s.values.motor_run, false);
@@ -176,11 +176,6 @@ test("PLC: contactor auxiliary contact feedback and explicit custom rules work w
   s = tickPlc(st, sys, web);
   assert.equal(s.values.motor, false);
   assert.equal(s.values.motor_run, false);
-
-  // Explicit user-defined rule works cleanly on PLC when user opts in
-  const rules = [{ id: "r_plc", enabled: true, srcKey: "pb_start", op: "on", value: 1, dstKey: "motor", action: "follow" }];
-  s = tickPlc(st, sys, { pb_start: true }, { rules });
-  assert.equal(s.values.motor, true, "explicit user rule drives target output");
 });
 
 // ---------------- 4. PLC 3-Pos Selector, Pneumatic Cylinder + Reed, VFD Ramp, Hardware Interlocks ----------------
@@ -290,42 +285,7 @@ test("ESP32: Pot->Servo, Joystick->L298N, Keypad, Encoder, PZEM/INA219 power phy
   assert.equal(sLive.values.lamp_red, null);
 });
 
-// ---------------- 7. Custom Control Rules (Threshold, Toggle, Latch/Unlatch, Proportional Map) ----------------
-test("Custom Control Rules: threshold, toggle, latch/unlatch, proportional map work on ESP32 & PLC", () => {
-  const b = makeBoard(["dht22", "button", ["relay", { mode: "remote" }], "servo"]);
-  const st = E.createState();
-  const servoKey = `__sim:${b.parts[3].uid}:angle`;
-  const rules = [
-    { id: "r1", enabled: true, srcKey: "temp_c", op: ">", value: 35, dstKey: "relay", action: "follow" },
-    { id: "r2", enabled: true, srcKey: "temp_c", op: "map", value: 0, dstKey: servoKey, action: "scale" },
-  ];
-  const web = { temp_c: 25 };
-  let s = tickBoard(st, b, web, { rules });
-  assert.equal(s.values.relay, false);
-
-  web.temp_c = 40;
-  s = tickBoard(st, b, web, { rules });
-  assert.equal(s.values.relay, true, "temp 40 > 35 turns relay ON");
-  assert(s.values[servoKey] > 70 && s.values[servoKey] < 100, "proportional map scales temp to servo angle");
-
-  // Toggle rule on button rising edge
-  const togRules = [{ id: "r3", enabled: true, srcKey: "button", op: "on", value: 1, dstKey: "relay", action: "toggle" }];
-  const st2 = E.createState();
-  web.button = false;
-  s = tickBoard(st2, b, web, { rules: togRules });
-  assert.equal(s.values.relay, false);
-  web.button = true;
-  s = tickBoard(st2, b, web, { rules: togRules });
-  assert.equal(s.values.relay, true, "first press toggles ON");
-  web.button = false;
-  s = tickBoard(st2, b, web, { rules: togRules });
-  assert.equal(s.values.relay, true, "release keeps toggled ON");
-  web.button = true;
-  s = tickBoard(st2, b, web, { rules: togRules });
-  assert.equal(s.values.relay, false, "second press toggles OFF");
-});
-
-// ---------------- 8. SimVisual SVG Rendering in BOTH Picture & Symbol Looks ----------------
+// ---------------- 7. SimVisual SVG Rendering in BOTH Picture & Symbol Looks ----------------
 test("SimVisual: renders valid SVG with interactive controls in BOTH picture and symbol looks (ESP32 + PLC)", () => {
   const b = makeBoard(["pot", "joystick", "keypad", "traffic", "relay4", "servo", "oled", "neopixel", "encoder", "estop"]);
   const stB = E.createState();
@@ -367,7 +327,7 @@ test("SimVisual: renders valid SVG with interactive controls in BOTH picture and
   }
 });
 
-// ---------------- 9. Exhaustive Live IEC Symbol Coverage: ALL ESP32 parts + ALL PLC devices ----------------
+// ---------------- 8. Exhaustive Live IEC Symbol Coverage: ALL ESP32 parts + ALL PLC devices ----------------
 test("Live IEC Symbols: ALL 98+ ESP32 parts & ALL 49 PLC devices (74 variants) animate dynamically with zero blank/NaN", () => {
   HA.style = "symbol";
   const allParts = Object.keys(ctx.window.HW_CATALOG.parts);

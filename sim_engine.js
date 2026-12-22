@@ -5,11 +5,9 @@
  *   - All 98 MCU/ESP32 catalog parts (outputs, switches, detectors, analog/digital sensors, motors, displays, comms, PSUs)
  *   - All 47 PLC 24 V field devices (pushbuttons, selectors, E-Stop, overload, safety relay, sensors, valves, drives, meters, HMI)
  *   - Power & wiring fault gating (PLC AC/DC supply, 24 V rails, CPU RUN/STOP switch, per-device wiring errors)
- *   - Industrial PLC Auto-Ladder (3-wire Start/Stop seal-in latch, E-Stop/Overload/Curtain/Safety interlocks, Fault latch + Reset,
- *     HAND/OFF/AUTO selector modes, sensor-driven actuators, thermal/level control, dual-coil & FWD/REV mutual interlocks,
- *     contactor auxiliary contact feedback, pneumatic cylinder travel -> reed switch, pilot lamps & tower light status)
+ *   - PLC I/O manual test mode (power supply & CPU RUN/STOP gating, dual-coil & FWD/REV hardware interlocks,
+ *     contactor auxiliary contact feedback, pneumatic cylinder travel -> reed switch)
  *   - ESP32 firmware-compatible compute() (blink, follow, off, remote) extended to all digital inputs/outputs + E-Stop interlock
- *   - User-editable Custom Control Rules (Input/Sensor -> Output/Actuator) for both PLC and ESP32
  *   - Smooth actuator kinematics & sensor physics (VFD Hz accel/decel ramp, servo slew, proportional valve travel, cylinder travel,
  *     rotor spin angle, PIR/radar hold timer, flow/rain/energy cumulative integration, electrical P = V * I * PF)
  *
@@ -144,8 +142,6 @@
       faultBlink: false,
       plcRunLatch: false,
       plcFaultLatch: false,
-      prevInputs: {},      // for rising-edge detection in rules & latches
-      ruleLatches: {},     // for toggle/latch custom rules
       kin: {},             // per-uid smooth kinematics: { angle, hz, pos, cyl, rotor, steps, auxDelay }
       holdUntil: {},       // per-key auto-release timestamp for pulse sensors (pir, radar, vibration)
       keypadFlash: {},     // uid -> { key, until }
@@ -178,80 +174,6 @@
     };
   }
 
-  /** Evaluate one custom control rule against current values */
-  function evalRuleCond(rule, values, prev) {
-    if (!rule || rule.enabled === false || !rule.srcKey || !rule.dstKey) return { match: false, srcVal: null };
-    const v = values[rule.srcKey];
-    if (v === null || v === undefined) return { match: false, srcVal: null };
-    const op = rule.op || "on";
-    const cmp = Number(rule.value);
-    if (op === "on") return { match: bit(v), srcVal: v };
-    if (op === "off") return { match: !bit(v), srcVal: v };
-    if (op === "rise") return { match: bit(v) && !bit(prev[rule.srcKey]), srcVal: v };
-    if (op === "map") return { match: Number.isFinite(Number(v)), srcVal: Number(v) };
-    const nv = Number(v);
-    if (!Number.isFinite(nv) || !Number.isFinite(cmp)) return { match: false, srcVal: v };
-    if (op === ">") return { match: nv > cmp, srcVal: nv };
-    if (op === ">=") return { match: nv >= cmp, srcVal: nv };
-    if (op === "<") return { match: nv < cmp, srcVal: nv };
-    if (op === "<=") return { match: nv <= cmp, srcVal: nv };
-    if (op === "==") return { match: Math.abs(nv - cmp) < 1e-6, srcVal: nv };
-    if (op === "!=") return { match: Math.abs(nv - cmp) >= 1e-6, srcVal: nv };
-    return { match: false, srcVal: v };
-  }
-
-  /** Apply all user custom rules on top of computed outputs */
-  function applyCustomRules(state, rules, values, meta, dead, real, outMeta) {
-    const fired = [];
-    for (const r of rules || []) {
-      if (!r || r.enabled === false || !r.srcKey || !r.dstKey) continue;
-      if (!meta.has(r.dstKey) || dead.has(r.dstKey) || (r.dstKey in real)) continue;
-      const dst = meta.get(r.dstKey);
-      const src = meta.get(r.srcKey);
-      const { match, srcVal } = evalRuleCond(r, values, state.prevInputs);
-      const act = r.action || "follow";
-      let active = match;
-      if (dst.tag.type === "bool") {
-        if (act === "follow") { values[r.dstKey] = match; }
-        else if (act === "invert") { values[r.dstKey] = !match; active = !match; }
-        else if (act === "on") { if (match) values[r.dstKey] = true; }
-        else if (act === "off") { if (match) values[r.dstKey] = false; }
-        else if (act === "toggle") {
-          const prevKey = `__rtog:${r.id}`;
-          const prevM = !!state.ruleLatches[prevKey + ":p"];
-          if (match && !prevM) state.ruleLatches[prevKey] = !state.ruleLatches[prevKey];
-          state.ruleLatches[prevKey + ":p"] = match;
-          values[r.dstKey] = !!state.ruleLatches[prevKey];
-          active = !!state.ruleLatches[prevKey];
-        } else if (act === "latch") {
-          if (match) state.ruleLatches[`__rl:${r.dstKey}`] = true;
-          if (state.ruleLatches[`__rl:${r.dstKey}`]) values[r.dstKey] = true;
-          active = !!state.ruleLatches[`__rl:${r.dstKey}`];
-        } else if (act === "unlatch") {
-          if (match) { state.ruleLatches[`__rl:${r.dstKey}`] = false; values[r.dstKey] = false; }
-        }
-      } else {
-        // Numeric actuator target (servo angle, VFD Hz, proportional valve %, L298N speed, NeoPixel hue)
-        const [dLo, dHi] = dst.range || [0, 100];
-        if (r.op === "map" || act === "scale") {
-          const [sLo, sHi] = src?.range || [0, 100];
-          const frac = sHi > sLo ? clamp((num(srcVal) - sLo) / (sHi - sLo), 0, 1) : 0;
-          values[r.dstKey] = round(dLo + frac * (dHi - dLo), dst.tag.decimals ?? 1);
-          active = frac > 0.01;
-        } else if (act === "on" && match) {
-          values[r.dstKey] = dHi;
-        } else if (act === "off" && match) {
-          values[r.dstKey] = dLo;
-        } else if (act === "follow") {
-          values[r.dstKey] = match ? dHi : dLo;
-        }
-      }
-      if (outMeta) outMeta.set(r.dstKey, "rule");
-      fired.push({ id: r.id, active, srcKey: r.srcKey, dstKey: r.dstKey });
-    }
-    return fired;
-  }
-
   /** Main simulation tick — handles BOTH PLC and Board modes cleanly */
   function tick(state, ctx, dtMs = 100) {
     const dt = clamp(Number(dtMs) || 100, 10, 500);
@@ -274,7 +196,6 @@
     const problems = ctx.problems || [];
     const badUids = new Set(problems.filter((x) => x.level === "error" && x.uid).map((x) => x.uid));
     const items = ctx.items || [];
-    const rules = ctx.rules || [];
     const limitOf = ctx.limitOf;
 
     const meta = new Map();
@@ -388,9 +309,9 @@
     };
 
     if (isPlc) {
-      evalPlcStep(state, ctx, { items, meta, values, web, real, dead, forcedNone, live, autoLogic, rules, plcState, activeRungs, drivenBy, dt });
+      evalPlcStep(state, ctx, { items, meta, values, web, real, dead, forcedNone, live, autoLogic, plcState, activeRungs, drivenBy, dt });
     } else {
-      evalBoardStep(state, ctx, { items, meta, values, web, real, dead, forcedNone, live, autoLogic, rules, activeRungs, drivenBy, dt });
+      evalBoardStep(state, ctx, { items, meta, values, web, real, dead, forcedNone, live, autoLogic, activeRungs, drivenBy, dt });
     }
 
     // ---------------- 4. Sensor Physics & Coupled Readouts (cumulative totals, power, kinematics) ----------------
@@ -406,11 +327,6 @@
       }
     }
 
-    // Snapshot current inputs for next tick's rising-edge detection
-    const nextPrev = {};
-    for (const [key, v] of Object.entries(values)) nextPrev[key] = v;
-    state.prevInputs = nextPrev;
-
     const ledPart = !isPlc ? items.find((p) => p.type === "led_builtin") : null;
     const boardState = {
       powered: true,
@@ -425,7 +341,7 @@
   // PLC I/O Test Mode (No fabricated internal PLC program — manual I/O test + hardware checks only)
   // =====================================================================================
   function evalPlcStep(state, ctx, e) {
-    const { items, meta, values, web, real, dead, live, rules, plcState, activeRungs, drivenBy } = e;
+    const { items, meta, values, web, real, dead, live, plcState, activeRungs, drivenBy } = e;
 
     // If PLC has no main power or CPU is in STOP -> all simulated outputs drop to OFF/0 (real hardware behavior)
     if (!live && (!plcState.powered || !plcState.run)) {
@@ -443,7 +359,7 @@
       return;
     }
 
-    // Direct I/O values: outputs only change when explicitly toggled by the user (or read from real PLC / explicit custom rules)
+    // Direct I/O values: outputs only change when explicitly toggled by the user or read from real PLC
     for (const [key, m] of meta) {
       if (!m.out) continue;
       if (key in real) { values[key] = real[key]; continue; }
@@ -453,8 +369,6 @@
     }
 
     if (!live) {
-      // Apply only explicit user-created custom rules (if any) and physical hardware mutual interlocks
-      applyCustomRules(state, rules, values, meta, dead, real, drivenBy);
       applyPlcHardwareInterlocks(items, meta, values, dead);
       plcState.running = [...meta.values()].some((m) => m.out && (m.tag.type === "bool" ? bit(values[m.key]) : num(values[m.key], 0) > (m.range?.[0] ?? 0)));
     }
@@ -476,7 +390,7 @@
   // ESP32 / MCU Board Control & Logic
   // =====================================================================================
   function evalBoardStep(state, ctx, e) {
-    const { items, meta, values, web, real, dead, forcedNone, live, autoLogic, rules, activeRungs, drivenBy } = e;
+    const { items, meta, values, web, real, dead, forcedNone, live, autoLogic, activeRungs, drivenBy } = e;
 
     // 1. Firmware-parity compute() for firmware outputs (preserving initialized input defaults)
     if (!live) {
@@ -608,12 +522,9 @@
       });
     }
 
-    // 3. Apply user custom rules
-    if (!live) {
-      applyCustomRules(state, rules, values, meta, dead, real, drivenBy);
-      if (estopTripped) {
-        for (const [key, m] of meta) if (m.out && !m.counter && !dead.has(key) && !(key in real)) values[key] = m.tag.type === "bool" ? false : 0;
-      }
+    // 3. Enforce E-Stop safety cutoff
+    if (!live && estopTripped) {
+      for (const [key, m] of meta) if (m.out && !m.counter && !dead.has(key) && !(key in real)) values[key] = m.tag.type === "bool" ? false : 0;
     }
   }
 
@@ -912,41 +823,6 @@
     return true;
   }
 
-  /** Suggest smart 1-click preset rules from whatever devices exist on the current diagram */
-  function suggestRules(meta, isPlc) {
-    const list = [...meta.values()].filter((m) => !m.dead && !m.counter);
-    const ins = list.filter((m) => !m.out);
-    const outs = list.filter((m) => m.out);
-    if (!ins.length || !outs.length) return [];
-    const out = [];
-    const boolIn = ins.find((m) => m.tag.type === "bool" && !m.nc);
-    const boolOut = outs.find((m) => m.tag.type === "bool");
-    const numIn = ins.find((m) => m.tag.type !== "bool");
-    const numOut = outs.find((m) => m.tag.type !== "bool");
-
-    if (boolIn && boolOut) {
-      out.push({
-        label: $t`${boolIn.tag.name} → ${boolOut.tag.name}`,
-        rule: { srcKey: boolIn.key, op: "on", value: 1, dstKey: boolOut.key, action: "follow" },
-      });
-    }
-    if (numIn && boolOut) {
-      const mid = round((numIn.range[0] + numIn.range[1]) / 2, 0);
-      const thr = numIn.tag.unit === "°C" ? 35 : mid;
-      out.push({
-        label: $t`${numIn.tag.name} > ${thr} → ${boolOut.tag.name}`,
-        rule: { srcKey: numIn.key, op: ">", value: thr, dstKey: boolOut.key, action: "follow" },
-      });
-    }
-    if (numIn && numOut) {
-      out.push({
-        label: $t`${numIn.tag.name} → ${numOut.tag.name} (ตามสัดส่วน)`,
-        rule: { srcKey: numIn.key, op: "map", value: 0, dstKey: numOut.key, action: "scale" },
-      });
-    }
-    return out.slice(0, 3);
-  }
-
   window.SimEngine = {
     compute,
     createState,
@@ -959,7 +835,6 @@
     stepEncoder,
     pressKeypad,
     triggerPulseSensor,
-    suggestRules,
     normAddr,
     KEYPAD_LABELS,
     BOARD_OUT_TYPES,

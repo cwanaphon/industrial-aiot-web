@@ -373,6 +373,21 @@
           <option value="private">ส่วนตัว</option>
           <option value="project">แชร์ทั้งโปรเจกต์</option>
         </select>
+        <select id="d-density" class="ds-select" aria-label="ขนาดตารางแดชบอร์ด">
+          <option value="normal">ระยะ: ปกติ</option>
+          <option value="compact">ระยะ: กะทัดรัด</option>
+          <option value="roomy">ระยะ: กว้าง / จอใหญ่</option>
+        </select>
+        <select id="d-accent" class="ds-select" aria-label="สีหลักของแดชบอร์ด">
+          <option value="accent">สีหลัก: ตามธีม</option>
+          <option value="blue">สีหลัก: น้ำเงิน</option>
+          <option value="cyan">สีหลัก: ฟ้าน้ำทะเล</option>
+          <option value="green">สีหลัก: เขียว</option>
+          <option value="amber">สีหลัก: อำพัน</option>
+          <option value="red">สีหลัก: แดง</option>
+          <option value="purple">สีหลัก: ม่วง</option>
+          <option value="rose">สีหลัก: ชมพูเข้ม</option>
+        </select>
         <select id="d-rotate" class="ds-select" aria-label="หมุนหน้าในโหมด Kiosk">
           <option value="0">Kiosk: ไม่หมุนหน้า</option>
           <option value="15">Kiosk: หมุน 15 วิ</option>
@@ -393,14 +408,16 @@
   </section>
 
   <section class="ds-panel" id="d-tplpanel" hidden style="margin-top:12px">
-    <div class="ds-panel-head"><h2>สร้างแดชบอร์ดจากแม่แบบ</h2><button class="ds-btn sm ghost" type="button" id="d-tplclose">ปิดหน้าต่าง</button></div>
+    <div class="ds-panel-head"><h2>เลือกแม่แบบตามอุตสาหกรรม</h2><button class="ds-btn sm ghost" type="button" id="d-tplclose">ปิดหน้าต่าง</button></div>
     <div class="ds-panel-body ds-grid">
+      <div class="d-tpl-cats" id="d-tpl-cats" role="tablist" aria-label="หมวดหมู่อุตสาหกรรม"></div>
+      <div class="d-tpl-grid" id="d-tpl-grid" role="listbox" aria-label="รายการแม่แบบแดชบอร์ด"></div>
       <div class="ds-form-grid">
-        <div class="ds-field"><label>แม่แบบ <select id="d-tpl-sel" class="ds-select"></select></label></div>
+        <div class="ds-field" hidden><label>แม่แบบ <select id="d-tpl-sel" class="ds-select"></select></label></div>
         <div class="ds-field"><label>ผูกกับบอร์ด <select id="d-tpl-machine" class="ds-select"></select></label></div>
         <div class="ds-field"><label>ชื่อแดชบอร์ด <input id="d-tpl-name" class="ds-input" maxlength="60"></label></div>
       </div>
-      <div class="ds-btn-row"><button id="d-tpl-create" class="ds-btn primary" type="button">สร้างแดชบอร์ด</button></div>
+      <div class="ds-btn-row"><button id="d-tpl-create" class="ds-btn primary" type="button">สร้างแดชบอร์ดจากแม่แบบนี้</button></div>
     </div>
   </section>
 
@@ -409,27 +426,50 @@
       <div class="ds-panel-head"><h2 id="d-add-h">เพิ่ม Widget</h2><button class="ds-btn sm ghost" type="button" id="d-addclose">ปิดหน้าต่าง</button></div>
       <div class="ds-panel-body ds-grid">
         <div class="ds-form-grid">
-          <div class="ds-field"><label>ประเภท
+          <div class="ds-field"><label>ประเภท Widget
             <select name="type" class="ds-select">
-              <option value="tag">ค่าจากแท็ก / ขา PLC</option>
+              <option value="tag">ค่าจากแท็ก / เซนเซอร์เดี่ยว</option>
+              <option value="group">ตารางรวมหลายแท็ก</option>
+              <option value="mchart">กราฟเปรียบเทียบหลายเส้น</option>
+              <option value="switch">สวิตช์เปิด-ปิดเดี่ยว</option>
+              <option value="setpoint">ปรับค่า Setpoint (สไลเดอร์ / PLC)</option>
+              <option value="control">แผงปุ่มควบคุมหลายช่อง</option>
               <option value="kpi">ตัวชี้วัด (OEE / พลังงาน)</option>
               <option value="status">สถานะบอร์ด + แถบเวลา</option>
               <option value="events">ตาราง Alarm ล่าสุด</option>
-              <option value="control">ปุ่มควบคุม (Operator+)</option>
-              <option value="text">ข้อความ / หัวข้อ / รูปภาพ</option>
+              <option value="clock">นาฬิกาและป้ายห้องควบคุม</option>
+              <option value="text">ข้อความ / แถบแบ่งโซน / รูปภาพ</option>
             </select></label></div>
-          <div class="ds-field" data-for="tag kpi status events control"><label>บอร์ด <select name="machine" class="ds-select"></select></label></div>
-          <div class="ds-field" data-for="tag"><label>แท็ก / ขา PLC <select name="tag" class="ds-select"></select></label></div>
+          <div class="ds-field" data-for="tag group mchart switch setpoint kpi status events control"><label>บอร์ด <select name="machine" class="ds-select"></select></label></div>
+          <div class="ds-field" data-for="tag switch setpoint"><label>แท็ก / ขา I/O <select name="tag" class="ds-select"></select></label></div>
           <div class="ds-field" data-for="tag"><label>รูปแบบแสดงผล
             <select name="view" class="ds-select">
-              <option value="number">ตัวเลข</option>
+              <option value="number">ตัวเลขใหญ่</option>
+              <option value="spark">ตัวเลข + กราฟจิ๋ว</option>
               <option value="gauge">เกจครึ่งวง</option>
-              <option value="bar">แถบเปอร์เซ็นต์</option>
+              <option value="ring">เกจวงแหวน</option>
+              <option value="dial">หน้าปัดเข็ม 270°</option>
+              <option value="bar">แถบแนวนอน</option>
+              <option value="vbar">แท่งระดับแนวดิ่ง</option>
               <option value="tank">ถังระดับ</option>
-              <option value="lamp">หลอดไฟ</option>
+              <option value="thermo">เทอร์โมมิเตอร์</option>
+              <option value="lamp">หลอดไฟสถานะ</option>
+              <option value="badge">ป้ายสถานะข้อความ</option>
               <option value="chart">กราฟเส้น</option>
               <option value="area_chart">กราฟพื้นที่</option>
               <option value="bar_chart">กราฟแท่ง</option>
+            </select></label></div>
+          <div class="ds-field" data-for="mchart"><label>ชนิดกราฟรวม
+            <select name="mview" class="ds-select">
+              <option value="chart">กราฟเส้น</option>
+              <option value="area_chart">กราฟพื้นที่</option>
+              <option value="bar_chart">กราฟแท่ง</option>
+            </select></label></div>
+          <div class="ds-field" data-for="switch"><label>สไตล์สวิตช์
+            <select name="sw_style" class="ds-select">
+              <option value="pair">ปุ่ม เปิด / ปิด คู่กัน</option>
+              <option value="toggle">สวิตช์เลื่อน (Toggle)</option>
+              <option value="push">ปุ่มกด HMI ขนาดใหญ่</option>
             </select></label></div>
           <div class="ds-field" data-for="kpi"><label>ตัวชี้วัด
             <select name="metric" class="ds-select">
@@ -439,21 +479,72 @@
               <option value="energy">พลังงาน (kWh)</option><option value="cost">ค่าไฟ (บาท)</option>
               <option value="co2">คาร์บอน (kgCO₂e)</option>
             </select></label></div>
-          <div class="ds-field" data-for="control"><label>ชนิดปุ่มควบคุม
+          <div class="ds-field" data-for="control"><label>ชนิดแผงควบคุม
             <select name="cmd_kind" class="ds-select">
               <option value="machine">PLC: เดิน / หยุด / รีเซ็ต</option>
+              <option value="plc_outs">PLC: เอาต์พุตพื้นที่คำสั่ง (M1100–M1131)</option>
               <option value="node_out">ESP32: เอาต์พุตโหมดสั่งจากเว็บ</option>
             </select></label></div>
-          <div class="ds-field" data-for="tag"><label>ค่าต่ำสุด (ไม่บังคับ) <input name="min" class="ds-input num" type="number" step="any"></label></div>
-          <div class="ds-field" data-for="tag"><label>ค่าสูงสุด (ไม่บังคับ) <input name="max" class="ds-input num" type="number" step="any"></label></div>
-          <div class="ds-field" data-for="tag"><label>ทศนิยม <input name="decimals" class="ds-input num" type="number" min="0" max="4"></label></div>
-          <div class="ds-field" data-for="tag"><label>หน่วย <input name="unit" class="ds-input" maxlength="16"></label></div>
+          <div class="ds-field" data-for="text"><label>สไตล์การ์ด
+            <select name="text_style" class="ds-select">
+              <option value="note">การ์ดข้อความ / โน้ต</option>
+              <option value="banner">แถบหัวข้อแบ่งโซน</option>
+              <option value="image">แสดงรูปภาพแผนผัง / หน้างาน</option>
+            </select></label></div>
+          <div class="ds-field" data-for="tag setpoint"><label>ค่าต่ำสุด (ไม่บังคับ) <input name="min" class="ds-input num" type="number" step="any"></label></div>
+          <div class="ds-field" data-for="tag setpoint"><label>ค่าสูงสุด (ไม่บังคับ) <input name="max" class="ds-input num" type="number" step="any"></label></div>
+          <div class="ds-field" data-for="setpoint"><label>ระยะปรับต่อขั้น <input name="step" class="ds-input num" type="number" step="any" min="0.001" placeholder="1"></label></div>
+          <div class="ds-field" data-for="setpoint"><label>ปุ่มค่าลัด (คั่นด้วย ,) <input name="presets" class="ds-input" maxlength="80" placeholder="เช่น 20, 25, 30, 50"></label></div>
+          <div class="ds-field" data-for="tag setpoint"><label>ทศนิยม <input name="decimals" class="ds-input num" type="number" min="0" max="4"></label></div>
+          <div class="ds-field" data-for="tag setpoint"><label>หน่วย <input name="unit" class="ds-input" maxlength="16"></label></div>
           <div class="ds-field" data-for="text"><label>ข้อความ <input name="text" class="ds-input" maxlength="200"></label></div>
           <div class="ds-field" data-for="text"><label>ลิงก์รูปภาพ HTTPS (ไม่บังคับ) <input name="img_url" class="ds-input" type="url" maxlength="400"></label></div>
+          <div class="ds-field" data-for="clock"><label>ข้อความรอง (เช่น ชื่อโรงงาน / อาคาร / กะ) <input name="subtext" class="ds-input" maxlength="80"></label></div>
           <div class="ds-field"><label>ชื่อบน Widget <input name="title" class="ds-input" maxlength="60"></label></div>
+          <div class="ds-field"><label>ไอคอน <select name="icon" class="ds-select"></select></label></div>
+          <div class="ds-field"><label>สีหลัก
+            <select name="color" class="ds-select">
+              <option value="accent">ตามธีมหลัก</option>
+              <option value="blue">น้ำเงิน</option>
+              <option value="cyan">ฟ้าน้ำทะเล</option>
+              <option value="green">เขียว</option>
+              <option value="amber">อำพัน / ส้ม</option>
+              <option value="red">แดง</option>
+              <option value="purple">ม่วง</option>
+              <option value="rose">ชมพูเข้ม</option>
+            </select></label></div>
           <div class="ds-field"><label>ความกว้าง (2–12 คอลัมน์) <input name="w" class="ds-input num" type="number" min="2" max="12" value="4"></label></div>
-          <div class="ds-field"><label>ความสูง (2–8 แถว) <input name="h" class="ds-input num" type="number" min="2" max="8" value="3"></label></div>
+          <div class="ds-field"><label>ความสูง (2–12 แถว) <input name="h" class="ds-input num" type="number" min="2" max="12" value="3"></label></div>
         </div>
+        <div class="d-view-chips-wrap" data-for="tag">
+          <span class="ds-hint">เลือกรูปแบบแสดงผลด่วน:</span>
+          <div class="d-view-chips" id="d-view-chips" role="radiogroup" aria-label="รูปแบบแสดงผลด่วน"></div>
+        </div>
+        <div class="d-mtags-wrap" data-for="group mchart">
+          <span class="ds-hint">เลือกแท็กที่ต้องการแสดงรวม (2–8 แท็ก):</span>
+          <div class="d-mtags" id="d-mtags"></div>
+        </div>
+        <div class="d-size-presets">
+          <span class="ds-hint">ขนาดลัด:</span>
+          <button type="button" class="ds-btn sm ghost" data-sz="3x2">เล็ก (3×2)</button>
+          <button type="button" class="ds-btn sm ghost" data-sz="4x3">กลาง (4×3)</button>
+          <button type="button" class="ds-btn sm ghost" data-sz="6x3">กว้าง (6×3)</button>
+          <button type="button" class="ds-btn sm ghost" data-sz="6x4">ใหญ่ (6×4)</button>
+          <button type="button" class="ds-btn sm ghost" data-sz="12x2">แถบยาว (12×2)</button>
+          <button type="button" class="ds-btn sm ghost" data-sz="12x4">เต็มแถว (12×4)</button>
+        </div>
+        <details class="d-more-opts" data-for="tag switch">
+          <summary>ตั้งค่าเกณฑ์เตือนสีและป้ายข้อความสถานะ (ไม่บังคับ)</summary>
+          <div class="ds-form-grid" style="margin-top:8px">
+            <div class="ds-field" data-for="tag switch"><label>ป้ายตอน ON <input name="on_label" class="ds-input" maxlength="24" placeholder="เช่น เปิดปั๊ม / ปกติ"></label></div>
+            <div class="ds-field" data-for="tag switch"><label>ป้ายตอน OFF <input name="off_label" class="ds-input" maxlength="24" placeholder="เช่น ปิดปั๊ม / หยุด"></label></div>
+            <div class="ds-field" data-for="tag"><label>จับคู่ค่าตัวเลขเป็นข้อความ <input name="state_map" class="ds-input" maxlength="160" placeholder="เช่น 0=หยุด, 1=เดิน, 2=ว่าง, 3=เตือน"></label></div>
+            <div class="ds-field" data-for="tag"><label>เฝ้าระวังต่ำกว่า (เหลือง) <input name="warn_low" class="ds-input num" type="number" step="any"></label></div>
+            <div class="ds-field" data-for="tag"><label>เฝ้าระวังสูงกว่า (เหลือง) <input name="warn_high" class="ds-input num" type="number" step="any"></label></div>
+            <div class="ds-field" data-for="tag"><label>วิกฤตต่ำกว่า (แดง) <input name="crit_low" class="ds-input num" type="number" step="any"></label></div>
+            <div class="ds-field" data-for="tag"><label>วิกฤตสูงกว่า (แดง) <input name="crit_high" class="ds-input num" type="number" step="any"></label></div>
+          </div>
+        </details>
         <div class="ds-btn-row">
           <button class="ds-btn primary" type="submit" id="d-add-submit">เพิ่มลงหน้า</button>
         </div>
@@ -699,9 +790,8 @@
         <div id="bd-live" class="ds-sr" aria-live="polite"></div>
         <p id="bd-help" class="ds-sr">ลากชิ้นงานเพื่อย้าย · ใช้ปุ่มลูกศรเมื่อเลือกชิ้นงาน · ลากพื้นหลังเพื่อเลื่อน · หมุนลูกกลิ้งหรือดับเบิลคลิกเพื่อซูม · คลิกขาสองฝั่งหรือลากจากขาไปขาเพื่อต่อสาย · Delete เพื่อถอดหรือลบ · Ctrl+Z ย้อนกลับ · Ctrl+Y ทำซ้ำ · Esc ออกจากเต็มจอ</p>
       </div>
-      <div class="sim-box draw-only" id="sim-box" hidden><div class="sim-head"><h3 id="sim-title">การจำลอง</h3><div class="sim-tools"><button class="ds-btn sm" type="button" id="sim-cpu" aria-pressed="true" hidden>▶ RUN</button><button class="ds-btn sm" type="button" id="sim-auto" aria-pressed="true" hidden>ลอจิกอัตโนมัติ</button><button class="ds-btn sm" type="button" id="sim-rules-btn" aria-pressed="false" hidden>กติกาควบคุม</button><button class="ds-btn sm ghost" type="button" id="sim-reset" hidden>รีเซ็ต</button></div><span class="ds-state idle" id="sim-state"></span></div>
+      <div class="sim-box draw-only" id="sim-box" hidden><div class="sim-head"><h3 id="sim-title">การจำลอง</h3><div class="sim-tools"><button class="ds-btn sm" type="button" id="sim-cpu" aria-pressed="true" hidden>▶ RUN</button><button class="ds-btn sm" type="button" id="sim-auto" aria-pressed="true" hidden>ลอจิกอัตโนมัติ</button><button class="ds-btn sm ghost" type="button" id="sim-reset" hidden>รีเซ็ต</button></div><span class="ds-state idle" id="sim-state"></span></div>
         <div class="sim-rungs" id="sim-rungs" hidden></div>
-        <div class="sim-rules-panel" id="sim-rules-panel" hidden></div>
         <div class="sim-scroll"><table><thead><tr><th>ชื่อ</th><th>ค่า</th><th>ควบคุม</th><th>ที่มา</th><th></th></tr></thead><tbody></tbody></table></div></div>
       <div class="ds-panel-body bd-checkbox"><h3>ผลการตรวจ</h3><ul id="bd-check" class="bd-check"></ul></div>
     </section>

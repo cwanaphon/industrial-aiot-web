@@ -5,7 +5,7 @@
  * Safety invariants (AGENTS.md rules 1 & 1b):
  *   - Web simulation values NEVER leave the browser and NEVER write to telemetry or a real PLC.
  *   - Real ESP32 outputs in "live" or "board" source mode go strictly through OutCmd.press -> set_node_output.
- *   - Public API preserved: window.Sim = { start, stop, toggle, can, compute, set, on, mode, value, over, rules, setCpuRun, setAutoLogic }
+ *   - Public API preserved: window.Sim = { start, stop, toggle, can, compute, set, on, mode, value, over, setCpuRun, setAutoLogic }
  */
 (() => {
   "use strict";
@@ -24,13 +24,13 @@
 
   const S = {
     on: false, mode: "sim", unit: "",
-    src: {}, web: {}, rules: { board: [], plc: [] },
-    autoLogic: true, cpuRun: true, rulesOpen: false,
+    src: {}, web: {},
+    autoLogic: true, cpuRun: true,
     engine: E.createState(), snap: null,
     // real hardware polling state
     map: new Map(), tagsOf: null, rows: [], dev: null, machine: null, seen: 0, at: 0, want: {}, live: {}, kept: 0,
     // runtime handles
-    timer: 0, poll: 0, lastTick: 0, held: null, drag: null, tableKey: "", rulesKey: "", told: "", lastSvg: "",
+    timer: 0, poll: 0, lastTick: 0, held: null, drag: null, tableKey: "", told: "", lastSvg: "",
     // cached design snapshot for fast ticks
     problems: [], fwParts: [],
   };
@@ -39,22 +39,17 @@
     const saved = JSON.parse(localStorage.getItem(STORE) || "{}");
     if (saved.src && typeof saved.src === "object") S.src = saved.src;
     if (saved.web && typeof saved.web === "object") S.web = saved.web;
-    if (saved.rules && typeof saved.rules === "object") {
-      S.rules.board = Array.isArray(saved.rules.board) ? saved.rules.board : [];
-      S.rules.plc = Array.isArray(saved.rules.plc) ? saved.rules.plc : [];
-    }
     if (typeof saved.autoLogic === "boolean") S.autoLogic = saved.autoLogic;
   } catch { /* first use */ }
 
   const keep = () => {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ src: S.src, web: S.web, rules: S.rules, autoLogic: S.autoLogic }));
+      localStorage.setItem(STORE, JSON.stringify({ src: S.src, web: S.web, autoLogic: S.autoLogic }));
     } catch { /* ignore storage quota */ }
   };
 
   const plc = () => st.mode === "plc";
   const live = () => S.mode === "live";
-  const modeRules = () => (plc() ? S.rules.plc : S.rules.board);
   const device = () => { const id = plc() ? "" : $("bd-device")?.value; return id && id !== B.NEW ? id : null; };
   const machineFor = (mode) => B.targetMachine() || (plc() && mode === "live" ? $("f-machine")?.value : "") || null;
   const online = () => { const t = plc() ? S.at : S.seen; return !!t && Date.now() - t < ONLINE_S * 1000; };
@@ -169,7 +164,6 @@
       web: S.web,
       real,
       forcedNone,
-      rules: modeRules(),
       autoLogic: S.autoLogic,
       cpuRun: S.cpuRun,
       limitOf: B.limitOf,
@@ -251,8 +245,8 @@
       const no = src === "board" ? whyReal() : "";
       if (t.type === "bool") {
         const drv = S.snap.drivenBy?.get(key);
-        const hint = src === "web" && (drv === "auto" || drv === "rule" || drv === "follow" || drv === "blink")
-          ? `<span class="sim-drv">${esc(drv === "rule" ? $t("กติกา") : drv === "blink" ? $t("กะพริบ") : drv === "follow" ? $t("ติดตาม") : $t("ลอจิก"))}</span> ` : "";
+        const hint = src === "web" && (drv === "auto" || drv === "follow" || drv === "blink")
+          ? `<span class="sim-drv">${esc(drv === "blink" ? $t("กะพริบ") : drv === "follow" ? $t("ติดตาม") : $t("ลอจิก"))}</span> ` : "";
         return `${hint}<span class="bd-zoom" role="group" aria-label="${label}">${[1, 0].map((v) => `<button class="ds-btn sm" type="button" data-sim-out="${esc(key)}" data-v="${v}"${no ? ` disabled title="${esc(no)}"` : off}>${v ? "ON" : "OFF"}</button>`).join("")}</span>`;
       }
       // Numeric actuator (servo, VFD Hz, proportional valve, L298N, NeoPixel hue)
@@ -283,7 +277,7 @@
   }
 
   function renderHeaderTools() {
-    const cpuBtn = $("sim-cpu"), autoBtn = $("sim-auto"), rulesBtn = $("sim-rules-btn"), rstBtn = $("sim-reset");
+    const cpuBtn = $("sim-cpu"), autoBtn = $("sim-auto"), rstBtn = $("sim-reset");
     const isSim = S.on && !live();
     if (cpuBtn) {
       cpuBtn.hidden = !isSim || !plc();
@@ -296,12 +290,6 @@
       autoBtn.hidden = !isSim || plc();
       autoBtn.textContent = S.autoLogic ? $t("ลอจิกอัตโนมัติ") : $t("บังคับมือ");
       autoBtn.setAttribute("aria-pressed", String(S.autoLogic));
-    }
-    if (rulesBtn) {
-      rulesBtn.hidden = !isSim;
-      const cnt = modeRules().filter((r) => r.enabled !== false).length;
-      rulesBtn.textContent = cnt ? $t`กติกาควบคุม (${cnt})` : $t("กติกาควบคุม");
-      rulesBtn.setAttribute("aria-pressed", String(S.rulesOpen));
     }
     if (rstBtn) rstBtn.hidden = !isSim;
 
@@ -316,62 +304,9 @@
     }
   }
 
-  function renderRulesPanel() {
-    const panel = $("sim-rules-panel");
-    if (!panel) return;
-    const show = S.on && !live() && S.rulesOpen;
-    panel.hidden = !show;
-    if (!show || !S.snap) return;
-
-    const entries = [...S.snap.meta.values()].filter((m) => !m.counter);
-    const ins = entries.filter((m) => !m.out);
-    const outs = entries.filter((m) => m.out);
-    const rules = modeRules();
-    const rKey = JSON.stringify([rules, ins.map((m) => [m.key, m.tag.name, m.tag.type]), outs.map((m) => [m.key, m.tag.name, m.tag.type]), I18n.lang]);
-    if (rKey === S.rulesKey) return;
-    S.rulesKey = rKey;
-
-    const nameOf = (k) => S.snap.meta.get(k)?.tag?.name || k;
-    const opLabels = { on: "= ON", off: "= OFF", rise: $t("ขอบขาขึ้น (↑)"), ">": ">", ">=": "≥", "<": "<", "<=": "≤", "==": "=", map: $t("ตามสัดส่วน") };
-    const actLabels = { follow: $t("ตามสัญญาณ"), invert: $t("กลับค่า"), on: $t("สั่ง ON"), off: $t("สั่ง OFF"), toggle: $t("สลับสถานะ"), latch: $t("ค้าง ON"), unlatch: $t("ปลด OFF"), scale: $t("ส่งตามสัดส่วน") };
-
-    const presets = E.suggestRules(S.snap.meta, plc());
-    const presetHtml = presets.length
-      ? `<div class="sim-presets"><span class="ds-hint">${$t("เพิ่มด่วน:")}</span>${presets.map((p, i) => `<button type="button" class="ds-btn sm ghost" data-sim-preset="${i}">+ ${esc(p.label)}</button>`).join("")}</div>`
-      : "";
-
-    const rowsHtml = rules.length
-      ? `<ul class="sim-rule-list">${rules.map((r) => `<li><label class="sim-rule-chk"><input type="checkbox" data-rule-en="${esc(r.id)}"${r.enabled !== false ? " checked" : ""}></label>`
-        + `<span>${$t("ถ้า")} <b>${esc(nameOf(r.srcKey))}</b> <code>${esc(opLabels[r.op] || r.op)}${["on", "off", "rise", "map"].includes(r.op) ? "" : " " + esc(r.value)}</code> → <b>${esc(nameOf(r.dstKey))}</b> (${esc(actLabels[r.action] || r.action)})</span>`
-        + `<button type="button" class="ds-btn sm ghost danger" data-rule-del="${esc(r.id)}" aria-label="${esc($t("ลบ"))}">✕</button></li>`).join("")}</ul>`
-      : `<p class="ds-hint sim-rule-empty">${$t("ยังไม่มีกติกาที่ตั้งเอง · เลือกเงื่อนไขด้านล่างเพื่อเชื่อมอินพุตขับเอาต์พุต")}</p>`;
-
-    const formHtml = ins.length && outs.length
-      ? `<form class="sim-rule-form" id="sim-rule-form">`
-        + `<select name="src" class="ds-select" aria-label="${esc($t("อินพุตหรือเซนเซอร์"))}">${ins.map((m) => `<option value="${esc(m.key)}">${esc(m.tag.name || m.key)}</option>`).join("")}</select>`
-        + `<select name="op" class="ds-select" aria-label="${esc($t("เงื่อนไข"))}">${Object.entries(opLabels).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select>`
-        + `<input name="val" class="ds-input num" type="number" step="any" value="50" aria-label="${esc($t("ค่าเกณฑ์"))}">`
-        + `<span class="sim-arrow">→</span>`
-        + `<select name="dst" class="ds-select" aria-label="${esc($t("เอาต์พุตเป้าหมาย"))}">${outs.map((m) => `<option value="${esc(m.key)}">${esc(m.tag.name || m.key)}</option>`).join("")}</select>`
-        + `<select name="act" class="ds-select" aria-label="${esc($t("การทำงาน"))}">${Object.entries(actLabels).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select>`
-        + `<button type="submit" class="ds-btn sm primary">+ ${$t("เพิ่มกติกา")}</button></form>`
-      : `<p class="ds-hint sim-rule-empty">${$t("วางอินพุต/เซนเซอร์ และเอาต์พุตบนผังอย่างน้อยอย่างละ 1 ตัวเพื่อสร้างกติกา")}</p>`;
-
-    panel.innerHTML = presetHtml + rowsHtml + formHtml;
-    syncRuleFormFields();
-  }
-
-  function syncRuleFormFields() {
-    const form = $("sim-rule-form");
-    if (!form) return;
-    const op = form.elements.op.value;
-    form.elements.val.hidden = ["on", "off", "rise", "map"].includes(op);
-  }
-
   function table() {
     if (!S.snap) return;
     renderHeaderTools();
-    renderRulesPanel();
     const meta = S.snap.meta;
     const key = JSON.stringify([
       [...meta].map(([k, m]) => [k, m.tag.name, m.tag.unit, m.mode, S.src[k], sourceOf(k), deadOf(k), S.snap.drivenBy?.get(k), m.virtual]),
@@ -722,7 +657,6 @@
     if (!b) return;
     if (b.id === "sim-cpu") { S.cpuRun = !S.cpuRun; step(16); return; }
     if (b.id === "sim-auto") { S.autoLogic = !S.autoLogic; S.tableKey = ""; step(16); keep(); return; }
-    if (b.id === "sim-rules-btn") { S.rulesOpen = !S.rulesOpen; S.rulesKey = ""; renderHeaderTools(); renderRulesPanel(); return; }
     if (b.id === "sim-reset") {
       S.engine = E.createState();
       S.cpuRun = true;
@@ -752,29 +686,6 @@
       return;
     }
     if (b.dataset.simOut) { output(b.dataset.simOut, b.dataset.v === "1"); return; }
-    if (b.dataset.simPreset != null) {
-      const list = E.suggestRules(S.snap.meta, plc()), pick = list[Number(b.dataset.simPreset)];
-      if (pick) {
-        modeRules().push({ id: "r" + Date.now() + Math.floor(Math.random() * 99), enabled: true, ...pick.rule });
-        S.rulesKey = ""; keep(); step(16);
-      }
-      return;
-    }
-    if (b.dataset.ruleDel) {
-      const list = modeRules(), idx = list.findIndex((r) => r.id === b.dataset.ruleDel);
-      if (idx >= 0) { list.splice(idx, 1); S.rulesKey = ""; keep(); step(16); }
-    }
-  });
-
-  box.addEventListener("submit", (e) => {
-    const form = e.target.closest("#sim-rule-form");
-    if (!form) return;
-    e.preventDefault();
-    const srcKey = form.elements.src.value, op = form.elements.op.value, dstKey = form.elements.dst.value, action = form.elements.act.value;
-    const value = Number(form.elements.val.value) || 0;
-    if (!srcKey || !dstKey) return;
-    modeRules().push({ id: "r" + Date.now(), enabled: true, srcKey, op, value, dstKey, action });
-    S.rulesKey = ""; keep(); step(16);
   });
 
   box.addEventListener("input", (e) => {
@@ -787,12 +698,6 @@
   });
 
   box.addEventListener("change", (e) => {
-    if (e.target.name === "op" && e.target.closest("#sim-rule-form")) { syncRuleFormFields(); return; }
-    if (e.target.dataset.ruleEn) {
-      const r = modeRules().find((x) => x.id === e.target.dataset.ruleEn);
-      if (r) { r.enabled = e.target.checked; keep(); step(16); }
-      return;
-    }
     const k = e.target.dataset.simSrc;
     if (k) { if (e.target.value === "auto") delete S.src[k]; else S.src[k] = e.target.value; step(16); }
     keep();
@@ -805,7 +710,7 @@
     if (S.on) stop();
     Object.assign(S, {
       on: true, mode, unit: st.mode, machine: null, live: {}, at: 0, seen: 0, tagsOf: null, rows: [],
-      engine: E.createState(), snap: null, tableKey: "", rulesKey: "", lastTick: 0, cpuRun: true, rulesOpen: false, lastSvg: "",
+      engine: E.createState(), snap: null, tableKey: "", lastTick: 0, cpuRun: true, lastSvg: "",
     });
     readDesign();
     show();
@@ -841,7 +746,7 @@
     if (!S.on) return;
     if (can(S.mode) || st.mode !== S.unit) { stop(); return; }
     readDesign();
-    S.tableKey = ""; S.rulesKey = "";
+    S.tableKey = "";
     step(16);
     if ((device() || null) !== S.dev || machineFor(S.mode) !== S.machine) poll();
   });
@@ -856,9 +761,6 @@
     get cpuRun() { return S.cpuRun; },
     setAutoLogic(v) { S.autoLogic = !!v; S.tableKey = ""; if (S.on) step(16); keep(); },
     setCpuRun(v) { S.cpuRun = !!v; if (S.on) step(16); },
-    rules: () => modeRules(),
-    addRule(rule) { modeRules().push({ id: "r" + Date.now(), enabled: true, ...rule }); S.rulesKey = ""; keep(); if (S.on) step(16); },
-    clearRules() { modeRules().length = 0; S.rulesKey = ""; keep(); if (S.on) step(16); },
     snapshot: () => S.snap,
     value: (key) => (S.on && S.snap?.meta?.has(key) ? { text: textOf(key), v: S.snap.values[key], src: sourceOf(key) } : null),
     over(machine) {

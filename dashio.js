@@ -10,8 +10,28 @@ window.DashIo = (() => {
   "use strict";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const OUT = new Set(["led_builtin", "led", "relay", "buzzer"]);      // same parts as control_audit / set_node_output
-  const VIEWS = [["number", $t("ตัวเลข")], ["gauge", $t("เกจ")], ["bar", $t("แถบ")], ["tank", $t("ถังระดับ")], ["lamp", $t("หลอดไฟ")], ["chart", $t("กราฟเส้น")], ["area_chart", $t("กราฟพื้นที่")], ["bar_chart", $t("กราฟแท่ง")]];
-  const SIZE = { number: [3, 2], gauge: [3, 3], bar: [3, 2], tank: [3, 3], lamp: [2, 2], chart: [6, 3], area_chart: [6, 3], bar_chart: [6, 3], switch: [3, 2] };
+  const VIEWS = [
+    ["number", $t("ตัวเลขใหญ่")],
+    ["spark", $t("ตัวเลข + กราฟจิ๋ว")],
+    ["gauge", $t("เกจครึ่งวง")],
+    ["ring", $t("เกจวงแหวน")],
+    ["dial", $t("หน้าปัดเข็ม 270°")],
+    ["bar", $t("แถบแนวนอน")],
+    ["vbar", $t("แท่งระดับแนวดิ่ง")],
+    ["tank", $t("ถังระดับ")],
+    ["thermo", $t("เทอร์โมมิเตอร์")],
+    ["lamp", $t("หลอดไฟสถานะ")],
+    ["badge", $t("ป้ายสถานะข้อความ")],
+    ["chart", $t("กราฟเส้น")],
+    ["area_chart", $t("กราฟพื้นที่")],
+    ["bar_chart", $t("กราฟแท่ง")],
+  ];
+  const SIZE = {
+    number: [3, 2], spark: [4, 2], gauge: [3, 3], ring: [3, 3], dial: [3, 3],
+    bar: [4, 2], vbar: [3, 3], tank: [3, 3], thermo: [3, 3],
+    lamp: [2, 2], badge: [3, 2], chart: [6, 3], area_chart: [6, 3], bar_chart: [6, 3],
+    switch: [3, 2], setpoint: [4, 2],
+  };
 
   /** [{ machine, name, boards: [device], rows: [{ key, name, unit, bool, side: "in" | "out", addr, remote: device id | "", view }] }] */
   function rowsOf(machines, tags, devices, eng = false) {
@@ -23,11 +43,14 @@ window.DashIo = (() => {
       }
       const add = (key, r) => {
         const x = parts.get(key), out = !!x && x.first && OUT.has(x.p.type), ready = out && x.p.mode === "remote";
-        rows.set(key, { key, ...r, side: out || r.plc ? "out" : r.side, remote: ready ? x.d.gateway_id : "", can: out || !!r.plc, set: out && !ready, view: ready || r.plc || (out && eng) ? "switch" : r.view });
+        const defaultView = r.sp ? "setpoint" : (ready || r.plc || (out && eng) ? "switch" : r.view);
+        rows.set(key, { key, ...r, side: out || r.plc || r.sp ? "out" : r.side, remote: ready ? x.d.gateway_id : "", can: out || !!r.plc, set: out && !ready, view: defaultView });
       };
       for (const t of tags) if (t.machine_id === m.machine_id && t.enabled !== false) {
         const bool = t.data_type === "bool", view = bool ? "lamp" : t.display && t.display !== "hidden" ? t.display : "number";
-        add(t.tag_key, { name: t.name_th || t.tag_key, unit: t.unit || "", bool, side: t.io_type === "output" ? "out" : "in", addr: t.device || "", view, plc: bool && !!t.writable && m.protocol !== "direct" });
+        const plcBool = bool && !!t.writable && m.protocol !== "direct";
+        const plcSp = !bool && !!t.writable && m.protocol !== "direct";
+        add(t.tag_key, { name: t.name_th || t.tag_key, unit: t.unit || "", bool, side: t.io_type === "output" ? "out" : "in", addr: t.device || "", view, plc: plcBool, sp: plcSp });
       }
       for (const [key, x] of parts) if (!rows.has(key)) { const bool = x.tag.type === "bool" || (x.first && OUT.has(x.p.type)); add(key, { name: x.tag.name || key, unit: x.tag.unit || "", bool, side: "in", addr: "", view: bool ? "lamp" : "number" }); }
       return { machine: m.machine_id, name: m.machine_name || "", model: m.plc_model || "", boards, rows: [...rows.values()].sort((a, b) => (a.side > b.side) - (a.side < b.side)) };
@@ -36,7 +59,9 @@ window.DashIo = (() => {
   /** the widget of a row; the name and unit go along, so that it shows before the tag exists */
   function widgetOf(machine, r, view) {
     const [w, h] = SIZE[view] || [3, 2];
-    return view === "switch" ? { type: "switch", machine, ...(r.remote ? { device: r.remote } : {}), tag: r.key, title: r.name, w, h } : { type: "tag", machine, tag: r.key, view, title: r.name, w, h, ...(r.unit ? { unit: r.unit } : {}), ...(r.bool ? { bool: true } : {}) };
+    if (view === "switch") return { type: "switch", machine, ...(r.remote ? { device: r.remote } : {}), tag: r.key, title: r.name, w, h };
+    if (view === "setpoint") return { type: "setpoint", machine, tag: r.key, title: r.name, w, h, ...(r.unit ? { unit: r.unit } : {}) };
+    return { type: "tag", machine, tag: r.key, view, title: r.name, w, h, ...(r.unit ? { unit: r.unit } : {}), ...(r.bool ? { bool: true } : {}) };
   }
 
   const mayEng = () => ["engineer", "admin"].includes(window.Project?.role);
@@ -98,7 +123,12 @@ window.DashIo = (() => {
       const list = shown().filter((g) => g.rows.length);
       q(".dio-list").innerHTML = list.map((g) => `<section><h3><label><input type="checkbox" data-all="${esc(g.machine)}"> ${esc(g.name || g.machine)}</label><span>${esc(g.model)}</span><em>${esc(g.boards.map((b) => (b.kind === "direct" ? "ESP32" : "PLC")).filter((x, i, a) => a.indexOf(x) === i).join(" · "))}</em></h3>${g.rows.map((r) => {
         const k = id(g.machine, r.key), view = on.get(k) || r.view;
-        return $t`<div class="dio-row"><label><input type="checkbox" data-io-key="${esc(k)}"${on.has(k) ? " checked" : ""}><b class="${r.side}">${r.side === "in" ? "I" : "O"}</b><span>${esc(r.name)}</span></label><code>${esc(r.addr || r.key)}</code><em>${there.has(k) ? $t("มีแล้ว") : esc(r.unit)}</em><select class="ds-select" data-view="${esc(k)}" aria-label="แบบของ ${esc(r.name)}">${[...(r.remote || r.plc || (r.can && mayEng()) ? [["switch", $t("สวิตช์")]] : []), ...VIEWS.filter(([v]) => !r.bool || ["lamp", "chart", "number"].includes(v))].map(([v, t]) => `<option value="${v}"${v === view ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
+        const opts = [
+          ...(r.remote || r.plc || (r.can && mayEng()) ? [["switch", $t("สวิตช์ควบคุม")]] : []),
+          ...(r.sp ? [["setpoint", $t("ตั้งค่า Setpoint")]] : []),
+          ...VIEWS.filter(([v]) => !r.bool || ["lamp", "badge", "chart", "number"].includes(v)),
+        ];
+        return $t`<div class="dio-row"><label><input type="checkbox" data-io-key="${esc(k)}"${on.has(k) ? " checked" : ""}><b class="${r.side}">${r.side === "in" ? "I" : "O"}</b><span>${esc(r.name)}</span></label><code>${esc(r.addr || r.key)}</code><em>${there.has(k) ? $t("มีแล้ว") : esc(r.unit)}</em><select class="ds-select" data-view="${esc(k)}" aria-label="แบบของ ${esc(r.name)}">${opts.map(([v, t]) => `<option value="${v}"${v === view ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
       }).join("")}</section>`).join("") || `<div class="ds-empty">${groups.some((g) => g.rows.length) ? $t("ไม่พบ") : $t("ยังไม่มี I/O ในโปรเจกต์")}</div>`;
       state();
     }

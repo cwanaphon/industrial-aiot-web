@@ -430,22 +430,10 @@ td .sim-src, .dw-web { display: inline-block; padding: 0 5px; border: 1px solid 
 .sim-rung i { width: 7px; height: 7px; border-radius: 50%; background: var(--ds-text-3); }
 .sim-rung.on { border-color: var(--good); color: var(--good-ink, var(--good)); }
 .sim-rung.on i { background: var(--good); }
-.sim-rules-panel { padding: 8px 12px; border-bottom: 1px solid var(--ds-border); background: var(--ds-surface); display: grid; gap: 6px; font-size: var(--ds-fs-xs); }
-.sim-rules-panel[hidden] { display: none !important; }
-.sim-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.sim-rule-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 112px; overflow-y: auto; }
-.sim-rule-list li { display: flex; align-items: center; gap: 8px; padding: 2px 6px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-surface-2); }
-.sim-rule-list li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sim-rule-chk { display: inline-flex; align-items: center; margin: 0; }
-.sim-rule-empty { margin: 0; }
-.sim-rule-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.ds .sim-rule-form select { width: auto; min-width: 110px; max-width: 180px; height: 26px; min-height: 26px; font-size: var(--ds-fs-xs); }
-.ds .sim-rule-form input.num { width: 74px; height: 26px; min-height: 26px; font-size: var(--ds-fs-xs); }
-.sim-arrow { color: var(--ds-text-2); font-weight: 700; }
 .sim-drv { display: inline-block; padding: 0 4px; border: 1px solid var(--ds-border-strong); border-radius: 3px; font-size: 10px; color: var(--ds-text-2); vertical-align: middle; }
 .dash-grid-12.editing .dw { cursor: move; } .dash-grid-12.editing .dw.sel { outline: 2px solid var(--ds-ink); outline-offset: -2px; } .dash-grid-12.editing .dw:focus { outline: 2px solid var(--ds-ink); outline-offset: -2px; } .dash-grid-12.editing .dw-body { pointer-events: none; }
 /* edit mode of a dashboard: one row of settings; on a small card only the handle, settings and delete (keys and dragging do the rest) */
-.ds .d-editbar { flex: 1 1 100%; } .ds .d-editbar :is(input, select) { flex: 1 1 170px; width: auto; min-width: 0; max-width: 260px; } .dw { container-type: inline-size; } .dw-tools [hidden] { display: none; } @container (max-width: 190px) { .dw-tools :is([data-act="left"], [data-act="right"], [data-act="wider"]) { display: none; } }
+.ds .d-editbar { flex: 1 1 100%; } .ds .d-editbar :is(input, select) { flex: 1 1 115px; width: auto; min-width: 0; max-width: 195px; } .dw { container-type: inline-size; } .dw-tools [hidden] { display: none; } @container (max-width: 190px) { .dw-tools :is([data-act="left"], [data-act="right"], [data-act="wider"]) { display: none; } }
 .ds .bd-form label, .ds .bd-form label > :is(select, input) { min-width: 0; max-width: 100%; }
 .wz-install > .wz-slot { grid-column: 1 / -1; } .wz-install .wz-chosen { margin: 0; } .wz-install #bd-plc-custom-btn { display: none; }
 button.ds-brand { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } button.ds-brand:focus-visible { outline: 2px solid var(--ds-mark); outline-offset: 2px; }
