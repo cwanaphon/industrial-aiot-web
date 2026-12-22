@@ -246,7 +246,7 @@
     $("al-d-title").textContent = `${TYPE_TH[a.event_type] || a.event_type} · ${a.machine_id}`;
     $("al-d-body").innerHTML = $t`
       <div class="ds-msg ${a.resolved ? "ok" : "info"}">${esc(a.summary)}</div>
-      ${a.event_type === "GATEWAY_OFFLINE" ? $t`<div class="ds-hint"><a href="#gateway">Gateway &amp; การสื่อสาร</a></div>` : ""}
+      ${a.event_type === "GATEWAY_OFFLINE" ? $t`<div class="ds-hint"><a href="#gateway">${window.Board?.kind === "plc" ? $t("Gateway &amp; การสื่อสาร") : $t("ตั้งค่าบอร์ด")}</a></div>` : ""}
       ${a.reasons?.length ? $t`<div><h3 class="ds-sub">เหตุผลที่ตรวจพบ</h3><ul class="ds-list">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
       ${a.event_type === "AI_ANOMALY" ? $t`<div><h3 class="ds-sub">คำวินิจฉัย AI (ใช้ประกอบการตัดสินใจ)</h3><div class="ds-pre">${a.ai_diagnosis_th ? esc(a.ai_diagnosis_th) : $t("AI กำลังวินิจฉัย…")}</div></div>` : ""}
       <table class="ds-table"><tbody>

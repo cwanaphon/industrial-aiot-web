@@ -65,11 +65,11 @@
   };
   const CMD = {
     save: { label: $t("บันทึก"), key: "Ctrl+S", icon: I.save,
-      why: () => (dashEditing() ? "" : designer() ? (B().st.mode === "plc" ? "" : blocked("bd-save-btn", $t("ยังมีข้อผิดพลาดในผลการตรวจ หรือยังไม่มีชิ้นส่วน"))) : $t("หน้านี้ไม่มีอะไรให้บันทึกจากเมนู")),
-      run: () => press(dashEditing() ? "d-save" : B().st.mode === "plc" ? "bd-design-save" : "bd-save-btn") },
+      why: () => (dashEditing() ? "" : designer() ? (B().unitKind() !== "iot" ? "" : blocked("bd-save-btn", $t("ยังมีข้อผิดพลาดในผลการตรวจ หรือยังไม่มีชิ้นส่วน"))) : $t("หน้านี้ไม่มีอะไรให้บันทึกจากเมนู")),
+      run: () => press(dashEditing() ? "d-save" : B().unitKind() !== "iot" ? "bd-design-save" : "bd-save-btn") },
     savedesign: { label: $t("บันทึกแบบวงจร…"), key: "Ctrl+Shift+S", why: onDesign, run: () => { section("bd-sec-design"); $("bd-design-name").focus(); } },
     opendesign: { label: $t("เปิดแบบวงจร…"), key: "Ctrl+O", run: () => { section("bd-sec-design"); $("bd-design-sel").focus(); } },
-    read: { label: $t("อ่านผังจากอุปกรณ์"), why: () => onDesign() || (B().st.mode === "plc" ? $t("ใช้กับบอร์ด ESP32") : blocked("io-read", $t("ยังไม่ได้เลือกอุปกรณ์ที่มีผัง"))), run: () => B().readDevice() },
+    read: { label: $t("อ่านผังจากอุปกรณ์"), why: () => onDesign() || (B().unitKind() !== "iot" ? $t("ใช้กับบอร์ด ESP32") : blocked("io-read", $t("ยังไม่ได้เลือกอุปกรณ์ที่มีผัง"))), run: () => B().readDevice() },
     export: { label: $t("ส่งออกข้อมูล…"), key: "Ctrl+E", icon: I.export, run: () => window.Export.open(page() === "report" ? { kind: "report" } : page() === "alarms" ? { kind: "alarms" } : designer() ? { kind: "io" } : { kind: "values" }) },
     print: { label: $t("พิมพ์…"), key: "Ctrl+P", run: () => window.print() },
     projects: { label: $t("โปรเจกต์ทั้งหมด…"), key: "Ctrl+Shift+O", run: () => window.Hub.open() },
@@ -123,16 +123,20 @@
   /** a page as a command; its tree entry decides whether this account sees it */
   const entry = (nav) => app.querySelector(`.ds-nav-item[data-page="${nav}"]`);
   for (const [key, p] of Object.entries(PAGES)) CMD["go:" + key] = { label: p.tab || p.title, hidden: () => !!entry(p.nav)?.hidden, run: () => go("#" + key) };
+  CMD["go:io"].hidden = () => !!entry("pins")?.hidden || window.Board?.kind !== "plc";            // the same entry: pins of a board, terminals of a PLC
+  CMD["go:pins"].hidden = () => !!entry("pins")?.hidden || window.Board?.kind === "plc";
+  CMD.usb.hidden = () => !!B() && B().unitKind() !== "iot";
   Object.assign(CMD["go:pins"], { icon: I.pins }); Object.assign(CMD["go:io"], { icon: I.table }); Object.assign(CMD["go:builder"], { icon: I.circuit });
   Object.assign(CMD["go:setup"], { icon: I.unit }); Object.assign(CMD["go:code"], { icon: I.code });
 
   ["machine/overview", "dash", "setup", "pins", "builder", "code", "trend", "alarms", "workflows", "projset"].forEach((p, i) => { CMD["go:" + p].key = "Alt+" + ((i + 1) % 10); });
+  CMD["go:io"].key = CMD["go:pins"].key;
 
   const MENUS = [
     [$t("ไฟล์"), ["projects", "-", "save", "savedesign", "opendesign", "read", "-", "export", "print", "-", "logout"]],
     [$t("แก้ไข"), ["undo", "redo", "-", "cut", "copy", "paste", "duplicate", "remove", "-", "dashedit", "-", "auto", "arrange", "unwire", "clear", "-", "find", "palette"]],
     [$t("มุมมอง"), ["tree", "props", "messages", "-", "looksym", "lookpic", "look", "fit", "-", "theme-light", "theme-dark", "theme-navy", "theme-auto", "-", "lang-en", "lang-th", "-", "full"]],
-    [$t("บอร์ด"), ["go:setup", "go:pins", "go:builder", "go:code", "go:gateway", "go:devices", "-", "addin", "addout", "addmod", "timing", "-", "mon", "sim", "usb"]],
+    [$t("บอร์ด"), ["go:setup", "go:pins", "go:io", "go:builder", "go:code", "go:gateway", "go:devices", "-", "addin", "addout", "addmod", "timing", "-", "mon", "sim", "usb"]],
     [$t("ข้อมูล"), ["go:machine/overview", "go:dash", "dashio", "dashnew", "-", "go:trend", "go:report", "-", "go:alarms", "go:workflows"]],
     [$t("เครื่องมือ"), ["ai", "-", "go:projset", "go:users", "go:audit", "go:system", "go:account"]],
     [$t("หน้าต่าง"), ["nexttab", "prevtab", "-", "closetab", "closeothers", "closeall", "-", "@tabs"]],
@@ -481,7 +485,7 @@
       ...(prod ? [[$t("รอบเวลามาตรฐาน"), num(m.ideal_cycle_time_ms, "ms")], [$t("เตือนรอบเวลา"), num(m.cycle_limit_ms, "ms")], [$t("เตือนกระแส"), num(m.current_limit_a, "A")], [$t("เตือนอุณหภูมิ"), num(m.temp_limit_c, "°C")]] : []),
       [$t("ข้อมูลล่าสุด"), r ? new Date(r.recorded_at).toLocaleString(I18n.locale, { hour12: false }) : null]].filter(([, v]) => v);
     const html = $t`<dl class="fr-dl"><dt>สถานะ</dt><dd>${window.Shell.stateChip(r, !r || Date.now() - Date.parse(r.recorded_at) > 60000)}</dd>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`
-      + (window.Role?.can("machine") ? $t`<div class="fr-props-foot"><a class="ds-btn sm" href="#${plc ? "devices" : "setup"}">แก้ไข</a></div>` : "");
+      + (window.Role?.can("machine") ? $t`<div class="fr-props-foot"><a class="ds-btn sm" href="#setup">แก้ไข</a></div>` : "");
     if (box.innerHTML !== html) box.innerHTML = html;
   }
 

@@ -14,7 +14,6 @@
   const KEY = "plc.project";
   const RANK = { viewer: 1, operator: 2, engineer: 3, admin: 4 };
   const ROLE_TH = { viewer: $t("ผู้ชม"), operator: "Operator", engineer: "Engineer", admin: "Admin" };
-  const ID_RE = /^[a-z0-9][a-z0-9_-]{2,31}$/;
   const TAG_RE = /^[a-z][a-z0-9_]{0,39}$/;
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const P = { sb: null, list: null, current: null, machines: [], devices: [], candidates: [], channel: null, boot: read(KEY) || "" };
@@ -67,7 +66,7 @@
       if (!error && owner) for (const k of old) {
         const val = read(k);
         if (empty(val)) { try { localStorage.removeItem(k); } catch { /* ignore */ } continue; }
-        if (!empty(read(`${k}:${owner}`))) { try { localStorage.removeItem(k); } catch { /* ignore */ } continue; }
+        if (!empty(read(`${k}:${owner}`))) continue;                    // a newer drawing stays, and so does the old one: it is work of the user
         try { localStorage.setItem(`${k}:${owner}`, val); localStorage.removeItem(k); moved ||= owner === id; } catch { /* storage full: stays where it is */ }
       }
     }
@@ -102,9 +101,8 @@
     P.machines = e.detail.machines || [];
     if (window.__plcPage === "project") show();
   });
-  window.addEventListener("plc:tab", (e) => { if (e.detail === "project") show(); else hideToken(); });
+  window.addEventListener("plc:tab", (e) => { if (e.detail === "project") show(); });
   window.addEventListener("plc:logout", () => {
-    hideToken();
     if (P.channel && P.sb) P.sb.removeChannel(P.channel);
     Object.assign(P, { sb: null, list: null, current: null, channel: null });
   });
@@ -156,60 +154,26 @@
     const body = $("pj-dev-table").tBodies[0];
     if (error) { body.innerHTML = $t`<tr><td colspan="7"><div class="ds-empty">อ่านรายการอุปกรณ์ไม่ได้: ${esc(error.message)}</div></td></tr>`; return; }
     P.devices = data || [];
-    $("pj-dev-new").hidden = !mayAdd();
+    $("pj-dev-new").hidden = P.devices.length > 0;
+    const plc = P.machines.some((m) => m.protocol !== "direct"), direct = P.machines.some((m) => m.protocol === "direct");
     body.innerHTML = P.devices.length ? P.devices.map((d) => {
       const online = d.last_seen_at && Date.now() - new Date(d.last_seen_at).getTime() < 60000;
       return $t`<tr class="${d.enabled ? "" : "is-off"}">
         <td class="mono">${esc(d.gateway_id)}</td>
-        <td>${d.kind === "direct" ? $t("ต่อตรง (โทเคน)") : "Gateway PLC"}</td>
+        <td>${d.kind === "direct" ? $t("ต่อตรง (โทเคน)") : "Gateway PLC"}${P.machines.length && !(d.kind === "direct" ? direct : plc) ? $t`<div class="muted small">ไม่ใช่ของบอร์ดนี้</div>` : ""}</td>
         <td class="mono">${esc(d.machine_id)}</td><td>${esc(d.label || "-")}</td>
         <td>${d.enabled ? (online ? $t`<span class="ds-state run">ส่งข้อมูลอยู่</span>` : $t`<span class="ds-state idle">เปิดใช้</span>`) : $t`<span class="ds-state stop">ปิดใช้</span>`}</td>
         <td class="num">${when(d.last_seen_at)}</td>
         <td class="ds-row-actions">
-          <button class="ds-btn sm" type="button" data-rotate="${esc(d.gateway_id)}">ออกโทเคนใหม่</button>
+          ${P.machines.length && !(d.kind === "direct" ? direct : plc) ? "" : $t`<button class="ds-btn sm" type="button" data-rotate="${esc(d.gateway_id)}">คีย์…</button>`}
           <button class="ds-btn sm ghost" type="button" data-enable="${esc(d.gateway_id)}" data-to="${d.enabled ? "0" : "1"}">${d.enabled ? $t("ปิดการใช้งาน") : $t("เปิดการใช้งาน")}</button>
           <button class="ds-btn sm ghost danger" type="button" data-del-dev="${esc(d.gateway_id)}">ลบ</button></td></tr>`;
     }).join("") : $t`<tr><td colspan="7"><div class="ds-empty">ยังไม่มีอุปกรณ์ในโปรเจกต์นี้</div></td></tr>`;
   }
 
-  /** one project = one board: a device can be made while there is none, and only for a board that talks to the cloud itself */
-  const mayAdd = () => !P.devices.length && (!P.machines.length || P.machines[0].protocol === "direct");
-  $("pj-dev-new").addEventListener("click", () => { $("pj-dev-form").hidden = false; $("pj-dev-id").focus(); });
-  $("pj-dev-cancel").addEventListener("click", () => { $("pj-dev-form").hidden = true; $("pj-dev-form").reset(); });
-
-  $("pj-dev-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const id = $("pj-dev-id").value.trim().toLowerCase();
-    if (!ID_RE.test(id)) { DS.toast($t("รหัสอุปกรณ์: a-z 0-9 - _ ยาว 3–32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข"), "error", 6000); $("pj-dev-id").focus(); return; }
-    if (!mayAdd()) return;
-    if (!(await DS.confirm({ title: $t`สร้างอุปกรณ์ต่อตรง ${id}`, body: $t("โทเคนแสดงครั้งเดียว"), okText: $t("สร้างโทเคน") }))) return;
-    let machine = P.machines[0]?.machine_id;
-    if (!machine) try { machine = await window.Board.keep(window.Builder.st.mode === "board" ? window.Builder.st.boardId : window.Board.DEFAULT); } catch (err) { DS.toast($t("สร้างบอร์ดไม่สำเร็จ: ") + err.message, "error", 8000); return; }
-    if (machine) await issueToken(id, machine, $("pj-dev-label").value.trim());
-  });
-
-  async function issueToken(id, machine, label) {
-    const { data, error } = await P.sb.rpc("create_device_token", { p_device_id: id, p_machine_id: machine, p_label: label || null });
-    if (error) { DS.toast($t("สร้างโทเคนไม่สำเร็จ: ") + error.message, "error", 8000); return; }
-    showToken(id, String(data || ""));
-    $("pj-dev-form").hidden = true; $("pj-dev-form").reset();
-    loadDevices();
-  }
-
   $("pj-dev-table").addEventListener("click", async (e) => {
     const r = e.target.closest("[data-rotate]");
-    if (r) {
-      const d = P.devices.find((x) => x.gateway_id === r.dataset.rotate);
-      if (!d) return;
-      const gateway = d.kind !== "direct";
-      const ok = await DS.confirm({ title: $t`ออกโทเคนใหม่ให้ ${d.gateway_id}?`,
-        body: $t("โทเคนเดิมใช้ไม่ได้ทันที") + (gateway ? $t(" · Gateway PLC ใช้คีย์แบบเดิม: ออกที่หน้า ผู้ใช้ & สิทธิ์ › คีย์ของ Gateway") : ""),
-        changes: [{ label: $t("โทเคน"), from: $t("เดิม"), to: $t("ใหม่") }], okText: $t("ออกโทเคนใหม่"), danger: true });
-      if (!ok) return;
-      if (gateway) { location.hash = "#users"; return; }
-      issueToken(d.gateway_id, d.machine_id, d.label);
-      return;
-    }
+    if (r) { window.Setup.go("install", r.dataset.rotate); return; }
     const x = e.target.closest("[data-del-dev]");
     if (x) {
       const id = x.dataset.delDev;
@@ -232,32 +196,6 @@
     DS.toast($t`${to ? $t("เปิด") : $t("ปิด")}ใช้ ${id} แล้ว`, "ok");
     loadDevices();
   });
-
-  // the token, once (value property only, never written into the HTML)
-  function showToken(id, token) {
-    const url = (window.APP_CONFIG?.SUPABASE_URL || "https://<project-ref>.supabase.co") + "/functions/v1/ingest";
-    const box = $("pj-token");
-    box.hidden = false;
-    box.innerHTML = $t`<div class="ds-key-once" role="alert">
-      <h3 class="ds-sub">โทเคนของ <code>${esc(id)}</code> — แสดงครั้งเดียว</h3>
-      <div class="ds-input-unit"><input class="ds-input ds-key-input" id="pj-token-val" readonly aria-label="โทเคนของอุปกรณ์ ${esc(id)}">
-        <button class="ds-btn primary" type="button" id="pj-token-copy">คัดลอก</button></div>
-      <ol class="ds-list">
-        <li>Serial Monitor 115200: <code>set ssid …</code> · <code>set pass …</code></li>
-        <li><code>set token …</code></li>
-        <li><code>set url ${esc(url)}</code></li>
-      </ol>
-      <div><button class="ds-btn" type="button" id="pj-token-hide">คัดลอกแล้ว ซ่อนโทเคน</button></div></div>`;
-    $("pj-token-val").value = token;
-    $("pj-token-copy").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(token); }
-      catch (_) { $("pj-token-val").select(); document.execCommand("copy"); }
-      DS.toast($t("คัดลอกโทเคนแล้ว"), "ok");
-    });
-    $("pj-token-hide").addEventListener("click", hideToken);
-    $("pj-token-copy").focus();
-  }
-  function hideToken() { const b = $("pj-token"); if (b) { b.innerHTML = ""; b.hidden = true; } }
 
   // ---------------- tag candidates ----------------
   async function loadCandidates() {

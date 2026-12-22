@@ -9,33 +9,45 @@
   "use strict";
   const $ = (id) => document.getElementById(id), { esc } = window.DS;
   const OPEN = "plc.open", HOME = "#machine/overview", RANK = { viewer: 1, operator: 2, engineer: 3, admin: 4 }, ROLE = { viewer: $t("ผู้ชม"), operator: "Operator", engineer: "Engineer", admin: "Admin" };
-  const H = { sb: null, info: new Map(), images: new Map(), boards: new Map(), done: null, busy: false, loading: null };
+  const H = { sb: null, type: "", info: new Map(), images: new Map(), boards: new Map(), done: null, busy: false, loading: null };
   const list = () => window.Project.list || [];
   const can = (p, min) => (RANK[p.role] || 0) >= RANK[min];
   const fail = (text, error) => window.DS.toast(text + error.message, "error", 8000);
 
   // ---------------- cards ----------------
+  const KINDS = [["iot", "ESP32"], ["plc", "PLC"], ["mcu", $t("บอร์ดอื่น")]];
   const ago = (iso) => {
     if (!iso) return $t("ยังไม่มีข้อมูล");
     const s = (Date.now() - new Date(iso)) / 1000;
     return s < 60 ? $t("ออนไลน์") : s < 3600 ? $t`${Math.floor(s / 60)} นาทีที่แล้ว` : s < 86400 ? $t`${Math.floor(s / 3600)} ชั่วโมงที่แล้ว` : new Date(iso).toLocaleDateString(I18n.locale, { day: "2-digit", month: "short", year: "numeric" });
   };
   /** the board of a project: its model; a project from before "one project, one board" may have more */
-  const boardOf = (id) => { const l = H.boards.get(id) || []; return { model: l[0]?.plc_model || "", text: l.length ? l[0].plc_model + (l.length > 1 ? ` +${l.length - 1}` : "") : "" }; };
+  const boardOf = (id) => { const l = H.boards.get(id) || []; return { model: l[0]?.plc_model || "", text: l.length ? l[0].plc_model + (l.length > 1 ? ` +${l.length - 1}` : "") : "", type: typeOf(l[0]) }; };
+  /** the type of a project is that of its board: "iot" (ESP32) | "plc" | "mcu", "" without a board */
+  const typeOf = (m) => (!m ? "" : m.protocol !== "direct" ? "plc" : window.Board.find(m.plc_model)?.kind === "mcu" ? "mcu" : "iot");
+  function drawTypes() {
+    const n = new Map();
+    for (const p of list()) { const t = boardOf(p.project_id).type; if (t) n.set(t, (n.get(t) || 0) + 1); }
+    if (n.size < 2 || !n.has(H.type)) H.type = "";
+    $("hb-types").hidden = n.size < 2;
+    $("hb-types").innerHTML = [["", $t("ทั้งหมด"), list().length], ...KINDS.filter(([k]) => n.has(k)).map(([k, t]) => [k, t, n.get(k)])]
+      .map(([k, t, c]) => `<button type="button" data-type="${k}" aria-pressed="${k === H.type}">${esc(t)} <span>${c}</span></button>`).join("");
+  }
   const CHIP = `<svg viewBox="0 0 320 180" aria-hidden="true"><path class="hb-line" d="M112 46h96v88h-96zM136 68h48v44h-48zM128 46V32m21 14V32m22 14V32m21 14V32M128 148v-14m21 14v-14m22 14v-14m21 14v-14M112 62H98m14 19H98m14 19H98m14 19H98M222 62h-14m14 19h-14m14 19h-14m14 19h-14"/></svg>`;
   function cover(p) {
     const src = H.images.get(p.project_id);
     return src ? `<img src="${esc(src)}" alt="">` : window.Board.picture(boardOf(p.project_id).model) || CHIP;
   }
   function draw() {
-    const q = $("hb-q").value.trim().toLowerCase(), all = list(), rows = all.filter((p) => `${p.name} ${p.org_name}`.toLowerCase().includes(q));
+    drawTypes();
+    const q = $("hb-q").value.trim().toLowerCase(), all = list(), rows = all.filter((p) => { const b = boardOf(p.project_id); return (!H.type || b.type === H.type) && `${p.name} ${p.org_name} ${b.text}`.toLowerCase().includes(q); });
     $("hb-q").hidden = all.length < 7;
     $("hb-list").innerHTML = rows.map((p) => {
-      const i = H.info.get(p.project_id), id = esc(p.project_id), board = boardOf(p.project_id).text, on = i?.last_at && Date.now() - new Date(i.last_at) < 60000;
+      const i = H.info.get(p.project_id), id = esc(p.project_id), { text: board, type } = boardOf(p.project_id), on = i?.last_at && Date.now() - new Date(i.last_at) < 60000;
       return $t`<article class="hb-card">
         <button type="button" class="hb-open" data-open="${id}" aria-label="เปิด ${esc(p.name)}"><span class="hb-pic">${cover(p)}</span>
           <span class="hb-name"><b>${esc(p.name)}</b>${i?.is_example ? $t`<em>ตัวอย่าง</em>` : ""}</span><span class="hb-org">${esc(p.org_name)}</span></button>
-        <p class="hb-board-name" title="${esc(board)}">${board ? esc(board) : $t("ยังไม่ได้เลือกบอร์ด")}</p>
+        <p class="hb-board-name" title="${esc(board)}">${type ? `<i class="hb-type">${esc(KINDS.find(([k]) => k === type)[1])}</i>` : ""}${board ? esc(board) : $t("ยังไม่ได้เลือกบอร์ด")}</p>
         <dl><div><dt>Alarm</dt><dd class="${i?.open_alarms ? "hb-al" : ""}">${i ? i.open_alarms : "–"}</dd></div><div><dt>ข้อมูลล่าสุด</dt><dd class="${on ? "hb-on" : ""}">${i ? ago(i.last_at) : "–"}</dd></div></dl>
         ${can(p, "engineer") ? $t`<details class="hb-more"><summary aria-label="จัดการ ${esc(p.name)}">⋯</summary><div>
           <button type="button" data-pic="${id}">เปลี่ยนภาพ…</button>${H.images.has(p.project_id) ? $t`<button type="button" data-nopic="${id}">เอาภาพออก</button>` : ""}
@@ -119,7 +131,6 @@
   /** Two steps in one window: the name, then the board (cards with the real picture). Nothing is made before Done: closing
    *  the window at any step leaves no project. Done makes the project and its board row (Board.make), then opens it. The card
    *  shows the picture of the board until another one is chosen in its ⋯ menu. */
-  const KINDS = [["iot", "ESP32"], ["plc", "PLC"], ["mcu", $t("บอร์ดอื่น")]];
   const STEPS = [["project", $t("โปรเจกต์")], ["board", $t("บอร์ด")]];
   const steps = (at) => `<ol class="wz-steps">${STEPS.map(([k, text], i) => `<li class="${i < at ? "ok" : i === at ? "on" : ""}">${i < at
     ? `<button type="button" class="wz-step" data-step="${k}">` : `<span class="wz-step"${i === at ? ' aria-current="step"' : ""}>`}<i>${i + 1}</i><span>${esc(text)}</span>${i < at ? "</button>" : "</span>"}</li>`).join("")}</ol>`;
@@ -331,7 +342,8 @@
     if (!b || H.busy || b.id === "hb-me") return;
     const of = (k) => list().find((p) => p.project_id === b.dataset[k]);
     b.closest("details")?.removeAttribute("open");
-    if (b.dataset.open) enter(b.dataset.open);
+    if ("type" in b.dataset) { H.type = b.dataset.type; draw(); $("hb-types").querySelector('[aria-pressed="true"]')?.focus(); }
+    else if (b.dataset.open) enter(b.dataset.open);
     else if (b.hasAttribute("data-new")) create();
     else if (b.dataset.pic) { const id = b.dataset.pic, file = await pickFile(), x = file && await shrink(file); if (x && await setPicture(id, x)) draw(); }
     else if (b.dataset.nopic) { if (await setPicture(b.dataset.nopic, null)) draw(); }

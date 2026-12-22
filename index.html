@@ -101,6 +101,7 @@
     <div class="hb-head"><h1 id="hb-h" tabindex="-1">โปรเจกต์ทั้งหมด</h1><input class="ds-input" type="search" id="hb-q" aria-label="ค้นหาโปรเจกต์" autocomplete="off" hidden>
       <button class="ds-btn" type="button" id="hb-back" hidden>กลับ</button><button class="ds-btn primary" type="button" data-new>สร้างโปรเจกต์</button></div>
     <p class="hb-join" id="hb-join" hidden>ยังไม่มีโปรเจกต์ · สร้างใหม่ หรือให้ Admin เพิ่มอีเมลของคุณ</p>
+    <div class="hb-types" id="hb-types" role="group" aria-label="ประเภท" hidden></div>
     <div class="hb-list" id="hb-list"></div>
   </main>
 </section>
@@ -177,7 +178,7 @@
       <button class="ds-nav-title" type="button" aria-expanded="true" title="บอร์ด"><svg class="ds-ico fr-tw" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 6l3 3 3-3"/></svg><span>บอร์ด</span></button>
       <div class="fr-branch">
         <a class="ds-nav-item" href="#setup" data-page="setup" title="ตั้งค่าบอร์ด"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10v9H3zM8 5.5v5M5.5 8h5"/></svg><span class="ds-nav-label">ตั้งค่าบอร์ด</span></a>
-        <a class="ds-nav-item" data-need-setup href="#pins" data-page="pins" title="ตั้งขา"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2v12M11 2v12M5 4H2M5 8H2M5 12H2M11 4h3M11 8h3M11 12h3"/></svg><span class="ds-nav-label">ตั้งขา</span></a>
+        <a class="ds-nav-item" data-need-setup href="#pins" data-page="pins" title="ตั้งขา"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2v12M11 2v12M5 4H2M5 8H2M5 12H2M11 4h3M11 8h3M11 12h3"/></svg><span class="ds-nav-label" data-only="direct">ตั้งขา</span><span class="ds-nav-label" data-only="plc" hidden>Input / Output</span></a>
         <a class="ds-nav-item" data-need-setup href="#builder" data-page="builder" title="ผังวงจร"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1"/><path d="M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/></svg><span class="ds-nav-label">ผังวงจร</span></a>
         <a class="ds-nav-item" data-need-setup href="#code" data-page="code" title="โค้ด"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/></svg><span class="ds-nav-label">โค้ด</span></a>
         <a class="ds-nav-item" data-only="plc" href="#gateway" data-page="gateway" title="Gateway"><svg class="ds-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="9" width="12" height="4" rx="1"/><path d="M5 11h.01M8 11h.01"/><path d="M8 9V5M5.5 3.5a3.5 3.5 0 0 1 5 0"/></svg><span class="ds-nav-label">Gateway</span></a>
@@ -610,8 +611,8 @@
   <section class="ds-panel" aria-labelledby="gwf-h">
     <div class="ds-panel-head"><h2 id="gwf-h">อุปกรณ์ Gateway ในโปรเจกต์</h2><div class="ds-panel-tools"><span class="ds-hint" id="gwf-count"></span><a class="ds-btn sm primary" id="gwf-key-btn" href="#setup">สร้าง / หมุนคีย์</a></div></div>
     <div class="ds-table-wrap"><table class="ds-table">
-      <thead><tr><th>อุปกรณ์</th><th>ชนิด</th><th>บอร์ด</th><th>สถานะ</th><th class="num">ติดต่อล่าสุด</th><th>เฟิร์มแวร์</th><th></th></tr></thead>
-      <tbody id="gwf-body"><tr><td colspan="7"><div class="ds-empty">กำลังโหลด…</div></td></tr></tbody>
+      <thead><tr><th>อุปกรณ์</th><th>บอร์ด</th><th>สถานะ</th><th class="num">ติดต่อล่าสุด</th><th>เฟิร์มแวร์</th><th></th></tr></thead>
+      <tbody id="gwf-body"><tr><td colspan="6"><div class="ds-empty">กำลังโหลด…</div></td></tr></tbody>
     </table></div>
   </section>
   <section class="ds-panel" aria-labelledby="gw-h" id="gw-health">
@@ -665,7 +666,7 @@
         <label class="ds-inline">ยี่ห้อ <select id="su-maker" class="ds-select"></select></label>
         <label class="ds-inline">ค้นหารุ่น <input id="bd-unit-q" class="ds-input" type="search" autocomplete="off"></label>
       </div>
-      <div class="wz-slot"><div class="wz-chosen" id="wz-chosen"><b id="wz-unit"></b><span id="bd-unit-badges" class="bd-badges"></span>
+      <div class="wz-slot"><div class="wz-chosen" id="wz-chosen"><b id="wz-unit"></b><span id="bd-unit-badges" class="bd-badges"></span><button class="ds-btn sm" type="button" id="wz-change" hidden>เปลี่ยนรุ่น…</button>
         <div class="bd-plc-bar" id="bd-plc-bar" hidden>
           <label class="bd-inline"><input type="checkbox" id="bd-ext24"> แหล่งจ่าย 24 V แยก</label>
           <div id="bd-addons" class="bd-addons"></div>
@@ -680,21 +681,21 @@
       <div class="wz-slot"></div>
       <div class="wz-col">
         <form class="ds-panel" id="qi" autocomplete="off">
-          <div class="ds-panel-head"><h2>ติดตั้งลงบอร์ด</h2><span class="ds-hint">USB</span></div>
+          <div class="ds-panel-head"><h2 id="qi-h">ติดตั้งลงบอร์ด</h2><span class="ds-hint" data-usb>USB</span></div>
           <div class="ds-panel-body wz-form">
             <label>ชื่ออุปกรณ์ <input id="qi-name" class="ds-input" maxlength="60" required></label>
-            <label>Wi-Fi SSID <input id="qi-ssid" class="ds-input" maxlength="32" spellcheck="false" required></label>
-            <label>Wi-Fi Password <input id="qi-pass" class="ds-input" type="password" maxlength="64" autocomplete="new-password"></label>
+            <label data-usb>Wi-Fi SSID <input id="qi-ssid" class="ds-input" maxlength="32" spellcheck="false" required></label>
+            <label data-usb>Wi-Fi Password <input id="qi-pass" class="ds-input" type="password" maxlength="64" autocomplete="new-password"></label>
             <div class="ds-btn-row">
-              <button class="ds-btn primary" type="submit" id="qi-go">ติดตั้งผ่าน USB</button>
+              <button class="ds-btn primary" type="submit" id="qi-go" data-usb>ติดตั้งผ่าน USB</button>
               <button class="ds-btn" type="button" id="qi-key-btn">ออกโทเคน (คีย์)</button>
-              <button class="ds-btn ghost" type="button" id="qi-serial-btn">Serial Monitor</button>
+              <button class="ds-btn ghost" type="button" id="qi-serial-btn" data-usb>Serial Monitor</button>
             </div>
             <div id="qi-key-box" hidden></div>
             <p class="ds-hint" id="qi-why" hidden></p>
             <progress id="qi-bar" max="1" value="0" hidden></progress>
             <pre id="qi-log" class="bd-log" hidden aria-live="polite"></pre>
-            <details class="wz-more" id="bd-sec-usb"><summary>ตัวเลือกเพิ่มเติม</summary><div class="wz-form">
+            <details class="wz-more" id="bd-sec-usb" data-usb><summary>ตัวเลือกเพิ่มเติม</summary><div class="wz-form">
               <label class="bd-inline"><input type="checkbox" id="bd-newtoken" checked> ออกโทเคนใหม่ใส่บอร์ด</label>
               <p class="ds-hint" id="bd-token-state"></p>
               <button class="ds-btn" type="button" id="bd-setonly-btn">ตั้งค่าอย่างเดียว (ไม่แฟลช)</button>
@@ -717,18 +718,15 @@
       <div class="ds-panel wz-state"><div class="wz-pic" id="wz-pic"></div><div class="wz-checks"><ul id="wz-checks" aria-live="polite"></ul><dl id="wz-values"></dl></div></div>
     </div>
 
-    <footer class="wz-foot" id="wz-foot"><span></span><button class="ds-btn primary" type="button" id="wz-next">ถัดไป</button></footer>
+    <footer class="wz-foot" id="wz-foot"><button class="ds-btn" type="button" id="wz-cancel" hidden>ยกเลิก</button><span></span><button class="ds-btn primary" type="button" id="wz-next">ถัดไป</button></footer>
   </section>
 
   <div class="bd-topbar ds-panel">
     <div class="bd-mode-tabs" role="group" aria-label="มุมมอง">
       <a class="ds-btn sm" id="io-tab-pins" href="#pins">ตั้งขา</a>
       <a class="ds-btn sm" id="io-tab-table" href="#io">ตาราง I/O</a>
-      <a class="ds-btn sm" id="io-tab-draw" href="#builder">ผังวงจร</a>
-      <a class="ds-btn sm" id="io-tab-code" href="#code">โค้ด</a>
     </div>
     <div class="bd-unit-line"><b id="bd-top-name"></b><span id="bd-top-badges" class="bd-badges"></span></div>
-    <a class="ds-btn sm ghost" href="#setup">เปลี่ยนรุ่น</a>
   </div>
 
   <section class="cg" id="cg" aria-label="โค้ด"></section>
@@ -827,7 +825,7 @@
       </details>
       <button class="ds-btn" type="button" id="bd-go-install">ติดตั้งลงบอร์ด</button>
       <details class="ds-panel bd-sec" id="bd-sec-design">
-        <summary class="ds-panel-head"><h2>บันทึกแบบวงจร (PLC / บอร์ด)</h2></summary>
+        <summary class="ds-panel-head"><h2>แบบวงจรที่เก็บไว้</h2></summary>
         <div class="ds-panel-body bd-form">
           <label>แบบที่บันทึกไว้ <select id="bd-design-sel"></select></label>
           <label>ชื่อแบบวงจร <input id="bd-design-name" class="ds-input" maxlength="80" autocomplete="off"></label>
@@ -853,17 +851,8 @@
 
   <section class="ds-panel" id="pj-dev-sec" aria-labelledby="pj-dev-h" style="margin-top:12px" hidden>
     <div class="ds-panel-head"><h2 id="pj-dev-h">อุปกรณ์ของโปรเจกต์</h2><span class="ds-tag">Engineer</span>
-      <div class="ds-panel-tools"><button class="ds-btn" id="pj-dev-new" type="button">+ เพิ่มอุปกรณ์ต่อตรง</button></div></div>
+      <div class="ds-panel-tools"><a class="ds-btn sm" id="pj-dev-new" href="#setup">ตั้งค่าบอร์ด</a></div></div>
     <div class="ds-panel-body ds-grid">
-      <div id="pj-token" hidden></div>
-      <form id="pj-dev-form" class="ds-grid" hidden>
-        <div class="ds-form-grid">
-          <div class="ds-field"><label for="pj-dev-id">รหัสอุปกรณ์</label><input id="pj-dev-id" class="ds-input" required maxlength="32" autocomplete="off">
-            </div>
-          <div class="ds-field"><label for="pj-dev-label">ป้ายชื่อ (ไม่บังคับ)</label><input id="pj-dev-label" class="ds-input" maxlength="60"></div>
-        </div>
-        <div class="ds-btn-row"><button class="ds-btn primary" type="submit">สร้างโทเคน</button><button class="ds-btn ghost" type="button" id="pj-dev-cancel">ยกเลิก</button></div>
-      </form>
       <div class="ds-table-wrap"><table class="ds-table" id="pj-dev-table">
         <thead><tr><th>รหัสอุปกรณ์</th><th>ชนิด</th><th>บอร์ด</th><th>ป้ายชื่อ</th><th>สถานะ</th><th>ติดต่อล่าสุด</th><th><span class="ds-sr">การทำงาน</span></th></tr></thead>
         <tbody></tbody></table></div>
@@ -1012,27 +1001,6 @@
     <div class="ds-panel-head"><h2 id="us-matrix-h">แต่ละบทบาททำอะไรได้</h2><div class="ds-panel-tools"></div></div>
     <div class="ds-panel-body flush ds-table-wrap"><table class="ds-table ds-matrix" id="us-matrix"></table></div>
   </section>
-
-  <section class="ds-panel" aria-labelledby="us-gw-h" style="margin-top:12px" data-perm="gateways" data-perm-hide>
-    <div class="ds-panel-head"><h2 id="us-gw-h">คีย์ของ Gateway</h2><span class="ds-tag">Admin</span>
-      <div class="ds-panel-tools"><button class="ds-btn" id="gk-new" type="button">+ สร้างคีย์ใหม่</button></div></div>
-    <div class="ds-panel-body ds-grid">
-      <div id="gk-once" hidden></div>
-      <form id="gk-form" class="ds-grid" hidden>
-        <div class="ds-form-grid">
-          <div class="ds-field"><label for="gk-id">รหัส Gateway</label><input id="gk-id" class="ds-input" required maxlength="32" autocomplete="off" title="a-z 0-9 - _" aria-describedby="gk-id-err">
-            <span class="ds-error" id="gk-id-err"></span></div>
-          <div class="ds-field"><label for="gk-machine">บอร์ดที่ Gateway นี้ส่งข้อมูลให้</label><select id="gk-machine" class="ds-select"></select></div>
-          <div class="ds-field"><label for="gk-label">ป้ายชื่อ (ไม่บังคับ)</label><input id="gk-label" class="ds-input" maxlength="60"></div>
-        </div>
-        <div class="ds-btn-row"><button class="ds-btn primary" type="submit">สร้างคีย์</button><button class="ds-btn ghost" type="button" id="gk-cancel">ยกเลิก</button></div>
-      </form>
-      <div class="ds-table-wrap"><table class="ds-table" id="gk-table">
-        <thead><tr><th>รหัส Gateway</th><th>บอร์ด</th><th>ป้ายชื่อ</th><th>สถานะ</th><th>ติดต่อล่าสุด</th><th>ตั้งคีย์เมื่อ</th><th><span class="ds-sr">การทำงาน</span></th></tr></thead>
-        <tbody></tbody></table></div>
-      <div class="ds-msg info" id="gk-shared">-</div>
-    </div>
-  </section>
 </div>
 
 <!-- ============ ตั้งค่าระบบ ============ -->
@@ -1074,6 +1042,10 @@
         </table>
       </div>
     </div>
+  </section>
+  <section class="ds-panel" aria-labelledby="us-gw-h" style="margin-top:12px" data-perm="gateways" data-perm-hide>
+    <div class="ds-panel-head"><h2 id="us-gw-h">คีย์รวมเดิม</h2></div>
+    <div class="ds-panel-body"><div class="ds-msg info" id="gk-shared">-</div></div>
   </section>
 </div>
 
@@ -1292,7 +1264,7 @@
                 <div class="ds-field"><label>บอร์ด PLC (SLMP) <select id="wf-act-plc-machine" class="ds-select"></select></label></div>
                 <div class="ds-field"><label>คำสั่ง
                   <select id="wf-act-plc-cmd" class="ds-select">
-                    <option value="start">เริ่มเริ่มทำงาน (M1000)</option>
+                    <option value="start">เริ่มทำงาน (M1000)</option>
                     <option value="stop">หยุดทำงาน (M1001)</option>
                     <option value="reset">รีเซ็ต Alarm (M1002)</option>
                   </select>

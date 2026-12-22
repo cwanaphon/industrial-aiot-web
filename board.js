@@ -64,8 +64,9 @@ window.Board = (() => {
       window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: { select: made } }));
       return made;
     }
+    if ((x.protocol === "direct") !== (m.protocol === "direct")) throw new Error($t`โปรเจกต์นี้ใช้ ${m.plc_model} · สร้างโปรเจกต์ใหม่สำหรับบอร์ดนี้`);
     const name = x.name.slice(0, 80);
-    if (m.plc_model !== name && (x.protocol === "direct") === (m.protocol === "direct")) {
+    if (m.plc_model !== name) {
       const { data } = await sb.from("machines").update({ plc_model: name }).eq("machine_id", m.machine_id).select("machine_id");
       if (data?.length) { m.plc_model = name; window.dispatchEvent(new Event("board:changed")); }
     }
@@ -86,14 +87,14 @@ window.Board = (() => {
     document.getElementById("f-machine").closest("label").hidden = !many;
     if (moved) window.dispatchEvent(new Event("shell:nav"));
   }
-  /** a project opened for the first time in this browser: the designer starts with its board and what was saved for it */
+  /** the designer always has the board of the project; opened for the first time in this browser it starts with what was saved */
   async function start() {
-    const B = window.Builder, m = machine(), x = m && find(m.plc_model);
-    if (!B || !m || B.st.setup || B.st.parts.length || B.st.plcDesign?.devices?.length) return;
-    if (x) B.pickUnit(x.id);
-    else if (m.protocol === "direct" ? B.st.mode !== "board" : B.st.mode !== "plc") B.pickUnit(m.protocol === "direct" ? HW.board.id : PLC.models[0].id);
+    const B = window.Builder, m = machine();
+    if (!B || !m) return;
+    const first = !B.st.setup, moved = await B.follow(m);
+    if (machine()?.machine_id !== m.machine_id) return;
     B.finishSetup();
-    await B.openSaved();
+    if ((first || moved) && !B.items().length) await B.openSaved();
   }
   window.addEventListener("plc:tags", (e) => { S.prod = (e.detail || []).some((t) => t.enabled !== false && PROD.includes(t.role)); gates(); });
   window.addEventListener("plc:context", () => { setTimeout(() => { gates(); start().catch((e) => console.warn("[board]", e)); }, 0); });

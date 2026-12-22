@@ -19,8 +19,8 @@
     "io":               { el: "tab-builder",  nav: "pins",    crumb: BOARD,  title: "Input / Output",        legacy: "builder" },
     "builder":          { el: "tab-builder",  nav: "builder", crumb: BOARD,  title: $t("ผังวงจร"),           legacy: "builder" },
     "code":             { el: "tab-builder",  nav: "code",    crumb: BOARD,  title: $t("โค้ด"),              legacy: "builder" },
-    "gateway":          { el: "tab-gateway",  nav: "gateway", crumb: BOARD,  title: "Gateway",               legacy: "gateway" },
-    "devices":          { el: "tab-devices",  nav: "devices", crumb: BOARD,  title: $t("แท็ก"),              legacy: "settings" },
+    "gateway":          { el: "tab-gateway",  nav: "gateway", crumb: BOARD,  title: "Gateway",               legacy: "gateway", board: true },
+    "devices":          { el: "tab-devices",  nav: "devices", crumb: BOARD,  title: $t("แท็ก"),              legacy: "settings", board: true },
     "trend":            { el: "tab-trend",    nav: "trend",   crumb: DATA,   title: "Trend",                 legacy: "trend" },
     "report":           { el: "tab-report",   nav: "report",  crumb: DATA,   title: $t("รายงาน"),            legacy: "report" },
     "alarms":           { el: "tab-alarms",   nav: "alarms",  crumb: $t("แจ้งเตือน"), title: "Alarm",                legacy: "alarms" },
@@ -51,7 +51,8 @@
     }
     key = LEGACY[key] ?? key;
     if (!PAGES[key]) key = "machine/overview";
-    if (key === "machine/io" && S.machine?.protocol === "direct") key = "machine/overview";       // pins of an ESP32: #pins
+    const other = S.machine && (S.machine.protocol === "direct" ? { "machine/io": "machine/overview", gateway: "setup" }[key] : { pins: "io" }[key]);      // pages of the other type of board
+    if (other) { location.replace("#" + other); return; }
     const p = PAGES[key];
     S.page = key;
     document.body.classList.toggle("kiosk-mode", !!kiosk);
@@ -72,7 +73,7 @@
   }
   /** What stands above the page: its tabs and tools. The pages of a board in a project that has none: one line instead of empty panels */
   function noMachine() {
-    const p = PAGES[S.page], none = !!S.sb && !S.machine && p.machine === true, B = window.Board;
+    const p = PAGES[S.page], none = !!S.sb && !S.machine && (p.machine || p.board) === true, B = window.Board;
     $("no-machine").hidden = !none;
     $(p.el).hidden = none;
     $("machine-tabs").hidden = none || p.machine !== true || B?.kind !== "plc";
@@ -115,6 +116,7 @@
   window.addEventListener("plc:context", async (e) => {
     const first = !S.sb;
     Object.assign(S, { sb: e.detail.sb, machine: e.detail.machine, machines: e.detail.machines || [] });
+    if (S.page === (S.machine.protocol === "direct" ? "gateway" : "pins") || (S.page === "machine/io" && S.machine.protocol === "direct")) route();      // opened before the type of the board was known
     noMachine();
     renderTitle();
     if (first) {

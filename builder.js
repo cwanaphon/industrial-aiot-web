@@ -180,7 +180,7 @@
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         v: 4, setup: st.setup, mode: st.mode, boardId: st.boardId, plcId: st.plcId, customPlc: st.customPlc,
         parts: st.parts, seq: st.seq, readMs: st.readMs, blinkMs: st.blinkMs, sendMs: st.sendMs,
-        plcDesign: st.plcDesign, plcSeq: st.plcSeq,
+        plcDesign: st.plcDesign, plcSeq: st.plcSeq, designId: st.designId,
       }));
     } catch (e) { /* storage full */ }
   }
@@ -282,6 +282,9 @@
     $("bd-top-badges").innerHTML = badges.join("");
     $("bd-top-name").textContent = $("bd-board").textContent;
     for (const b of document.querySelectorAll("[data-bd-kind]")) b.setAttribute("aria-selected", String(b.dataset.bdKind === kind));
+    const iot = unitKind() === "iot";                                              // only our firmware takes a diagram; the others keep it as a design
+    $("bd-sec-save").hidden = $("bd-go-install").hidden = !iot;
+    if (!iot) $("bd-sec-design").open = true;
     $("bd-plc-bar").hidden = kind !== "plc";
     for (const el of [$("bd-ext24").closest("label"), $("bd-addons")]) el.hidden = other;
     $("wz-unit").textContent = other ? "" : $("bd-board").textContent;
@@ -306,10 +309,7 @@
     $("bd-starter").textContent = isBoard ? $t("เริ่มจาก Blink") : $t("ต่อไฟเลี้ยง PLC");
     $("bd-pal-title").textContent = isBoard ? $t("ชิ้นส่วน / เซนเซอร์") : $t("อุปกรณ์หน้างาน 24 V");
     $("bd-sec-timing").hidden = !isBoard;
-    $("bd-sec-save").hidden = !isBoard;
-    $("bd-go-install").hidden = !isBoard;
     $("bd-plc-tags-btn").hidden = isBoard;
-    if (!isBoard) $("bd-sec-design").open = true;
     renderUnitSelector();
     renderPalette();
   }
@@ -880,6 +880,7 @@
     renderUnitSelector();
     refresh();
     fitView();
+    if (window.Shell?.machine) try { await window.Board.keep(id); forgetSteps(); } catch (e) { toast($t("บันทึกไม่สำเร็จ: ") + e.message, "error", 7000); }
   });
 
   // ---------------- events: mode, unit, adapters, palette ----------------
@@ -892,6 +893,25 @@
     refresh();
     fitView();
   }
+  /** The board of the project decides what the design is for. A draft of the other kind is left aside, not lost: a PLC and a
+   *  board have a drawing each. true = the page had shown something else */
+  async function follow(m) {
+    const mode = m.protocol === "direct" ? "board" : "plc", now = () => (mode === "plc" ? curPlc() : curBoard()).id;
+    let x = window.Board.find(m.plc_model);
+    if (!x && mode === "board" && await ensureModels()) x = window.Board.find(m.plc_model);
+    while (!st.ready) await new Promise((r) => setTimeout(r, 30));                 // a draft of an ESP32 model waits for its list
+    if (window.Shell?.machine?.machine_id !== m.machine_id) return false;
+    const id = x && (x.kind === "plc") === (mode === "plc") ? x.id : now();
+    if (st.mode === mode && id === now()) return false;
+    st.kind = null; st.maker = ""; st.unitQ = ""; $("bd-unit-q").value = "";
+    setMode(mode);
+    if (id !== now()) { if (mode === "board") changeBoard(id); else changePlc(id); }
+    forgetSteps();
+    dropSelection(); syncModeUI(); drawDesigns(); refresh(); fitView();
+    return true;
+  }
+  /** no step back to another board */
+  function forgetSteps() { st.undo.length = 0; st.redo.length = 0; }
   function showKind(kind) {
     st.kind = kind; st.maker = ""; st.unitQ = ""; $("bd-unit-q").value = "";
     if (kind === "plc" || (st.mode === "plc" && kindOfBoard(curBoard().def) === kind)) setMode(kind === "plc" ? "plc" : "board");
@@ -1441,11 +1461,23 @@
       return;
     }
     changed();
-    sel.innerHTML = $t`<option value="">+ แบบวงจรใหม่</option>` + st.designs.map((d) =>
-      `<option value="${esc(d.id)}" ${d.id === st.designId ? "selected" : ""}>[${d.kind === "plc" ? "PLC" : $t("บอร์ด")}] ${esc(d.name)} · v${d.version}</option>`
-    ).join("");
-    $("bd-design-state").textContent = st.designs.length ? $t`มี ${st.designs.length} แบบในโปรเจกต์นี้` : $t("ยังไม่มีแบบวงจรที่บันทึก");
+    drawDesigns();
   }
+  /** a design for the kind of board this project has (a project without a board takes both) */
+  const fits = (d) => { const m = window.Shell?.machine; return !m || d.kind === (m.protocol === "direct" ? "board" : "plc"); };
+  /** the designs of this board; those of another kind stand apart, they can only be deleted */
+  function drawDesigns() {
+    if (st.noDesignsTable || !st.designsFor) return;
+    const own = st.designs.filter(fits), other = st.designs.filter((d) => !fits(d)), cur = own.find((d) => d.id === st.designId);
+    const row = (d) => option(d.id, `${d.name} · v${d.version}`, d === cur);
+    $("bd-design-sel").innerHTML = $t`<option value="">+ แบบวงจรใหม่</option>` + own.map(row).join("")
+      + (other.length ? `<optgroup label="${esc($t("ไม่ใช่ของบอร์ดนี้"))}">${other.map(row).join("")}</optgroup>` : "");
+    if (document.activeElement !== $("bd-design-name")) $("bd-design-name").value = cur?.name || "";
+    $("bd-design-state").textContent = own.length ? $t`มี ${own.length} แบบในโปรเจกต์นี้` : $t("ยังไม่มีแบบวงจรที่บันทึก");
+    designPicked();
+  }
+  function designPicked() { const d = st.designs.find((x) => x.id === $("bd-design-sel").value), no = !!d && !fits(d); $("bd-design-load").disabled = !d || no; $("bd-design-save").disabled = no; $("bd-design-del").disabled = !d; }
+  $("bd-design-sel").addEventListener("change", () => { $("bd-design-name").value = st.designs.find((x) => x.id === $("bd-design-sel").value)?.name || ""; designPicked(); });
 
   function deviceChanged() {
     const id = $("bd-device").value;
@@ -1501,6 +1533,7 @@
     const d = st.devices.find((x) => x.gateway_id === $("bd-device").value);
     if (!d) { toast($t("ยังไม่ได้เลือกอุปกรณ์"), "info"); return; }
     if (!d.node_config) { toast($t`${d.gateway_id} ยังไม่มีผังในระบบ`, "info"); return; }
+    if (window.Shell?.machine && window.Shell.machine.protocol !== "direct") { toast($t("แบบนี้ไม่ใช่ของบอร์ดในโปรเจกต์นี้"), "error", 7000); return; }
     if (st.parts.length && !sameAs(d.node_config) && !(await DS.confirm({ title: $t("แทนที่ผังบนหน้านี้?"), body: $t`โหลดผังของ ${d.gateway_id} มาแทนผังที่วาดอยู่`, okText: $t("โหลด") }))) return;
     if (isModel(d.node_config.board)) await ensureModels();
     if (d.node_config.board && !HR.board(d.node_config.board)) { toast($t`ไม่รู้จักบอร์ด ${d.node_config.board} ของผังนี้`, "error", 7000); return; }
@@ -1513,6 +1546,7 @@
     dropSelection();
     $("bd-read").value = st.readMs; $("bd-blinkms").value = st.blinkMs; $("bd-send").value = st.sendMs;
     syncModeUI(); refresh(); fitView();
+    if (window.Shell?.machine) await follow(window.Shell.machine);
   }
   /** Is this what the page shows already? (places on the canvas do not count) */
   function sameAs(cfg) {
@@ -1546,8 +1580,10 @@
     if (!sb() || !window.Project?.id) { toast($t("ล็อกอินและเลือกโปรเจกต์ก่อน"), "error"); return; }
     if (!canEng()) { toast($t("บันทึกได้เฉพาะ Engineer ขึ้นไป"), "error"); return; }
     if (st.noDesignsTable) { toast($t("ตาราง device_designs ยังไม่ได้รัน migration บนฐานข้อมูลนี้"), "error"); return; }
-    const name = $("bd-design-name").value.trim() || (st.mode === "plc" ? curPlc().model.name : curBoard().name);
-    const id = $("bd-design-sel").value || null;
+    const name = $("bd-design-name").value.trim() || (window.Project.name || "").slice(0, 80);
+    const old = st.designs.find((d) => d.id === $("bd-design-sel").value) || st.designs.find((d) => d.name === name && fits(d)), id = old?.id || null;
+    if (old && !fits(old)) { toast($t("แบบนี้ไม่ใช่ของบอร์ดในโปรเจกต์นี้"), "error", 7000); return; }
+    if (old && old.id !== st.designId && !(await DS.confirm({ title: $t`แทนที่แบบวงจร "${old.name}"?`, body: $t("แบบเดิมจะถูกแทนด้วยผังบนหน้านี้"), okText: $t("แทนที่"), danger: true }))) return;
     const machineId = $("bd-design-machine").value || null;
     const payload = designPayload();
     const { data, error } = await sb().rpc("save_device_design", {
@@ -1556,6 +1592,7 @@
     });
     if (error) { toast($t("บันทึกไม่สำเร็จ: ") + error.message, "error", 7000); return; }
     st.designId = data?.id || id;
+    saveLocal();
     toast($t`บันทึกแบบวงจร "${name}" (v${data?.version || 1}) แล้ว`, "ok");
     await loadDesigns();
   });
@@ -1564,6 +1601,7 @@
     const id = $("bd-design-sel").value;
     const row = st.designs.find((x) => x.id === id);
     if (!row) { toast($t("เลือกแบบวงจรที่จะโหลดก่อน"), "info"); return; }
+    if (!fits(row)) { toast($t("แบบนี้ไม่ใช่ของบอร์ดในโปรเจกต์นี้"), "error", 7000); return; }
     const plc = row.kind === "plc", custom = plc && row.design?.customPlc;
     if (!plc && isModel(row.model_id)) await ensureModels();
     if (!custom && !(plc ? PLC.byId.has(row.model_id) : HR.board(row.model_id))) { toast($t`ไม่รู้จักรุ่น ${row.model_id} ของแบบวงจรนี้`, "error", 7000); return; }
@@ -1582,8 +1620,9 @@
       for (const [k, el] of [["readMs", "bd-read"], ["blinkMs", "bd-blinkms"], ["sendMs", "bd-send"]]) if (row.design?.[k]) { st[k] = row.design[k]; $(el).value = st[k]; }
     }
     dropSelection();
-    syncModeUI(); refresh(); fitView();
-    toast($t`โหลด "${row.name}" แล้ว`, "ok");
+    syncModeUI(); drawDesigns(); refresh(); fitView();
+    if (window.Shell?.machine) await follow(window.Shell.machine);                 // a design for another model takes the model of the project
+    if (!st.quiet) toast($t`โหลด "${row.name}" แล้ว`, "ok");
   });
 
   $("bd-design-del").addEventListener("click", async () => {
@@ -1593,7 +1632,8 @@
     if (!(await DS.confirm({ title: $t`ลบแบบวงจร "${row.name}"?`, body: $t("การลบไม่สามารถย้อนกลับได้"), okText: $t("ลบ"), danger: true }))) return;
     const { error } = await sb().rpc("delete_device_design", { p_id: id });
     if (error) { toast($t("ลบไม่สำเร็จ: ") + error.message, "error"); return; }
-    st.designId = null;
+    if (st.designId === id) st.designId = null;
+    saveLocal();
     toast($t("ลบแบบวงจรแล้ว"), "ok");
     await loadDesigns();
   });
@@ -1787,7 +1827,7 @@
     const id = String(name).trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "").slice(0, 32);
     return ID_RE.test(id) ? id : nextDeviceId();
   }
-  function nextDeviceId(kind = "esp32") {
+  function nextDeviceId(kind = unitKind() === "mcu" ? "board" : "esp32") {
     const have = new Set([...st.devices.map((d) => d.gateway_id), ...(st.machines || []).map((m) => m.machine_id), ...st.ids]);
     for (let i = 1; ; i++) { const id = kind + "-" + String(i).padStart(2, "0"); if (!have.has(id)) return id; }
   }
@@ -1839,6 +1879,7 @@
       st.setup = true; saveLocal();
       await loadDevices();
       $("bd-device").value = id; deviceChanged();
+      if (window.Shell?.machine?.protocol === "direct") await window.Board.keep(st.boardId).catch(() => {});      // the chip that answered may be another model
       done = !!st.online;
       if (done) stage("online");
     }).then(() => done);
@@ -1871,12 +1912,14 @@
     /** what this project has saved for its board (a project opened for the first time in this browser) */
     async openSaved() {
       await loadDevices();
-      if (st.parts.length || st.plcDesign?.devices?.length) return;
-      if (st.devices.some((d) => d.gateway_id === $("bd-device").value && d.node_config)) await readDevice();
-      else if (st.designs?.length) this.openDesign(st.designs[0].id);
+      if (items().length) return;
+      const own = st.designs.find(fits);
+      if (st.mode === "board" && st.devices.some((d) => d.gateway_id === $("bd-device").value && d.node_config)) await readDevice();
+      else if (own) { st.quiet = true; try { this.openDesign(own.id); await new Promise((r) => setTimeout(r, 0)); } finally { st.quiet = false; } }
     },
     finishSetup() { if (st.setup) return; st.setup = true; saveLocal(); changed(); },
-    openDesign(id) { $("bd-design-sel").value = id; $("bd-design-load").click(); },
+    openDesign(id) { $("bd-design-sel").value = id; designPicked(); $("bd-design-load").click(); },
+    follow, forgetSteps,
     wireAll, remove(uid) { dropSelection(); st.selected = uid; removeSelectedItem(); }, removeSelected, canEdit, copy, paste, cut() { if (copy()) removeSelectedItem(); }, duplicate() { const old = clip; if (copy()) paste(); clip = old || clip; },
     /** A new item with all its pins wired: { variant, name, to: terminal or pin the signal goes to, pin: which signal (else the first) } */
     add(type, { variant, name, to, pin } = {}) {
@@ -1932,6 +1975,7 @@
     fitView();
   }
   const draft = readDraft();
+  st.designId = draft?.designId || null;
   st.setup = draft?.setup ?? !!(draft?.parts?.length || draft?.plcDesign?.devices?.length);      // a drawing from before this page existed
   if (isModel(draft?.boardId)) ensureModels().then(() => start(draft)); else start(draft);
   window.addEventListener("plc:tab", (e) => { if (e.detail === "builder") { ensureModels(); loadDevices(); } });

@@ -159,7 +159,7 @@
     if ($("io-src").innerHTML !== html) $("io-src").innerHTML = html;
     $("io-src").value = list.some((o) => o.value === from.value) ? from.value : "";
     $("io-src").disabled = !list.length;
-    $("io-read").hidden = !board();
+    $("io-read").hidden = B.unitKind() !== "iot";
     $("io-read").disabled = !st.devices.some((d) => d.gateway_id === from.value && d.node_config);
   }
 

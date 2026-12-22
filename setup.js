@@ -11,7 +11,7 @@
   if (!B || !$("su")) return;
   const { st } = B, { esc } = DS;
   const tab = $("tab-builder"), su = $("su"), VIEWS = ["setup", "pins", "io", "builder", "code"], POLL_MS = 5000, STALE_S = 60;
-  const W = { step: "board", picked: false, done: {}, gw: null, state: {}, timer: 0, drawn: {} };
+  const W = { step: "board", change: false, choice: null, want: null, picked: false, done: {}, gw: null, state: {}, timer: 0, drawn: {} };
   const board = () => st.mode === "board", showing = () => tab.dataset.view === "setup" && !tab.hidden;
   const machineId = () => window.Shell?.machine?.machine_id || st.machines?.[0]?.machine_id || null;
   /** writes the HTML only when it changed */
@@ -29,7 +29,9 @@
     if (slot && $("wz-chosen").parentElement !== slot) slot.appendChild($("wz-chosen"));
     $("wz-foot").hidden = s !== "board";
     $("wz-next").textContent = $t("ใช้บอร์ดนี้");
-    if (!wait) $("wz-next").disabled = !!st.kind;
+    $("wz-cancel").hidden = !W.change;
+    $("wz-change").hidden = s !== "install" || !window.Shell?.machine || !B.canEng();
+    if (!wait) $("wz-next").disabled = W.change ? !W.choice : !!st.kind;
     if (s === "board") { cards(); renderOpen(); } else drawInstall();
   }
   /** a project that has its board goes on with that board, also where this browser never opened its designer */
@@ -40,7 +42,9 @@
   }
   /** the install page for a project with its board; the cards only while it has none */
   const has = () => ready() && (!!window.Shell?.machine || !window.Project?.id);
-  function go(step) {
+  function go(step, device) {
+    W.want = device || null;
+    W.change = false; W.choice = null;
     if (step === "install" && !has()) step = "board";
     if (W.step !== step) { W.step = step; su.scrollTop = 0; $("main").scrollTop = 0; }
     if (!showing()) location.hash = "#setup"; else draw();
@@ -48,12 +52,32 @@
   }
 
   // ---------------- the board ----------------
+  /** another model for the project that has its board: of the same type only. Nothing changes before "Use this board" */
+  function change(on) {
+    W.change = on; W.choice = null; W.step = on ? "board" : "install"; W.sign = "";
+    B.showKind(B.unitKind());
+    if (!on) st.kind = null;
+    su.scrollTop = 0; $("main").scrollTop = 0;
+    draw(); poll();
+  }
+  $("wz-change").addEventListener("click", () => change(true));
+  $("wz-cancel").addEventListener("click", () => change(false));
+  window.addEventListener("board:changed", () => { if (W.change) change(false); });
+  async function changeBoard() {
+    const id = W.choice, x = window.Board.byId(id);
+    if (!x) return;
+    if (x.name !== window.Shell.machine.plc_model && !(await DS.confirm({ title: $t`เปลี่ยนรุ่นเป็น ${x.name}?`, body: $t("สายที่ต่อกับขาที่รุ่นใหม่ไม่มีจะถูกถอด"), okText: $t("เปลี่ยน"), danger: true }))) return;
+    try { await window.Board.keep(id); } catch (e) { fail(e.message); return; }
+    B.pickUnit(id); B.forgetSteps();
+    if (W.change) change(false);
+    await B.loadDevices();
+  }
   const fail = (m) => DS.toast($t("บันทึกไม่สำเร็จ: ") + m, "error", 7000);
   /** the chosen board becomes the board of the project (its row is made when there is none) */
   async function keepBoard() {
     if (st.kind) { DS.toast($t("ยังไม่ได้เลือกรุ่น"), "info"); return false; }
     W.picked = false;
-    try { if (await window.Board.keep(st.mode === "plc" ? st.plcId : st.boardId)) await B.loadDevices(); } catch (e) { fail(e.message); return false; }
+    try { if (await window.Board.keep(st.mode === "plc" ? st.plcId : st.boardId)) { B.forgetSteps(); await B.loadDevices(); } } catch (e) { fail(e.message); return false; }
     B.finishSetup();
     return true;
   }
@@ -65,6 +89,7 @@
     try { await f(...a); } finally { wait = false; $("wz-next").disabled = false; draw(); }
   };
   const next = once(async () => {
+    if (W.change) { await changeBoard(); return; }
     if (W.step !== "board" || !(await keepBoard())) return;
     W.step = "install"; draw(); poll();
   });
@@ -81,23 +106,25 @@
       $("wz-cards").innerHTML = opts.map((o) => `<button type="button" class="wz-card" data-unit="${esc(o.value)}"><span class="wz-cardpic"></span><b>${esc(o.textContent)}</b><small>${esc(o.parentElement.label || "")}</small></button>`).join("") || $t`<p class="ds-empty">ไม่พบรุ่นที่ค้นหา</p>`;
       for (const p of $("wz-cards").querySelectorAll(".wz-cardpic")) see.observe(p);
     }
-    for (const c of $("wz-cards").querySelectorAll("[data-unit]")) c.setAttribute("aria-pressed", String(c.dataset.unit === sel.value));
+    for (const c of $("wz-cards").querySelectorAll("[data-unit]")) c.setAttribute("aria-pressed", String(c.dataset.unit === (W.choice || sel.value)));
   }
   $("wz-cards").addEventListener("click", (e) => {
     const c = e.target.closest("[data-unit]");
     if (!c) return;
+    if (W.change) { W.choice = c.dataset.unit; $("wz-unit").textContent = window.Board.byId(W.choice)?.name || ""; draw(); return; }
     W.picked = true;
     if (!st.kind && c.dataset.unit === (board() ? st.boardId : st.plcId)) return;
     B.pickUnit(c.dataset.unit); draw();
   });
   $("wz-cards").addEventListener("dblclick", (e) => { if (e.target.closest("[data-unit]")) next(); });
+  su.addEventListener("keydown", (e) => { if (W.change && e.key === "Enter" && e.target.id === "bd-unit-q") { e.preventDefault(); e.stopPropagation(); $("wz-cards").querySelector("[data-unit]")?.click(); } }, true);
   $("bd-unit-q").addEventListener("input", cards);
   $("su-maker").addEventListener("change", cards);
 
   function renderOpen() {
     const row = (kind, id, name, info) => `<button type="button" data-su="${kind}" data-id="${esc(id)}"><b>${esc(name)}</b><span>${esc(info)}</span></button>`;
     const when = (t) => (t ? new Date(t).toLocaleDateString(I18n.locale) : "");
-    const list = [...st.devices.filter((d) => d.node_config).map((d) => row("device", d.gateway_id, d.gateway_id, [$t("บอร์ด IoT"), when(d.node_updated_at)].filter(Boolean).join(" · "))),
+    const list = window.Shell?.machine ? [] : [...st.devices.filter((d) => d.node_config).map((d) => row("device", d.gateway_id, d.gateway_id, [$t("บอร์ด IoT"), when(d.node_updated_at)].filter(Boolean).join(" · "))),
       ...st.designs.map((d) => row("design", d.id, d.name, [d.kind === "plc" ? "PLC" : $t("บอร์ด"), when(d.updated_at)].filter(Boolean).join(" · ")))];
     $("wz-old").hidden = !list.length;
     put("su-open", list.join(""));
@@ -112,16 +139,20 @@
   let named = false, gwNamed = false;
   $("qi-name").addEventListener("input", () => { named = true; });
   $("wz-gw-id").addEventListener("input", () => { gwNamed = true; });
+  /** the device of the board: the one asked for on another page, else the first */
+  const device = () => st.devices.find((d) => d.gateway_id === W.want) || st.devices[0];
   function drawInstall() {
     const plc = !board(), usb = B.unitKind() === "iot" && !!B.curBoard().flash, login = !window.Project?.id ? $t("เข้าสู่ระบบก่อน") : !B.canEng() ? $t("เฉพาะ Engineer ขึ้นไป") : "";
-    $("qi").hidden = !usb; $("wz-gw").hidden = !plc; $("wz-code").hidden = plc || usb;
+    $("qi").hidden = plc; $("wz-gw").hidden = !plc; $("wz-code").hidden = plc || usb;
+    $("qi-h").textContent = usb ? $t("ติดตั้งลงบอร์ด") : $t("โทเคนของบอร์ด");
+    for (const el of $("qi").querySelectorAll("[data-usb]")) el.hidden = !usb;                       // a board without our firmware gets a token for its own program
     put("wz-pic", window.Board.pictureOf(plc ? st.plcId : st.boardId));
     if (!B.busy) {
-      const why = login || (!window.AiotFlasher?.supported() ? $t("ต่อ USB ได้ใน Chrome หรือ Edge บนคอมพิวเตอร์") : "");
+      const why = login || (usb && !window.AiotFlasher?.supported() ? $t("ต่อ USB ได้ใน Chrome หรือ Edge บนคอมพิวเตอร์") : "");
       for (const id of ["qi-go", "bd-install-btn", "bd-setonly-btn", "bd-monitor-btn"]) $(id).disabled = !!why;
       if ($("qi-key-btn")) $("qi-key-btn").disabled = !!login;
       $("qi-why").hidden = !why; $("qi-why").textContent = why;
-      const own = st.devices[0];                              // one project = one board: an installed one keeps its name
+      const own = device();                                   // one project = one board: an installed one keeps its name
       $("qi-name").readOnly = !!own;
       if (own) $("qi-name").value = own.gateway_id; else if (!named && document.activeElement !== $("qi-name")) $("qi-name").value = B.nextDeviceId();
       if ($("qi-key-btn")) $("qi-key-btn").textContent = own ? $t("ออกโทเคนใหม่") : $t("ออกโทเคน (คีย์)");
@@ -136,8 +167,9 @@
     drawState();
   }
   function drawState() {
-    const s = W.state, d = st.devices[0], on = !!s.seen && Date.now() - s.seen < STALE_S * 1000, up = !!W.done.online || on;
+    const s = W.state, d = device(), on = !!s.seen && Date.now() - s.seen < STALE_S * 1000, up = !!W.done.online || on;
     const list = !board() ? [[$t("คีย์ของ Gateway"), !!W.gw], [$t("Gateway ออนไลน์"), on], [$t("ค่าจาก PLC"), on && !!Object.keys(s.values).length]]
+      : B.unitKind() !== "iot" ? [[$t("โทเคนของบอร์ด"), !!d?.key_set_at], [$t("ออนไลน์"), up]]
       : [[$t("เฟิร์มแวร์"), !!(W.done.firmware || d?.fw_version)], [$t("ค่าตั้งของบอร์ด"), !!(W.done.settings || d?.key_set_at)], ["Wi-Fi", up], [$t("ออนไลน์"), up]];
     put("wz-checks", list.map(([text, ok]) => `<li class="${ok ? "ok" : ""}"><i aria-hidden="true">${ok ? "✓" : ""}</i><span>${esc(text)}</span><span class="ds-sr">${ok ? "✓" : "–"}</span></li>`).join(""));
     const tags = new Map(B.items().flatMap((p) => p.tags || []).map((t) => [t.key, t]));
@@ -157,7 +189,7 @@
         sb.from("telemetry").select("tag_values, received_at").eq("machine_id", mid).order("received_at", { ascending: false }).limit(1).maybeSingle()]);
       if (project !== window.Project?.id || !at()) return;
       const kind = board() ? "direct" : "gateway", all = (g.data || []).filter((x) => (x.kind || "gateway") === kind);
-      if (kind === "gateway") W.gw = all[0] || W.gw;
+      if (kind === "gateway") W.gw = all.find((x) => x.gateway_id === W.want) || all[0] || null;
       W.state = { seen: Math.max(0, ...all.map((x) => Date.parse(x.last_seen_at) || 0)), values: t.data?.tag_values || {} };
       drawInstall();
     }
@@ -205,7 +237,7 @@
   $("qi-key-btn")?.addEventListener("click", async () => {
     if (!window.Project?.sb || !window.Project?.id) { DS.toast($t("เข้าสู่ระบบก่อน"), "info"); return; }
     if (!B.canEng()) { DS.toast($t("เฉพาะ Engineer ขึ้นไป"), "info"); return; }
-    const own = st.devices[0], rawName = $("qi-name").value.trim(), id = own ? own.gateway_id : B.deviceIdOf(rawName || B.nextDeviceId());
+    const own = device(), rawName = $("qi-name").value.trim(), id = own ? own.gateway_id : B.deviceIdOf(rawName || B.nextDeviceId());
     if (own && !(await DS.confirm({ title: $t`ออกโทเคนใหม่ให้ ${id}?`, body: $t("โทเคนเดิมของบอร์ดนี้จะหยุดทำงานทันที"), okText: $t("ออกโทเคน"), danger: true }))) return;
     if (!own && !(await DS.confirm({ title: $t`ออกโทเคนให้ ${id}`, body: $t("โทเคนแสดงครั้งเดียว เก็บไว้ใส่ในบอร์ด"), okText: $t("ออกโทเคน") }))) return;
     const btn = $("qi-key-btn");
@@ -213,6 +245,7 @@
     try {
       let mid = machineId();
       if (!mid) mid = await window.Board.keep(st.boardId);
+      if (window.Shell?.machine && window.Shell.machine.protocol !== "direct") throw new Error($t`โปรเจกต์นี้ใช้ ${window.Shell.machine.plc_model} · สร้างโปรเจกต์ใหม่สำหรับบอร์ดนี้`);
       const { data, error } = await window.Project.sb.rpc("create_device_token", { p_device_id: id, p_machine_id: mid, p_label: rawName || "ESP32 AiotNode" });
       if (error) { DS.toast($t("สร้างโทเคนไม่สำเร็จ: ") + error.message, "error", 8000); return; }
       const box = $("qi-key-box");
@@ -223,7 +256,7 @@
       box.querySelector("button").addEventListener("click", async () => { try { await navigator.clipboard.writeText(f.value); DS.toast($t("คัดลอกแล้ว"), "ok"); } catch { f.select(); } });
       await B.loadDevices();
       drawInstall();
-    } finally { btn.disabled = false; }
+    } catch (e) { fail(e.message); } finally { btn.disabled = false; }
   });
   $("wz-code-go").addEventListener("click", () => { location.hash = "#code"; });
   $("bd-go-install").addEventListener("click", () => go("install"));
@@ -234,23 +267,25 @@
     const m = window.Shell?.machine, plc = m && m.protocol !== "direct";
     for (const b of document.querySelectorAll("[data-bd-kind]")) b.hidden = !!m && (b.dataset.bdKind === "plc") !== plc;
     for (const a of document.querySelectorAll("[data-need-setup]")) { const off = !st.setup || (a.hasAttribute("data-board-only") && !board()); if (a.hidden !== off) { a.hidden = off; moved = true; } }
-    $("io-tab-pins").hidden = !board() || st.kind === "plc";
+    $("io-tab-pins").parentElement.hidden = !board() || !["pins", "io"].includes(tab.dataset.view);       // two views of the same menu entry; a PLC has the table only
     if (moved) window.dispatchEvent(new Event("shell:nav"));
   }
   B.onChange(() => { gates(); if (tab.dataset.view === "pins" && !tab.hidden && !board()) location.replace("#io"); draw(); });
   for (const b of document.querySelectorAll("[data-bd-kind]")) b.addEventListener("click", () => { gates(); draw(); });
   const fresh = () => setTimeout(() => {
-    if (showing()) W.step = has() ? "install" : "board";
+    if (showing()) W.step = W.change ? "board" : has() ? "install" : "board";
     gates(); draw(); poll();
   }, 0);
   window.addEventListener("plc:context", fresh);
   window.addEventListener("plc:empty", fresh);
-  window.addEventListener("plc:logout", () => { forget(); Object.assign(W, { step: "board", picked: false, done: {}, gw: null, state: {} }); });
+  window.addEventListener("plc:logout", () => { forget(); Object.assign(W, { step: "board", change: false, choice: null, want: null, picked: false, done: {}, gw: null, state: {} }); });
   window.addEventListener("shell:page", (e) => {
     const key = e.detail.key;
     if (key !== "setup") {
       if (tab.dataset.view === "setup" && W.picked && !st.kind && !window.Shell?.machine) keepBoard();      // a board was chosen, then the page was left by the menu
       W.picked = false;
+      if (W.change) { W.change = false; W.choice = null; W.step = "install"; st.kind = null; B.pickUnit(st.mode === "plc" ? st.plcId : st.boardId); }
+      W.want = null;
       forget();
     }
     if (!VIEWS.includes(key)) return;
@@ -258,7 +293,8 @@
     if (key !== "setup" && st.kind) { st.kind = null; B.pickUnit(st.mode === "plc" ? st.plcId : st.boardId); }       // a kind was looked at but nothing taken
     if (key === "pins" && !board()) { e.stopImmediatePropagation(); location.replace("#io"); return; }
     tab.dataset.view = key;
-    for (const [id, k] of [["io-tab-pins", "pins"], ["io-tab-table", "io"], ["io-tab-draw", "builder"], ["io-tab-code", "code"]]) $(id).setAttribute("aria-current", String(k === key));
+    gates();
+    for (const [id, k] of [["io-tab-pins", "pins"], ["io-tab-table", "io"]]) $(id).setAttribute("aria-current", String(k === key));
     if (key === "setup") fresh();
   }, true);
   // the menu of the diagram closes after a choice, a click elsewhere or Esc
@@ -267,5 +303,5 @@
   document.addEventListener("pointerdown", (e) => { if (more.open && !more.contains(e.target)) more.open = false; });
   more.addEventListener("keydown", (e) => { if (e.key === "Escape" && more.open) { e.stopPropagation(); more.open = false; more.querySelector("summary").focus(); } });
   gates();
-  window.Setup = { go, get step() { return W.step; } };
+  window.Setup = { go, change, get step() { return W.step; } };
 })();

@@ -443,3 +443,4 @@ button.ds-brand { border: 0; background: none; color: inherit; font: inherit; te
 .wz-steps button.wz-step { border: 0; background: none; text-align: left; cursor: pointer; } .wz-steps button.wz-step:hover span { text-decoration: underline; }
 .wz-dialog [hidden] { display: none !important; } .wz-dialog .wz-msg { flex: 1 0 100%; margin: 0; padding: 0; font-size: var(--ds-fs-sm); color: var(--ds-danger, #b42318); } .wz-dialog .wz-msg:empty { display: none; }
 dialog:modal { overscroll-behavior: contain; } dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+.wz-install [data-usb][hidden], .ds-nav-label[hidden], #tab-builder .bd-mode-tabs[hidden] { display: none !important; }

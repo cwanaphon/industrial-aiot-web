@@ -10,7 +10,6 @@
   const $ = (id) => document.getElementById(id);
   const { esc } = window.PlcW;
   const U = { sb: null, machines: [], gateways: [], shared: null, sharedKnown: false };
-  const GW_RE = /^[a-z0-9][a-z0-9_-]{2,31}$/;
   const MATRIX = [
     [$t("ดูภาพรวม บอร์ด Alarm Trend แดชบอร์ดของฉัน"), "viewer"],
     [$t("ดู Gateway & การสื่อสาร และขา PLC (อ่านอย่างเดียว)"), "viewer"],
@@ -28,22 +27,21 @@
 
   const onContext = (e) => {
     Object.assign(U, { sb: e.detail.sb, machines: e.detail.machines || [] });
-    $("gk-machine").innerHTML = U.machines.map((m) => `<option value="${esc(m.machine_id)}">${esc(m.machine_id)} — ${esc(m.machine_name)}</option>`).join("");
-    if (window.__plcPage === "users") show();
+    if (window.__plcPage === "users") show(); else if (window.__plcPage === "system") system();
   };
   window.addEventListener("plc:context", onContext);
   window.addEventListener("plc:empty", onContext);
   const shown = () => (window.Role.owner ? "owner" : window.Role.role);
   window.addEventListener("plc:role", () => { waiting(window.Role.account?.waiting); $("user-role").textContent = window.Role.SHORT[shown()]; if (window.__plcPage === "users") show(); });
-  window.addEventListener("plc:tab", (e) => { if (e.detail === "users") show(); else hideKey(); });
-  window.addEventListener("plc:logout", () => { hideKey(); waiting(0); $("us-acc").hidden = true; $("us-acc-table").tBodies[0].innerHTML = ""; U.sb = null; });
+  window.addEventListener("plc:tab", (e) => { if (e.detail === "users") show(); else if (e.detail === "system") system(); });
+  async function system() { if (!U.sb) return; await window.Role.load(U.sb); if (window.Role.can("gateways")) loadShared(); }
+  window.addEventListener("plc:logout", () => { waiting(0); $("us-acc").hidden = true; $("us-acc-table").tBodies[0].innerHTML = ""; U.sb = null; });
 
   async function show() {
     if (!U.sb) return;
     await window.Role.load(U.sb);
     renderMatrix();
     window.Role.apply($("tab-users"));
-    if (window.Role.can("gateways")) loadGateways();
     $("us-acc").hidden = window.Role.account?.status !== "owner";
     if (!$("us-acc").hidden) loadAccounts();
   }
@@ -103,27 +101,9 @@
     $("us-grant").reset();
   });
 
-  // ---------------- gateway keys (admin) ----------------
-  const when = (iso) => (iso ? new Date(iso).toLocaleString(I18n.locale, { hour12: false, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-");
-  async function loadGateways() {
-    const [g, s] = await Promise.all([
-      (window.Project?.id ? (q) => q.eq("project_id", window.Project.id) : (q) => q)(U.sb.from("gateways").select("gateway_id, machine_id, label, enabled, created_at, key_set_at, last_seen_at")).order("gateway_id"),
-      U.sb.from("app_settings").select("*").eq("id", 1).maybeSingle(),
-    ]);
-    const body = $("gk-table").tBodies[0];
-    if (g.error) { body.innerHTML = $t`<tr><td colspan="7"><div class="ds-empty">อ่านรายการ Gateway ไม่ได้: ${esc(g.error.message)} (ต้องรัน migration v2 ก่อน)</div></td></tr>`; }
-    else {
-      U.gateways = g.data || [];
-      body.innerHTML = U.gateways.length ? U.gateways.map((x) => {
-        const online = x.last_seen_at && Date.now() - new Date(x.last_seen_at).getTime() < 60000;
-        return $t`<tr class="${x.enabled ? "" : "is-off"}">
-          <td class="mono">${esc(x.gateway_id)}</td><td class="mono">${esc(x.machine_id)}</td><td>${esc(x.label || "-")}</td>
-          <td>${x.enabled ? (online ? $t`<span class="ds-state run">ส่งข้อมูลอยู่</span>` : $t`<span class="ds-state idle">เปิดใช้</span>`) : $t`<span class="ds-state stop">ปิดใช้</span>`}</td>
-          <td class="num">${when(x.last_seen_at)}</td><td class="num">${when(x.key_set_at || x.created_at)}</td>
-          <td class="ds-row-actions"><button class="ds-btn sm" type="button" data-rotate="${esc(x.gateway_id)}">หมุนคีย์</button>
-            <button class="ds-btn sm ghost" type="button" data-enable="${esc(x.gateway_id)}" data-to="${x.enabled ? "0" : "1"}">${x.enabled ? $t("ปิดการใช้งาน") : $t("เปิดการใช้งาน")}</button></td></tr>`;
-      }).join("") : $t`<tr><td colspan="7"><div class="ds-empty">ยังไม่มีคีย์ของ Gateway</div></td></tr>`;
-    }
+  // ---------------- the shared key from before every gateway had its own (page System) ----------------
+  async function loadShared() {
+    const s = await U.sb.from("app_settings").select("*").eq("id", 1).maybeSingle();
     U.sharedKnown = !s.error && s.data && "allow_shared_key" in s.data;
     U.shared = U.sharedKnown ? s.data.allow_shared_key !== false : null;
     $("gk-shared").innerHTML = !U.sharedKnown ? $t("สถานะคีย์รวมเดิม (allow_shared_key) ยังอ่านไม่ได้ — ต้องรัน migration v2 ก่อน")
@@ -132,51 +112,6 @@
          ${window.Role.owner ? `<button class="ds-btn sm" type="button" id="gk-shared-btn" style="margin-left:auto">${U.shared ? $t("เลิกรับคีย์รวม") : $t("กลับมารับคีย์รวม")}</button>` : ""}`;
   }
 
-  $("gk-new").addEventListener("click", () => {
-    $("gk-form").hidden = false;
-    $("gk-machine").value = $("f-machine").value || U.machines[0]?.machine_id || "";
-    $("gk-id").focus();
-  });
-  $("gk-cancel").addEventListener("click", () => { $("gk-form").hidden = true; $("gk-form").reset(); setIdError(""); });
-  function setIdError(t) { $("gk-id").setAttribute("aria-invalid", t ? "true" : "false"); $("gk-id-err").textContent = t; }
-
-  async function createKey(id, machine, label, rotate) {
-    const ok = await DS.confirm(rotate
-      ? { title: $t`หมุนคีย์ของ ${id}?`, body: $t("คีย์เดิมใช้ไม่ได้ทันที"),
-          changes: [{ label: $t("คีย์"), from: $t("คีย์เดิม"), to: $t("คีย์ใหม่") }], okText: $t("หมุนคีย์"), danger: true }
-      : { title: $t`สร้างคีย์ของ Gateway ${id}`, body: $t("คีย์แสดงครั้งเดียว"),
-          changes: [{ label: $t("บอร์ด"), from: "-", to: machine }], okText: $t("สร้างคีย์") });
-    if (!ok) return;
-    const { data, error } = await U.sb.rpc("create_gateway_key", { p_gateway_id: id, p_machine_id: machine, p_label: label || null });
-    if (error) { DS.toast($t("สร้างคีย์ไม่สำเร็จ: ") + error.message, "error", 8000); return; }
-    showKey(id, String(data || ""));
-    $("gk-form").hidden = true; $("gk-form").reset();
-    loadGateways();
-  }
-  $("gk-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const id = $("gk-id").value.trim().toLowerCase();
-    if (!GW_RE.test(id)) { setIdError($t("ใช้ a-z 0-9 - _ ยาว 3–32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข")); $("gk-id").focus(); return; }
-    const exists = U.gateways.find((g) => g.gateway_id === id);
-    if (exists && exists.machine_id !== $("gk-machine").value) { setIdError($t`มี ${id} แล้ว (บอร์ด ${exists.machine_id}) · ใช้รหัสอื่น หรือกด หมุนคีย์ ในตาราง`); return; }
-    setIdError("");
-    createKey(id, $("gk-machine").value, $("gk-label").value.trim(), !!exists);
-  });
-  $("gk-table").addEventListener("click", async (e) => {
-    const r = e.target.closest("[data-rotate]");
-    if (r) { const g = U.gateways.find((x) => x.gateway_id === r.dataset.rotate); if (g) createKey(g.gateway_id, g.machine_id, g.label, true); return; }
-    const b = e.target.closest("[data-enable]");
-    if (!b) return;
-    const to = b.dataset.to === "1", id = b.dataset.enable;
-    const ok = await DS.confirm({ title: $t`${to ? $t("เปิด") : $t("ปิด")}ใช้ Gateway ${id}?`,
-      body: to ? $t("บอร์ดจะส่งข้อมูลได้อีกครั้งด้วยคีย์เดิม") : $t("ข้อมูลจากบอร์ดนี้จะถูกปฏิเสธทันที"),
-      changes: [{ label: id, from: to ? $t("ปิดใช้") : $t("เปิดใช้"), to: to ? $t("เปิดใช้") : $t("ปิดใช้") }], okText: to ? $t("เปิดใช้") : $t("ปิดใช้"), danger: !to });
-    if (!ok) return;
-    const { error } = await U.sb.rpc("set_gateway_enabled", { p_gateway_id: id, p_enabled: to });
-    if (error) { DS.toast($t("เปลี่ยนไม่สำเร็จ: ") + error.message, "error", 7000); return; }
-    DS.toast($t`${to ? $t("เปิด") : $t("ปิด")}ใช้ ${id} แล้ว`, "ok");
-    loadGateways();
-  });
   $("gk-shared").addEventListener("click", async (e) => {
     if (e.target.id !== "gk-shared-btn" || !U.sharedKnown) return;
     const to = !U.shared;
@@ -189,30 +124,6 @@
       .then((r) => ({ error: window.Role.rowsError(r, "gateways") }));
     if (error) { DS.toast($t("บันทึกไม่สำเร็จ: ") + error.message, "error", 7000); return; }
     DS.toast(to ? $t("กลับมารับคีย์รวมแล้ว") : $t("เลิกรับคีย์รวมแล้ว"), "ok");
-    loadGateways();
+    loadShared();
   });
-
-  // ---------------- the plain key, once ----------------
-  function showKey(id, key) {
-    const box = $("gk-once");
-    box.hidden = false;
-    box.innerHTML = $t`<div class="ds-key-once" role="alert">
-      <h3 class="ds-sub">คีย์ของ <code>${esc(id)}</code> — แสดงครั้งเดียว</h3>
-      <div class="ds-input-unit"><input class="ds-input ds-key-input" id="gk-key" readonly aria-label="คีย์ของ Gateway ${esc(id)}">
-        <button class="ds-btn primary" type="button" id="gk-copy">คัดลอก</button></div>
-      <ol class="ds-list">
-        <li>Serial Monitor 115200: <code>set gwid ${esc(id)}</code></li>
-        <li><code>set key …</code> · Bridge: <code>GATEWAY_ID</code> · <code>DEVICE_KEY</code></li>
-      </ol>
-      <div><button class="ds-btn" type="button" id="gk-hide">คัดลอกแล้ว ซ่อนคีย์</button></div></div>`;
-    $("gk-key").value = key;                                     // value property, never in HTML
-    $("gk-copy").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(key); }
-      catch (_) { $("gk-key").select(); document.execCommand("copy"); }
-      DS.toast($t("คัดลอกคีย์แล้ว"), "ok");
-    });
-    $("gk-hide").addEventListener("click", hideKey);
-    $("gk-copy").focus();
-  }
-  function hideKey() { const b = $("gk-once"); if (b) { b.innerHTML = ""; b.hidden = true; } }
 })();

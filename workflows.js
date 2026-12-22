@@ -250,6 +250,8 @@
   }
 
   function syncActionFields() {
+    const has = { node_output: S.machines.some((m) => m.protocol === "direct"), plc_command: S.machines.some((m) => m.protocol !== "direct") };
+    for (const o of $("wf-act-kind").options) if (o.value in has) o.hidden = o.disabled = !has[o.value] && !o.selected;      // an old rule keeps what it has
     const k = $("wf-act-kind").value;
     $("wf-act-notify-wrap").hidden = k !== "notify";
     $("wf-act-alarm-wrap").hidden = k !== "alarm";
