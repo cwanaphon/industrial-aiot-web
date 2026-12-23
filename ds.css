@@ -351,7 +351,7 @@
 /* =============================================================================
    Shell extras (web/index.html) + bridge: old styles.css components follow the ds tokens
    ============================================================================= */
-.ds { --bg: var(--ds-bg); --surface-1: var(--ds-surface); --surface-2: var(--ds-surface-2); --border: var(--ds-border);
+.ds { --bg: var(--ds-bg); --surface-1: var(--ds-surface); --surface: var(--ds-surface); --surface-2: var(--ds-surface-2); --border: var(--ds-border);
   --grid: var(--ds-border); --text-primary: var(--ds-text); --text-secondary: var(--ds-text-2); --accent: var(--ds-accent);
   --radius: var(--ds-radius-panel); --neutral: var(--ds-text-3); --lamp-off: var(--ds-surface-2);
   --good-ink: var(--ds-ok-ink); --warning-ink: var(--ds-p3-ink); --serious-ink: var(--ds-p2-ink); --critical-ink: var(--ds-p1-ink);
@@ -654,8 +654,14 @@
 @media (max-width: 1100px) { .ds-grid.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .ds-grid.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rp-tools { flex-wrap: wrap; justify-content: flex-end; }
-#rp-meta { margin-left: var(--ds-2); }
+.rp-range { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ds-2); min-width: 0; }
+.rp-range[hidden] { display: none; }
+.rp-range .ds-input { width: auto; min-width: 0; max-width: 100%; }
+@media (max-width: 700px) { .rp-range > span { display: none; } }
+#rp-meta { margin-left: var(--ds-2); white-space: normal; }
 .rp-table td .ds-hint { margin-top: 1px; }
+.rp-table .ds-tag, .rp-table .num { white-space: nowrap; }
+.rp-table :is(th, td):not(:first-child, :last-child) { padding-inline: 6px; }
 .au-filter { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
 .au-go { align-content: end; }
 .au-row { cursor: pointer; }

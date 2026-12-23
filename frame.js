@@ -379,8 +379,8 @@
     drawTabs();
   }
   function closeAllTabs() {
-    pref.tabs = [{ id: "machine", hash: "#machine/overview" }];
-    if (page() !== "machine/overview") go("#machine/overview");
+    pref.tabs = [{ id: "dash", hash: "#dash" }];
+    if (page() !== "dash") go("#dash");
     drawTabs();
   }
   function step(d) { const i = pref.tabs.findIndex((t) => t.id === current()); openTab(pref.tabs[(i + d + pref.tabs.length) % pref.tabs.length].id); }
@@ -514,7 +514,7 @@
 
   // ---------------- following the rest of the page ----------------
   window.addEventListener("shell:page", (e) => {
-    const { nav } = e.detail, t = pref.tabs.find((x) => x.id === nav), hash = (location.hash || "#machine/overview").split("?")[0];
+    const { nav } = e.detail, t = pref.tabs.find((x) => x.id === nav), hash = (location.hash || "#dash").split("?")[0];
     const h = PAGES[pageOf(hash)]?.nav === nav ? hash : "#" + e.detail.key;       // an unknown address shows the overview
     if (t) t.hash = h; else pref.tabs.splice(pref.tabs.findIndex((x) => x.id === last) + 1 || pref.tabs.length, 0, { id: nav, hash: h });
     last = nav;

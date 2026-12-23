@@ -8,7 +8,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id), { esc } = window.DS;
-  const OPEN = "plc.open", HOME = "#machine/overview", RANK = { viewer: 1, operator: 2, engineer: 3, admin: 4 }, ROLE = { viewer: $t("ผู้ชม"), operator: "Operator", engineer: "Engineer", admin: "Admin" };
+  const OPEN = "plc.open", HOME = "#dash", RANK = { viewer: 1, operator: 2, engineer: 3, admin: 4 }, ROLE = { viewer: $t("ผู้ชม"), operator: "Operator", engineer: "Engineer", admin: "Admin" };
   const H = { sb: null, type: "", info: new Map(), images: new Map(), boards: new Map(), done: null, busy: false, loading: null };
   const list = () => window.Project.list || [];
   const can = (p, min) => (RANK[p.role] || 0) >= RANK[min];
@@ -319,7 +319,7 @@
     sessionStorage.setItem(OPEN, "1");
     H.gone = false;
     show(false);
-    if ((location.hash || HOME) !== page) location.hash = page;
+    if (location.hash !== page) location.hash = page;
     if (H.done) { const f = H.done; H.done = null; f(); } else window.dispatchEvent(new CustomEvent("plc:machines-changed", { detail: {} }));
     return true;
   }
@@ -333,7 +333,7 @@
   function gate(sb) {
     H.sb = sb;
     window.Profile?.load(sb);
-    const deep = location.hash.length > 1 && ![HOME, "#plant"].includes(location.hash);
+    const deep = location.hash.length > 1 && ![HOME, "#machine/overview", "#plant"].includes(location.hash);
     if (!window.Project.enabled || (list().length && (sessionStorage.getItem(OPEN) || deep))) return Promise.resolve();
     return new Promise((ok) => { H.done = ok; open(); });
   }

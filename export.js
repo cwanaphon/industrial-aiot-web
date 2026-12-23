@@ -1,14 +1,14 @@
 /* Export window (Ctrl+E): the user chooses the data, machines, values, time range, interval, layout and file format.
  *   Export.open({ kind, machines, keys, minutes, from, to, source })   every export button of the site opens it with its own choice
  * Data is read with the account's own rights (RLS): telemetry (every record), telemetry_1m (from 1 minute up), anomalies,
- * dashboard_summary, and the design that is open. The file is made in the browser (export_file.js); nothing is sent anywhere.
+ * report_summary, and the design that is open. The file is made in the browser (export_file.js); nothing is sent anywhere.
  */
 window.Export = (() => {
   "use strict";
   const { esc } = DS, F = window.ExportFile, KEY = "plc.export", PAGE = 1000, MAX_ROWS = 200000;
 
   // ---------------- values that can be chosen ----------------
-  const KINDS = [["values", $t("ค่าจากบอร์ด")], ["alarms", "Alarm"], ["report", $t("สรุปรายบอร์ด")], ["io", $t("ผังการต่อขา")]];
+  const KINDS = [["values", $t("ค่าจากบอร์ด")], ["alarms", "Alarm"], ["report", $t("สรุปรายบอร์ด")], ["shift", $t("สรุปรายกะ")], ["io", $t("ผังการต่อขา")]];
   /** columns every machine has, besides its own tags: key, name, unit, how an interval is summed up (else as chosen) */
   const FIXED = [["machine_status", $t("สถานะบอร์ด"), "", "last"], ["good_count", $t("ชิ้นงานดี"), "", "last"], ["ng_count", $t("ชิ้นงานเสีย"), "", "last"], ["cycle_time_ms", $t("รอบเวลา"), "ms"],
     ["alarm_code", $t("รหัส Alarm"), "", "max"], ["motor_current_a", $t("กระแสมอเตอร์"), "A"], ["power_watt", $t("กำลังไฟ"), "W"], ["motor_temp_c", $t("อุณหภูมิมอเตอร์"), "°C"]];
@@ -20,6 +20,7 @@ window.Export = (() => {
     ["alarm_h", $t("Alarm (ชม.)"), (s) => hours(s.time_s?.alarm)], ["stop_h", $t("หยุด (ชม.)"), (s) => hours(s.time_s?.stop)],
     ["oee", "OEE %", (s) => s.oee?.oee_pct], ["a", "A %", (s) => s.oee?.availability_pct], ["p", "P %", (s) => s.oee?.performance_pct], ["q", "Q %", (s) => s.oee?.quality_pct],
     ["good", $t("ดี"), (s) => s.oee?.good], ["ng", $t("เสีย"), (s) => s.oee?.ng], ["kwh", "kWh", (s) => s.energy?.energy_kwh], ["cost", $t("ค่าไฟ (บาท)"), (s) => s.energy?.cost_thb], ["co2", "kgCO₂e", (s) => s.energy?.co2_kg]];
+  const SHIFT = [["shift", $t("กะ"), (s) => s.name], ["from", $t("เริ่ม"), (s) => new Date(s.from)], ["to", $t("จบ"), (s) => new Date(s.to)], ...REPORT.slice(1), ["alarms", "Alarm", (s) => s.alarms]];
   const IO = [["device", $t("อุปกรณ์")], ["name", $t("ชื่อ")], ["key", $t("คีย์")], ["pin", $t("ขาของอุปกรณ์")], ["to", $t("ต่อกับ")], ["gpio", "GPIO"]];
   const STEPS = [[0, $t("ทุกค่าที่บันทึก")], [60, $t`${1} นาที`], [300, $t`${5} นาที`], [900, $t`${15} นาที`], [3600, $t`${1} ชั่วโมง`], [28800, $t`${8} ชั่วโมง`], [86400, $t`${1} วัน`]];
   const RANGES = [[60, $t`${1} ชั่วโมง`], [480, $t`${8} ชั่วโมง`], [1440, $t`${24} ชั่วโมง`], [10080, $t`${7} วัน`], [43200, $t`${30} วัน`], ["custom", $t("กำหนดเอง")]];
@@ -136,12 +137,12 @@ window.Export = (() => {
       }, (page) => { for (const r of page) rows.push(cols.map(([k]) => (k === "detected_at" ? new Date(r[k]) : r[k]))); say(rows.length); }, stop);
       return { head: titles(cols), keys: cols.map(([k]) => k), rows, cut };
     }
-    if (o.kind === "report") {
-      const cols = pick(REPORT), minutes = Math.round((o.to - o.from) / 60000), list = o.all.filter((m) => o.machines.includes(m.machine_id));
-      const sums = await Promise.all(list.map((m) => sb.rpc("dashboard_summary", { p_machine_id: m.machine_id, p_minutes: minutes, p_source: o.source || null })));
+    if (o.kind === "report" || o.kind === "shift") {
+      const cols = pick(o.kind === "shift" ? SHIFT : REPORT), list = o.all.filter((m) => o.machines.includes(m.machine_id));
+      const sums = await Promise.all(list.map((m) => sb.rpc("report_summary", { p_machine_id: m.machine_id, p_from: o.from.toISOString(), p_to: o.to.toISOString(), p_source: o.source || null })));
       const bad = sums.find((s) => s.error);
       if (bad) throw bad.error;
-      return { head: titles([["machine_id", $t("บอร์ด")], ...cols]), keys: ["machine_id", ...cols.map(([k]) => k)], rows: list.map((m, i) => [m.machine_id, ...cols.map(([, , f]) => f(sums[i].data || {}, m) ?? null)]) };
+      return { head: titles([["machine_id", $t("บอร์ด")], ...cols]), keys: ["machine_id", ...cols.map(([k]) => k)], rows: list.flatMap((m, i) => (o.kind === "shift" ? sums[i].data?.shifts || [] : [sums[i].data || {}]).map((s) => [m.machine_id, ...cols.map(([, , f]) => f(s, m) ?? null)])) };
     }
     if (o.kind === "io") { const cols = pick(IO); return { head: titles(cols), keys: cols.map(([k]) => k), rows: wiring(window.Builder).map((r) => cols.map(([k]) => r[k] ?? null)) }; }
     const { out, cut } = await readValues(sb, o, stop, say);
@@ -158,7 +159,7 @@ window.Export = (() => {
 
   async function loadColumns() {
     const list = (src) => src.map(([key, name, unit, how]) => ({ key, name, unit: typeof unit === "string" ? unit : "", how: how || "" }));
-    if (o.kind !== "values") return list({ alarms: ALARM, report: REPORT, io: IO }[o.kind]);
+    if (o.kind !== "values") return list({ alarms: ALARM, report: REPORT, shift: SHIFT, io: IO }[o.kind]);
     const sb = window.Project?.sb, tags = new Map();
     if (sb && o.machines.length) {
       const { data, error } = await sb.from("plc_tags").select("*").in("machine_id", o.machines).order("sort_order");
@@ -190,8 +191,6 @@ window.Export = (() => {
     const why = problem(settings()), values = o.kind === "values", io = o.kind === "io", csv = o.format === "csv";
     const shown = { machines: !io, range: !io, custom: !io && o.range === "custom", step: values, agg: values && +o.step, source: !io, layout: values, sep: csv, dec: csv, time: !io && o.kind !== "report", digits: values };
     for (const [f, v] of Object.entries(shown)) q(`[data-f="${f}"]`).hidden = !v;
-    const custom = q('[name="range"] option[value="custom"]');
-    custom.hidden = custom.disabled = o.kind === "report";     // the summary always ends now
     q("#ex-go").disabled = q("#ex-look").disabled = !!why || !!d.dataset.busy;
     q("#ex-why").textContent = why;
   }
@@ -295,7 +294,6 @@ window.Export = (() => {
     if (t.id === "ex-preset") { const name = t.value; if (name) { adopt(presets()[name]); run++; await render(); } if (d) drawPresets(name); return; }
     if (!t.name) return;
     o[t.name] = t.type === "checkbox" ? [...d.querySelectorAll(`[name="${t.name}"]:checked`)].map((c) => c.value) : t.value;
-    if (t.name === "kind" && o.kind === "report" && o.range === "custom") q('[name="range"]').value = o.range = "1440";
     if (o.range === "custom" && !o.from) { lastDay(); q('[name="from"]').value = o.from; q('[name="to"]').value = o.to; }
     q("#ex-view").hidden = true;
     run++; delete d.dataset.busy;

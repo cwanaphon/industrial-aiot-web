@@ -433,9 +433,9 @@ td .sim-src, .dw-web { display: inline-block; padding: 0 5px; border: 1px solid 
 .sim-rung.on { border-color: var(--good); color: var(--good-ink, var(--good)); }
 .sim-rung.on i { background: var(--good); }
 .sim-drv { display: inline-block; padding: 0 4px; border: 1px solid var(--ds-border-strong); border-radius: 3px; font-size: 10px; color: var(--ds-text-2); vertical-align: middle; }
-.dash-grid-12.editing .dw { cursor: move; } .dash-grid-12.editing .dw.sel { outline: 2px solid var(--ds-ink); outline-offset: -2px; } .dash-grid-12.editing .dw:focus { outline: 2px solid var(--ds-ink); outline-offset: -2px; } .dash-grid-12.editing .dw-body { pointer-events: none; }
-/* edit mode of a dashboard: one row of settings; on a small card only the handle, settings and delete (keys and dragging do the rest) */
-.ds .d-editbar { flex: 1 1 100%; } .ds .d-editbar :is(input, select) { flex: 1 1 115px; width: auto; min-width: 0; max-width: 195px; } .dw { container-type: inline-size; } .dw-tools [hidden] { display: none; } @container (max-width: 190px) { .dw-tools :is([data-act="left"], [data-act="right"], [data-act="wider"]) { display: none; } }
+
+/* edit mode of a dashboard: one row of settings */
+.ds .d-editbar { flex: 1 1 100%; } .ds .d-editbar :is(input, select) { flex: 1 1 175px; width: auto; min-width: 0; max-width: 240px; }
 .ds .bd-form label, .ds .bd-form label > :is(select, input) { min-width: 0; max-width: 100%; }
 .wz-install > .wz-slot { grid-column: 1 / -1; } .wz-install .wz-chosen { margin: 0; } .wz-install #bd-plc-custom-btn { display: none; }
 button.ds-brand { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } button.ds-brand:focus-visible { outline: 2px solid var(--ds-mark); outline-offset: 2px; }

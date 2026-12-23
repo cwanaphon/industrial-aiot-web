@@ -49,7 +49,7 @@
     if (window.DashEdit?.editing && !(await DS.confirm({ title: $t("ทิ้งการแก้ไข?"), body: $t("ยังไม่ได้บันทึกการแก้ไขบนหน้านี้"), okText: $t("เปลี่ยนโปรเจกต์"), danger: true }))) return false;
     localStorage.setItem(KEY, id);
     sessionStorage.setItem("plc.open", "1");
-    if (page || /^#(dash|machine)\//.test(location.hash)) history.replaceState(null, "", page || "#machine/overview");       // a dashboard of the project that is left
+    if (page || /^#(dash|machine)\//.test(location.hash)) history.replaceState(null, "", page || "#dash");       // a dashboard of the project that is left
     window.Project.again();
     return true;
   }

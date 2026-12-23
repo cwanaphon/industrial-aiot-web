@@ -10,26 +10,10 @@ window.DashIo = (() => {
   "use strict";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const OUT = new Set(["led_builtin", "led", "relay", "buzzer"]);      // same parts as control_audit / set_node_output
-  const VIEWS = [
-    ["number", $t("ตัวเลขใหญ่")],
-    ["spark", $t("ตัวเลข + กราฟจิ๋ว")],
-    ["gauge", $t("เกจครึ่งวง")],
-    ["ring", $t("เกจวงแหวน")],
-    ["dial", $t("หน้าปัดเข็ม 270°")],
-    ["bar", $t("แถบแนวนอน")],
-    ["vbar", $t("แท่งระดับแนวดิ่ง")],
-    ["tank", $t("ถังระดับ")],
-    ["thermo", $t("เทอร์โมมิเตอร์")],
-    ["lamp", $t("หลอดไฟสถานะ")],
-    ["badge", $t("ป้ายสถานะข้อความ")],
-    ["chart", $t("กราฟเส้น")],
-    ["area_chart", $t("กราฟพื้นที่")],
-    ["bar_chart", $t("กราฟแท่ง")],
-  ];
   const SIZE = {
-    number: [3, 2], spark: [4, 2], gauge: [3, 3], ring: [3, 3], dial: [3, 3],
-    bar: [4, 2], vbar: [3, 3], tank: [3, 3], thermo: [3, 3],
-    lamp: [2, 2], badge: [3, 2], chart: [6, 3], area_chart: [6, 3], bar_chart: [6, 3],
+    number: [3, 2], meter: [3, 2], spark: [4, 2], goal: [4, 2], badge: [3, 2], gauge: [3, 3], ring: [3, 3], dial: [3, 3],
+    tube: [4, 2], seg: [4, 2], bar: [4, 2], battery: [4, 2], vtube: [3, 3], vbar: [3, 3], tank: [3, 3], silo: [3, 3], thermo: [3, 3],
+    lamp: [2, 2], pilot: [3, 2], tower: [3, 3], equip: [3, 3], chart: [6, 3], area_chart: [6, 3], bar_chart: [6, 3],
     switch: [3, 2], setpoint: [4, 2],
   };
 
@@ -126,7 +110,7 @@ window.DashIo = (() => {
         const opts = [
           ...(r.remote || r.plc || (r.can && mayEng()) ? [["switch", $t("สวิตช์ควบคุม")]] : []),
           ...(r.sp ? [["setpoint", $t("ตั้งค่า Setpoint")]] : []),
-          ...VIEWS.filter(([v]) => !r.bool || ["lamp", "badge", "chart", "number"].includes(v)),
+          ...window.PlcW.VIEWS.filter(([v]) => !r.bool || window.PlcW.BOOL_VIEWS.has(v)),
         ];
         return $t`<div class="dio-row"><label><input type="checkbox" data-io-key="${esc(k)}"${on.has(k) ? " checked" : ""}><b class="${r.side}">${r.side === "in" ? "I" : "O"}</b><span>${esc(r.name)}</span></label><code>${esc(r.addr || r.key)}</code><em>${there.has(k) ? $t("มีแล้ว") : esc(r.unit)}</em><select class="ds-select" data-view="${esc(k)}" aria-label="แบบของ ${esc(r.name)}">${opts.map(([v, t]) => `<option value="${v}"${v === view ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
       }).join("")}</section>`).join("") || `<div class="ds-empty">${groups.some((g) => g.rows.length) ? $t("ไม่พบ") : $t("ยังไม่มี I/O ในโปรเจกต์")}</div>`;

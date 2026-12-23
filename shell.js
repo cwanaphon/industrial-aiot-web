@@ -33,8 +33,8 @@
     "account":          { el: "tab-account",  nav: "account", crumb: SET,    title: $t("บัญชีของฉัน"),       legacy: "account" },
   };
   // addresses from before 20 Dec: the plant page, the control page of the ESP32 boards and the events of one machine are part of other pages now
-  const LEGACY = { "": "machine/overview", plant: "machine/overview", nodectl: "machine/overview", "machine/events": "alarms", overview: "machine/overview", plc: "machine/io", settings: "devices", machine: "machine/overview" };
-  const S = { sb: null, machine: null, machines: [], row: null, alarmChannel: null, page: "machine/overview" };
+  const LEGACY = { "": "dash", plant: "machine/overview", nodectl: "machine/overview", "machine/events": "alarms", overview: "machine/overview", plc: "machine/io", settings: "devices", machine: "machine/overview" };
+  const S = { sb: null, machine: null, machines: [], row: null, alarmChannel: null, page: "dash" };
 
   // ---------------- routing ----------------
   function route() {

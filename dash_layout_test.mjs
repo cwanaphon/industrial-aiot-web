@@ -69,6 +69,34 @@ t("resizeWidget clamps width/height and resolves collisions", () => {
   assert(ac.w === 12 && ac.h === 2, "clamped to [2..12] x [2..12]");
 });
 
+t("cards may lie next to and on top of each other: free placing, half steps, layers", () => {
+  const items = [{ id: "a", page: "p1", x: 0, y: 0, w: 6, h: 4, type: "tag", view: "tank" }, { id: "b", page: "p1", x: 6, y: 0, w: 3, h: 2, type: "text", text_style: "label", text: "T-101" }, { id: "c", page: "p1", x: 6, y: 2, w: 3, h: 2, type: "tag", view: "lamp" }];
+  const free = L.moveWidget(items, "b", 1.5, 0.5, 12, true), by = (l, id) => l.find((w) => w.id === id);
+  assert(by(free, "b").x === 1.5 && by(free, "b").y === 0.5 && by(free, "a").y === 0, "lies on a, a stays");
+  assert(!noOverlap(free) && L.hasLayers(free) && !L.hasLayers(items), "layers are seen");
+  const kept = L.normalize(JSON.parse(JSON.stringify(free)));
+  assert(by(kept, "b").x === 1.5 && by(kept, "b").y === 0.5 && by(kept, "a").y === 0 && by(kept, "b").w === 3, "a stored page opens as it was saved");
+  const on = L.dropOn(items, free, "b");
+  assert(by(on, "b").z === 1 && !by(on, "a").z, "what is dropped on another card lies on top");
+  assert(L.dropOn(on, L.moveWidget(on, "a", 0, 0.5, 12, true), "a").find((w) => w.id === "a").z === undefined, "a card moved under its text stays under it");
+  const back = L.layer(on, "b", "back");
+  assert(by(back, "b").z === -1 && by(L.layer(back, "b", "front"), "b").z === 1, "to back and to front");
+  assert(L.layer(items, "c", "front") === items, "a card that lies on nothing keeps its layer");
+  assert(noOverlap(L.packAllPages(free)), "others make room when that is chosen");
+  assert(by(L.moveWidget(items, "c", 5.74, 1.2, 12, true), "c").x === 5.5 && by(L.moveWidget(items, "c", 99, -3, 12, true), "c").x === 9, "half steps, inside the page");
+  const small = (w) => { const r = L.resizeWidget([{ id: "a", page: "p1", x: 0, y: 0, w: 6, h: 4, ...w }], "a", 0, 0, 12, true)[0]; return `${r.w}x${r.h}`; };
+  assert(small({ type: "text", text_style: "label" }) === "1x0.5" && small({ type: "tag", view: "pilot", card: "plain", head: "off" }) === "1x1" && small({ type: "tag", view: "pilot" }) === "2x2", "only a text or a bare figure may be small");
+});
+
+t("a template never shows the state of a machine from a measured value", () => {
+  const num = { tag_key: "motor_temp_c", name_th: "Motor temperature", data_type: "int16", unit: "°C" }, bit = { tag_key: "run", name_th: "Running", data_type: "bool" };
+  const tpl = { widgets: [{ x: 0, y: 0, w: 2, h: 3, type: "tag", role: "status", match: "status|state", view: "tower", title: "Line signal" }] };
+  const [a] = L.instantiateTemplate(tpl, "m1", [num, bit]), [b] = L.instantiateTemplate(tpl, "m1", [num]), [c] = L.instantiateTemplate(tpl, "m1", [num, bit, { tag_key: "st", name_th: "State", data_type: "int16", role: "status" }]);
+  assert(a.tag === "run" && a.view === "tower" && !a.title, "the tower takes an on/off tag, under the name of that tag");
+  assert(b.tag === "motor_temp_c" && b.view === "number", "without one it is a plain number");
+  assert(c.tag === "st" && c.view === "tower" && c.title === "Line signal", "the status tag comes first");
+});
+
 t("nextSlot finds open space before starting a new row", () => {
   const items = [{ id: "a", page: "p1", x: 0, y: 0, w: 4, h: 3 }];
   const s = L.nextSlot(items, "p1", 4, 3);
@@ -99,8 +127,8 @@ t("parseDashHash handles #dash, #dash/<id>, #dash/<id>?kiosk and non-dash hashes
   assert(!L.parseDashHash("#plant").isDash, "not dash");
 });
 
-t("all 10 multi-industry templates match diverse sensor tags cleanly with zero overlaps", () => {
-  assert(L.BUILTIN_TEMPLATES.length >= 10, "at least 10 industry templates");
+t("all multi-industry templates match diverse sensor tags cleanly with zero overlaps", () => {
+  assert(L.BUILTIN_TEMPLATES.length >= 19, "at least 19 industry templates");
   const tags = [
     { tag_key: "temp_c", name_th: "อุณหภูมิ", unit: "°C", data_type: "float32", enabled: true },
     { tag_key: "humid_pct", name_th: "ความชื้น", unit: "%RH", data_type: "float32", enabled: true },
@@ -128,18 +156,21 @@ t("all 10 multi-industry templates match diverse sensor tags cleanly with zero o
   }
 });
 
-t("PlcW renders all 14 multi-industry views, 3-tier thresholds, state map & icons without NaN/undefined", () => {
-  assert(W.VIEWS.length === 14, "14 tag views");
+t("PlcW renders every view, 3-tier thresholds, state map & icons without NaN/undefined", () => {
+  assert(W.VIEWS.length === 24 && new Set(W.VIEWS.map((v) => v[0])).size === 24, "24 different tag views");
+  assert(W.VIEWS.every(([, label, fam]) => label && ["value", "gauge", "tube", "lamp", "chart"].includes(fam)), "every view has a name and a family");
   assert(Object.keys(W.ICONS).length >= 16, "16+ industry icons");
   const numTag = { tag_key: "temp_c", name_th: "อุณหภูมิ", unit: "°C", data_type: "float32", min_value: 0, max_value: 100, decimals: 1 };
   const boolTag = { tag_key: "pump_on", name_th: "ปั๊มน้ำ", unit: "", data_type: "bool" };
-  for (const [view] of W.VIEWS) {
-    const html = W.tagInner(view === "lamp" ? boolTag : numTag, view === "lamp" ? 1 : 62.5, view, "Test", "w1", {
-      color: "cyan", icon: "temp", warn_high: 60, crit_high: 80, on_label: "เปิดปั๊ม", off_label: "ปิดปั๊ม",
+  for (const [view] of W.VIEWS) for (const tag of W.BOOL_VIEWS.has(view) ? [boolTag, numTag] : [numTag]) for (const v of tag === boolTag ? [0, 1, null] : [62.5, -40, 1e6, 0, null, undefined]) for (const sample of [false, true]) {
+    const html = W.tagInner(tag, v, view, "Test", "w1", {
+      color: "cyan", icon: "temp", warn_high: 60, crit_high: 80, on_label: "เปิดปั๊ม", off_label: "ปิดปั๊ม", symbol: "pump", target: 80, sample,
     });
     assert(html && html.length > 30, view + " rendered html");
-    assert(!/\bNaN\b|undefined/.test(html), view + " has no NaN/undefined: " + html);
+    assert(!/\bNaN\b|undefined|Infinity/.test(html), `${view} of ${v} has no NaN/undefined: ${html}`);
+    assert(!sample || !html.includes("<canvas"), view + " as an example is drawn without a chart object");
   }
+  for (const symbol of Object.keys(W.SYMBOLS)) for (const v of [0, 1]) assert(/<svg[\s\S]*<\/svg>/.test(W.tagInner(boolTag, v, "equip", "", "w1", { symbol })), symbol + " is drawn");
   // 3-tier threshold states
   assert(W.tagState(numTag, 40, { warn_high: 60, crit_high: 80 }) === "ok", "40 is ok");
   assert(W.tagState(numTag, 65, { warn_high: 60, crit_high: 80 }) === "warn_high", "65 is warn_high");
@@ -155,7 +186,31 @@ t("PlcW renders all 14 multi-industry views, 3-tier thresholds, state map & icon
   assert(ring.includes('<progress class="w-ring" value="75"'), "progress ring uses native <progress>");
 });
 
-t("DashIo maps writable PLC numeric tags to setpoint widgets and supports all 14 views", () => {
+t("a card is never smaller than what stands on it", () => {
+  const at = (w) => L.resizeWidget([{ id: "a", page: "p1", x: 0, y: 0, w: 6, h: 4, ...w }], "a", 1, 1)[0];
+  for (const [w, size] of [[{ type: "tag", view: "number" }, "2x2"], [{ type: "tag", view: "chart" }, "3x2"], [{ type: "setpoint" }, "3x2"], [{ type: "setpoint", presets: [1, 2] }, "3x3"], [{ type: "setpoint", sp_style: "fader" }, "2x3"], [{ type: "group" }, "3x2"]]) {
+    const r = at(w);
+    assert(`${r.w}x${r.h}` === size, `${w.type} ${w.view || w.sp_style || ""} smallest is ${size}, got ${r.w}x${r.h}`);
+  }
+  for (const tpl of L.BUILTIN_TEMPLATES) for (const w of tpl.widgets) { const f = L.fitSize(w, w.w, w.h); assert(f.w === w.w && f.h === w.h, `${tpl.id}: ${w.type} ${w.title || ""} is large enough`); }
+});
+
+t("templates name only what they are sure of, and have an example for every widget", () => {
+  const tpl = { id: "x", name: "x", widgets: [{ page: "p1", x: 0, y: 0, w: 3, h: 2, type: "tag", view: "gauge", match: "pressure", title: "Pressure", icon: "gauge" }, { page: "p1", x: 3, y: 0, w: 3, h: 2, type: "tag", view: "lamp", bool: true, match: "door", title: "Door" }] };
+  const [w, ...rest] = L.instantiateTemplate(tpl, "m", [{ tag_key: "zz", name_th: "Other", data_type: "float32", enabled: true }], () => "i");
+  assert(w.tag === "zz" && !w.title && !w.icon, "another tag does not get the title of the template");
+  assert(!rest.length, "an ON/OFF widget without an ON/OFF tag is left out");
+  const [p] = L.instantiateTemplate(tpl, "m", [{ tag_key: "pressure_bar", name_th: "P1", unit: "bar", data_type: "float32", enabled: true }], () => "i");
+  assert(p.title === "Pressure", "a sure match keeps the title");
+  for (const x of L.BUILTIN_TEMPLATES) for (const y of x.widgets) {
+    const s = L.sampleOf(y);
+    assert(s.tag.max_value > s.tag.min_value && s.value >= s.tag.min_value && s.value <= s.tag.max_value, `${x.id}: sample inside its range`);
+    if (y.type === "tag") assert(!/\bNaN\b|undefined/.test(W.tagInner(s.tag, s.value, y.view, y.title, "s", { ...y, sample: true })), `${x.id}: ${y.title} example`);
+  }
+  assert(!/emergency|e-stop|ฉุกเฉิน/i.test(JSON.stringify(L.BUILTIN_TEMPLATES)), "no emergency stop on a dashboard");
+});
+
+t("DashIo maps writable PLC numeric tags to setpoint widgets and has a size for every view", () => {
   const machines = [{ machine_id: "plc01", machine_name: "Boiler PLC", protocol: "slmp", plc_model: "FX5U" }];
   const tags = [
     { machine_id: "plc01", tag_key: "sp_temp", name_th: "ตั้งอุณหภูมิ", unit: "°C", device: "D1000", data_type: "int16", writable: true, enabled: true },
@@ -172,6 +227,7 @@ t("DashIo maps writable PLC numeric tags to setpoint widgets and supports all 14
   assert(spW.type === "setpoint" && spW.tag === "sp_temp" && spW.unit === "°C", "setpoint widget shape");
   const dialW = IO.widgetOf("plc01", groups[0].rows.find((r) => r.key === "tank_lvl"), "dial");
   assert(dialW.type === "tag" && dialW.view === "dial" && dialW.w === 3 && dialW.h === 3, "dial widget shape");
+  for (const [view] of W.VIEWS) assert(IO.SIZE[view]?.length === 2, view + " has a size");
 });
 
 console.log(`\ndash_layout: ${passed} passed`);

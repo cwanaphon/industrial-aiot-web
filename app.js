@@ -221,7 +221,7 @@
     if (error) { console.error(error); return; }
     const o = data.oee || {}, e = data.energy || {}, t = data.time_s || {};
     $("k-oee").innerHTML = pct(o.oee_pct);
-    $("k-window").textContent = $t`${$("f-window").selectedOptions[0].text} · ${Number(data.samples || 0).toLocaleString(I18n.locale)} จุดข้อมูล${data.shift?.used ? $t` · OEE เฉพาะในกะ (${fmt((data.shift.planned_s || 0) / 3600, 1)} ชม.)` : ""}`;
+    $("k-window").textContent = $t`${$("f-window").selectedOptions[0].text} · ${Number(data.samples || 0).toLocaleString(I18n.locale)} จุดข้อมูล${data.shift?.used ? $t` · OEE เฉพาะในกะ (${fmt((data.shift.planned_s || 0) / 3600, 1)} ชม.)` : ""}${data.rollup ? $t(" · รวมค่าสรุปรายนาที") : ""}`;
     $("k-a").innerHTML = pct(o.availability_pct);
     $("k-a-sub").textContent = $t`เดิน ${fmt((t.run || 0) / 60, 1)} / ว่าง ${fmt((t.idle || 0) / 60, 1)} / Alarm ${fmt((t.alarm || 0) / 60, 1)}${data.shift?.used ? $t` / หยุด ${fmt((t.stop || 0) / 60, 1)}` : ""} นาที`;
     $("k-p").innerHTML = pct(o.performance_pct);
