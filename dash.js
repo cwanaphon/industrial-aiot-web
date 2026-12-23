@@ -50,7 +50,7 @@
     editing: false, draft: null, sel: null, clip: null, undo: [], redo: [], snap: null,
     ed: null, pv: null, series: new Map(),                  // ed: the widget in the editor · pv: the sample data while an example is drawn
     pageId: "p1", kiosk: false, rotTimer: 0,
-    tags: {}, latest: {}, history: {}, summary: {}, events: {}, devices: {}, charts: {}, channel: null, liveAt: 0,
+    tags: {}, latest: {}, history: {}, summary: {}, events: {}, devices: {}, charts: {}, channel: null, liveAt: 0, liveFor: "",
   };
 
   const curDash = () => (D.editing ? D.draft : D.current);
@@ -140,6 +140,7 @@
     }
   });
   setInterval(() => { if (isVisible() && D.ready) { refreshData(); renderAges(); } }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && D.ready && isVisible()) keepLive(); });
   window.addEventListener("plc:sim", (e) => { if (isVisible() && D.ready && e.detail.machine) updateGrid(e.detail.machine); });
   setInterval(() => {
     if (!isVisible()) return;
@@ -837,11 +838,13 @@
   }
 
   const boardOf = (w) => { const l = D.devices[w.machine] || []; return l.find((x) => x.gateway_id === w.device) || l[0]; };
-  function keepLive(force) {
-    if (D.kiosk || !atLeast("operator") || (!force && Date.now() - D.liveAt < LIVE_MS)) return;
-    const ids = [...new Set(pageWidgets().filter((w) => w.type === "switch").map((w) => boardOf(w)?.gateway_id).filter(Boolean))];
-    if (!ids.length) return;
-    D.liveAt = Date.now();
+  /** The boards behind the switches of this page wait for a press (2 minutes, asked again every minute): the first one is fast too. */
+  function keepLive() {
+    if (D.kiosk || document.hidden || !atLeast("operator")) return;
+    const boards = pageWidgets().flatMap((w) => w.type === "switch" ? [boardOf(w)] : w.cmd_kind === "node_out" ? D.devices[w.machine] || [] : []);
+    const ids = [...new Set(boards.map((d) => d?.gateway_id).filter(Boolean))], key = ids.join();
+    if (!ids.length || (key === D.liveFor && Date.now() - D.liveAt < LIVE_MS)) return;
+    Object.assign(D, { liveAt: Date.now(), liveFor: key });
     for (const id of ids) D.sb.rpc("node_live", { p_device_id: id }).then(() => {}, () => {});
   }
   async function runNodeCommand(devId, key, on) {
@@ -1219,12 +1222,11 @@
       })()];
       if (uses("kpi")) jobs.push(D.sb.rpc("dashboard_summary", { p_machine_id: mid, p_minutes: D.minutes, p_source: src }).then(({ data }) => { D.summary[mid] = data || null; }));
       if (uses("events")) jobs.push(D.sb.from("anomalies").select("*").eq("machine_id", mid).order("detected_at", { ascending: false }).limit(6).then(({ data }) => { D.events[mid] = data || []; }));
-      if (uses("control") || uses("switch")) jobs.push(D.sb.from("gateways").select("gateway_id, machine_id, kind, node_config, node_out, last_seen_at").eq("machine_id", mid).eq("kind", "direct").then(({ data }) => { D.devices[mid] = data || []; }));
+      if (uses("control") || uses("switch")) jobs.push(D.sb.from("gateways").select("gateway_id, machine_id, kind, node_config, node_out, last_seen_at").eq("machine_id", mid).eq("kind", "direct").then(({ data }) => { D.devices[mid] = data || []; keepLive(); }));
       await Promise.all(jobs);
     }));
     updateGrid();
     loadCharts();
-    keepLive();
   }
 
   function subscribe() {

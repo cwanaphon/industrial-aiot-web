@@ -40,6 +40,7 @@
     S.missingCols = !!r.error;
     if (r.error) r = { data: [] };
     S.devices = r.data || [];
+    keepLive(false).catch((e) => console.error("[nodectl]", e));   // as soon as the boards are known: they wait for the first press then
     const ids = [...new Set(S.devices.map((d) => d.machine_id).filter(Boolean))];
     if (ids.length) {
       const m = await c.from("machines").select("machine_id, machine_name, cmd_enabled").in("machine_id", ids);
@@ -56,9 +57,10 @@
   }
 
   async function keepLive(force) {
-    if (!atLeast("operator") || (!force && Date.now() - S.liveAt < LIVE_MS)) return;
+    const boards = S.devices.filter((d) => remoteParts(d).length);
+    if (!boards.length || !atLeast("operator") || (!force && Date.now() - S.liveAt < LIVE_MS)) return;
     S.liveAt = Date.now();
-    for (const d of S.devices) if (remoteParts(d).length) await sb().rpc("node_live", { p_device_id: d.gateway_id });
+    await Promise.all(boards.map((d) => sb().rpc("node_live", { p_device_id: d.gateway_id })));
   }
 
   const ago = (iso) => {
@@ -147,7 +149,7 @@
     if (!isOpen()) return;
     if (!S.busy) {
       S.busy = true;
-      try { if (OutCmd.waiting() && S.devices.length) await confirm(); else { await keepLive(false); await load(); } } catch (e) { console.error("[nodectl]", e); } finally { S.busy = false; }
+      try { if (OutCmd.waiting() && S.devices.length) await confirm(); else await load(); } catch (e) { console.error("[nodectl]", e); } finally { S.busy = false; }
     }
     S.timer = setTimeout(tick, OutCmd.waiting() ? FAST_MS : POLL_MS);
   }
